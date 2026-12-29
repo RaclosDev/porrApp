@@ -170,6 +170,51 @@ class ReopeningIntegrationTest {
     }
 
     @Test
+    @DisplayName("Caso 43: con el mismo cuadro propio en dos móviles, lo que cambió el otro se queda")
+    void twoDevicesKeepEachOthersPicks() {
+        League league = customLeague(PoolFormat.KNOCKOUTS_ONLY);
+        custom.setLockConfig(league.getId(), admin.getGoogleEmail(), PredictionLockMode.PER_MATCH, 0, null);
+        customMatch(league, "Uno", "Dos", "bracket-1");
+        customMatch(league, "Tres", "Cuatro", "bracket-1");
+        bracket(member, league, "Uno", "Tres");
+        bracket(member, league, "Dos", "Tres");
+
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setCustomRounds(List.of(List.of("Uno", "Cuatro"), List.of("Cuatro")));
+        data.setChampion("Cuatro");
+        data.setKnownRounds(List.of(List.of("Uno", "Tres"), List.of("Tres")));
+        predictionService.createPrediction(member.getGoogleEmail(), "Cuadro", data, league.getId());
+
+        PredictionDataDTO saved = predictionService.getPredictionsByGroupId(league.getId()).get(0).getBracketData();
+        assertThat(saved.getCustomRounds()).containsExactly(List.of("Dos", "Cuatro"), List.of("Cuatro"));
+        assertThat(saved.getChampion()).isEqualTo("Cuatro");
+    }
+
+    @Test
+    @DisplayName("Sin cuadros rellenos, mover un cruce ya empezado al futuro también se avisa y no congela a nadie")
+    void reopeningATieWithoutBracketsIsToldToo() {
+        League league = customLeague(PoolFormat.FULL_BRACKET);
+        String email = admin.getGoogleEmail();
+        custom.setLockConfig(league.getId(), email, PredictionLockMode.PER_MATCH, 0, null);
+        Long one = custom.addTeam(league.getId(), email, "Uno", "A").getId();
+        Long two = custom.addTeam(league.getId(), email, "Dos", "A").getId();
+        PredictionDataDTO groups = new PredictionDataDTO();
+        groups.setGroups(java.util.Map.of("A", List.of("Uno", "Dos")));
+        groups.setCustomRounds(List.of());
+        predictionService.createPrediction(member.getGoogleEmail(), "Grupos", groups, league.getId());
+        Long tie = custom.addMatch(league.getId(), email, new CustomMatchRequest(one, two,
+                java.time.LocalDateTime.ofInstant(tomorrow, AppTime.ZONE), "bracket-1")).id();
+
+        custom.setMatchDate(league.getId(), tie, email, Instant.now().minus(1, ChronoUnit.HOURS));
+        assertThat(events.stream(MatchReopenedEvent.class)).isEmpty();
+        custom.setMatchDate(league.getId(), tie, email, tomorrow);
+
+        assertThat(events.stream(MatchReopenedEvent.class))
+                .containsExactly(new MatchReopenedEvent(league.getId(), tie, admin.getId()));
+        assertThat(custom.lockState(league.getId(), email).pickLocked(0, 0)).isFalse();
+    }
+
+    @Test
     @DisplayName("En una liga oficial, subir y bajar el margen no vuelve a abrir un partido cerrado con predicciones")
     void loweringTheMarginDoesNotReopenAnOfficialMatch() {
         String key = UUID.randomUUID().toString().substring(0, 8);

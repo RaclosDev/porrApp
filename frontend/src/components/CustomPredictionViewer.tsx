@@ -30,7 +30,13 @@ export default function CustomPredictionViewer({
   onClose: () => void;
 }) {
   const { activeGroupId, userId } = useSession();
-  const { activeGroupCustomCompetition, activeGroupSeasonPhases, leagueKind } = useActiveLeague();
+  const {
+    activeGroupCustomCompetition,
+    activeGroupSeasonPhases,
+    activeGroupIsLocked,
+    activeGroupAdminIds,
+    leagueKind,
+  } = useActiveLeague();
   const { allGames } = useLeagueMatches();
   const { leaderboardData } = useLeagueRanking();
   // Temporada completa: sus eliminatorias son también sorteadas, y sus zonas van aparte.
@@ -38,8 +44,8 @@ export default function CustomPredictionViewer({
     leagueKind === 'knockoutDraw' ||
     (leagueKind === 'season' && activeGroupSeasonPhases.includes('KNOCKOUTS'));
   const seasonZones = leagueKind === 'season' && activeGroupSeasonPhases.includes('STANDINGS');
+  const lock = useCustomLock(activeGroupId);
   // En unas eliminatorias sorteadas ronda a ronda cada lista es una ronda real con sus cruces.
-  const lock = useCustomLock(knockoutDraw ? activeGroupId : null);
   const knockoutRounds = knockoutDraw ? (lock.state?.knockoutRounds ?? []) : null;
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, { active: true, onEscape: onClose });
@@ -80,10 +86,17 @@ export default function CustomPredictionViewer({
   const groups = Object.entries(prediction?.groups ?? {});
   const rounds = prediction?.customRounds ?? [];
 
-  const teamName = (
-    name: string | null | undefined,
-    hidden = mine ? 'Sin elegir' : 'Aún oculto',
-  ) =>
+  // Al administrador que movió un cruce se le cierra a él, pero lo de los demás sigue oculto.
+  const mayDiffer =
+    !knockoutDraw && activeGroupAdminIds?.some((id) => String(id) === String(userId));
+  /** Por qué no hay nada en un cruce: con él cerrado, es que no se eligió. */
+  const emptyText = (round: number, tie: number) => {
+    if (mine || activeGroupIsLocked || lock.fullyLocked) return 'Sin elegir';
+    if (!lock.pickLocked(round, tie)) return 'Aún oculto';
+    return mayDiffer ? 'Sin elegir u oculto' : 'Sin elegir';
+  };
+
+  const teamName = (name: string | null | undefined, hidden = 'Sin elegir') =>
     name ? (
       <span className="custom-viewer-team">
         <Flag team={name} logo={logos[name]} />
@@ -233,7 +246,7 @@ export default function CustomPredictionViewer({
                               <span className="custom-viewer-tie-label">
                                 {tie.home ?? '?'} – {tie.away ?? '?'}
                               </span>
-                              {teamName(winner, mine ? 'Sin elegir' : 'Sin elegir u oculto')}
+                              {teamName(winner, emptyText(index, position))}
                               {winner && games != null && bestOf > 1 && (
                                 <span className="custom-viewer-series">
                                   {seriesScore(games, bestOf)}
@@ -243,7 +256,7 @@ export default function CustomPredictionViewer({
                           ) : (
                             <li key={position}>
                               <span className="custom-viewer-index">C{position + 1}</span>
-                              {teamName(winner)}
+                              {teamName(winner, emptyText(index, position))}
                             </li>
                           );
                         })}

@@ -308,6 +308,8 @@ export interface PredictionData {
   chosenAt?: number;
   knownRounds?: (string | null)[][];
   knownSeriesGames?: (number | null)[][];
+  knownGroups?: Record<string, string[]>;
+  knownStandings?: Record<string, Record<string, number[]>>;
 }
 
 export interface PredictionSummary {

@@ -16,7 +16,7 @@ export default function CustomTeamsTab({
 }: {
   group: Group;
   teams: CustomTeam[];
-  /** Ya hay predicciones: los equipos no se tocan (por jornadas sí se añaden). */
+  /** Ya hay predicciones: los equipos no se tocan (por jornadas sí se añaden, y se quitan los que no tienen partidos). */
   predicted: boolean;
   save: SaveAction;
 }) {
@@ -51,7 +51,7 @@ export default function CustomTeamsTab({
           <p className="league-admin-muted">
             {closed
               ? 'Con predicciones hechas ya no se añaden ni se quitan equipos.'
-              : 'Con predicciones hechas ya no se quitan equipos.'}
+              : 'Solo se quitan equipos sin partidos.'}
           </p>
         )}
         <form
@@ -236,7 +236,7 @@ export default function CustomTeamsTab({
                           <button
                             type="button"
                             id={`custom-admin-delete-${team.id}`}
-                            disabled={predicted}
+                            disabled={closed}
                             className="league-admin-icon-btn is-danger disabled:opacity-35"
                             aria-label={`Eliminar equipo ${team.name}`}
                             title="Eliminar equipo"

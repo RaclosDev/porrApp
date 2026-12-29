@@ -1,9 +1,15 @@
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, QueryObserver } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../services/api';
 import { ApiError } from '../../services/apiError';
-import { baseOf, sendPendingDrafts, submitBracket } from '../../services/pendingDrafts';
+import {
+  baseOf,
+  onBracketMerged,
+  sendPendingDrafts,
+  submitBracket,
+} from '../../services/pendingDrafts';
+import { myPredictionsQuery } from '../../services/queries';
 import { queryClient } from '../../services/queryClient';
 import { noteServerDate, resetServerClockForTests } from '../../services/serverClock';
 import { useAppStore } from '../../store/useAppStore';
@@ -254,6 +260,60 @@ describe('casos 41 a 43', () => {
     const [first, second] = vi.mocked(api.createPrediction).mock.calls.map(([body]) => body);
     expect(first.knownRounds).toEqual([['Rayo', null]]);
     expect(second.customRounds).toEqual([['Rayo', null]]);
-    expect(second.knownRounds).toBeUndefined();
+    expect(second.knownRounds).toEqual([['Betis', null]]);
+  });
+
+  it('el reintento tras un envío fallido sigue diciendo qué cruces no se han tocado', async () => {
+    const send = (customRounds: (string | null)[][]) => {
+      const data = { user: 'Ana', prediction: 'Ana', r16: [], customRounds };
+      put(KNOCKOUT, { ...get(KNOCKOUT), base: '[[[null,null,null]],[]]', data });
+      return submitBracket('knockout', '7', '2', data);
+    };
+    vi.mocked(api.createPrediction).mockRejectedValueOnce(new ApiError(502, 'Sin respuesta'));
+    await expect(send([['Betis', null, null]])).rejects.toThrow();
+    await send([['Betis', 'Dépor', null]]);
+    const body = vi.mocked(api.createPrediction).mock.calls[1][0];
+    expect(body.knownRounds).toEqual([[null, null, null]]);
+  });
+
+  it('si el servidor suma lo de otro móvil, avisa a la pantalla para que lo enseñe', async () => {
+    const own = { user: 'Ana', prediction: 'Ana', r16: [], groups: {} };
+    const mine = { ...own, customRounds: [['T1', 'HLE'], ['T1']] };
+    const stop = new QueryObserver(queryClient, myPredictionsQuery(true)).subscribe(() => {});
+    const merged = vi.fn();
+    const stopMerges = onBracketMerged(merged);
+    const send = async (customRounds: string[][]) => {
+      vi.mocked(api.fetchMyPredictions).mockResolvedValue([
+        { key: '9', groupId: 7, data: { groups: {}, customRounds } },
+      ] as never);
+      put('draft_custom_u2_g7', { base: baseOf('custom', null), data: mine });
+      await submitBracket('custom', '7', '2', mine);
+    };
+    await send(mine.customRounds);
+    expect(merged).not.toHaveBeenCalled();
+    await send([['T1', 'DK'], ['T1']]);
+    expect(merged).toHaveBeenCalledExactlyOnceWith('draft_custom_u2_g7');
+    stop();
+    stopMerges();
+  });
+
+  it('el cuadro propio y las zonas también dicen lo que creían guardado', async () => {
+    const own = { user: 'Ana', prediction: 'Ana', r16: [], groups: {}, customRounds: [['T1']] };
+    put('draft_custom_u2_g7', {
+      base: baseOf('custom', { groups: { A: ['x', 'y'] }, customRounds: [['T2']] }),
+      data: own,
+    });
+    await submitBracket('custom', '7', '2', own);
+    const zones = { ...own, customRounds: undefined, standings: { L: { top: [1, 2] } } };
+    put('draft_zones_u2_g7', {
+      base: baseOf('zones', { standings: { L: { top: [1], playoff: [3] } } }),
+      sent: [baseOf('zones', { standings: { L: { top: [1, 2, 4] } } })],
+      data: zones,
+    });
+    await submitBracket('zones', '7', '2', zones);
+    const [first, second] = vi.mocked(api.createPrediction).mock.calls.map(([body]) => body);
+    expect(first).toMatchObject({ knownGroups: { A: ['x', 'y'] }, knownRounds: [['T2']] });
+    // El 4 pudo llegar a guardarse y aquí se quitó: cuenta como tocado.
+    expect(second.knownStandings).toEqual({ L: { top: [1, 4], playoff: [3] } });
   });
 });

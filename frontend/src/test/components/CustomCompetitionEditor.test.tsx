@@ -355,7 +355,7 @@ describe('CustomCompetitionEditor', () => {
     await openTab(/Partidos/);
 
     expect(screen.getByRole('heading', { name: 'Grupo A' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Ronda 1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Final' })).toBeInTheDocument();
     expect(screen.getByText('Descanso')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar el partido Leones – descanso' }));
@@ -685,7 +685,50 @@ describe('CustomCompetitionEditor', () => {
     setup('MATCH_DAY');
     await openTab(/Equipos/);
     expect(screen.getByRole('button', { name: 'Añadir equipo' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Eliminar equipo Osos' })).toBeDisabled();
+    expect(await screen.findByText('Solo se quitan equipos sin partidos.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Eliminar equipo Osos' })).toBeEnabled();
+  });
+
+  it('llama a cada ronda por su nombre, también con parte de los partidos filtrados', async () => {
+    const tie = (id: number, round: string, finished = false) =>
+      match({ id, round, groupName: null, finished, homeScore: 1, awayScore: 0 });
+    api.fetchCustomMatches.mockResolvedValue([
+      ...[1, 2, 3, 4].map((id) => tie(id, 'bracket-1', true)),
+      tie(5, 'bracket-2'),
+      tie(6, 'bracket-3'),
+    ]);
+    setup('KNOCKOUTS_ONLY');
+    await openTab(/Partidos/);
+    const titles = () =>
+      screen.getAllByRole('heading', { level: 3 }).map((title) => title.textContent);
+    expect(titles()).toEqual(expect.arrayContaining(['Cuartos de final', 'Semifinales', 'Final']));
+    await openTab(/Resultados/);
+    expect(titles()).toEqual(expect.arrayContaining(['Semifinales', 'Final']));
+    expect(titles()).not.toContain('Cuartos de final');
+  });
+
+  it('propone antes la competición oficial que ya tiene cruces', async () => {
+    api.fetchCompetitions.mockResolvedValue([
+      { id: 18, name: 'MSI', externalId: 'lol.msi', formatType: 'TOURNAMENT' },
+      {
+        id: 19,
+        name: 'Worlds',
+        externalId: 'lol.worlds',
+        formatType: 'TOURNAMENT',
+        bracketClosesAt: { KNOCKOUTS_ONLY: '2026-11-07T00:00:00+01:00' },
+      },
+    ]);
+    setup('KNOCKOUTS_ONLY');
+    expect(await screen.findByRole('button', { name: 'Pasar a Worlds' })).toBeInTheDocument();
+  });
+
+  it('por jornadas dice que cada fecha es una jornada y qué equipos se pueden quitar', async () => {
+    api.fetchCustomLockState.mockResolvedValue({ ...LOCK_STATE, mode: 'PER_ROUND' });
+    setup('MATCH_DAY');
+    expect(
+      await screen.findByText('Cada fecha es una jornada: cierra igual que por días.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Un equipo con partidos no se puede quitar.')).toBeInTheDocument();
   });
 
   it('el foco vuelve a la fila al guardar un resultado y a la siguiente al borrar', async () => {

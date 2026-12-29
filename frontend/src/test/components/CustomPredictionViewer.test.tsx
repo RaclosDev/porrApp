@@ -3,13 +3,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import CustomPredictionViewer from '../../components/CustomPredictionViewer';
-import { fetchPrediction } from '../../services/api';
+import { fetchCustomLockState, fetchPrediction } from '../../services/api';
 import { ApiError } from '../../services/apiError';
 
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', async (original) => ({
   ...(await original<object>()),
   fetchPrediction: vi.fn(),
+  fetchCustomLockState: vi.fn(),
 }));
 appState.mockImplementation(
   () =>
@@ -57,4 +58,26 @@ it.each([
     </QueryClientProvider>,
   );
   expect(await screen.findByText(text)).toBeInTheDocument();
+});
+
+it('en la de otro, lo cerrado y vacío es «Sin elegir» y lo abierto sigue oculto', async () => {
+  const state = appState.getMockImplementation()!;
+  appState.mockImplementation(() => ({ ...state(), activeGroupId: '10' }) as never);
+  vi.mocked(fetchCustomLockState).mockResolvedValue({
+    mode: 'PER_MATCH',
+    lockedPicks: [[true, false, true]],
+    lockedGroups: [],
+    anyLocked: true,
+    fullyLocked: false,
+  } as never);
+  vi.mocked(fetchPrediction).mockResolvedValue({ customRounds: [[null, null, 'Rayo']] } as never);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CustomPredictionViewer predictionId={4} onClose={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText('Sin elegir')).toBeInTheDocument();
+  expect(screen.getAllByText('Aún oculto')).toHaveLength(1);
+  expect(screen.getByText('Rayo')).toBeInTheDocument();
+  appState.mockImplementation(state);
 });

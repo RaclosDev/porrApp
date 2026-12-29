@@ -339,7 +339,10 @@ public class CustomCompetitionService {
     public void deleteTeam(Long leagueId, Long teamId, String email) {
         Competition competition = ownedCompetition(leagueId, email);
         Team selected = team(competition, teamId);
-        if (predictionRepository.existsByEditionLeagueId(leagueId)) {
+        // Por jornadas se predice partido a partido: un equipo sin partidos no está en ninguna predicción.
+        boolean matchDay = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
+                .map(Edition::getPoolFormat).filter(app.porrapp.model.PoolFormat.MATCH_DAY::equals).isPresent();
+        if (!matchDay && predictionRepository.existsByEditionLeagueId(leagueId)) {
             throw BusinessException.conflict("No se pueden cambiar los equipos después de la primera predicción");
         }
         boolean inUse = matchRepository.findByCompetitionId(competition.getId()).stream()
@@ -414,6 +417,10 @@ public class CustomCompetitionService {
             if (created >= remaining) {
                 throw BusinessException.conflict("La ronda ya tiene todos sus cruces");
             }
+            if (away != null && sameTie(configuredMatches, home, away, roundNumber)) {
+                throw BusinessException.conflict(home.getName() + " y " + away.getName()
+                        + " salen del mismo cruce: solo pasa uno");
+            }
         }
         if (request.matchDate() == null && !bracket) {
             throw BusinessException.badRequest("Indica la fecha del partido");
@@ -434,6 +441,27 @@ public class CustomCompetitionService {
         refreshFirstMatchLock(leagueId);
         scoreInvalidationService.invalidateCompetition(competition.getId());
         return MatchResponseDTO.fromEntity(match);
+    }
+
+    /**
+     * De esos dos equipos solo uno puede llegar a la ronda: ya se cruzan antes o, sin crear aún la ronda anterior, sus
+     * cruces de la primera llevan al mismo hueco.
+     */
+    private static boolean sameTie(List<Match> all, Team home, Team away, int round) {
+        List<Match> earlier = all.stream().filter(tie -> isBracket(tie) && roundNumber(tie.getRound()) < round).toList();
+        if (earlier.stream().anyMatch(tie -> plays(tie, home) && plays(tie, away))) return true;
+        if (earlier.stream().anyMatch(tie -> roundNumber(tie.getRound()) > 1 && (plays(tie, home) || plays(tie, away)))) {
+            return false;
+        }
+        List<Match> first = firstRound(earlier);
+        int one = slot(first, home);
+        int other = slot(first, away);
+        return one >= 0 && other >= 0 && one >> (round - 2) == other >> (round - 2);
+    }
+
+    private static int slot(List<Match> firstRound, Team team) {
+        return java.util.stream.IntStream.range(0, firstRound.size())
+                .filter(index -> plays(firstRound.get(index), team)).findFirst().orElse(-1);
     }
 
     @Transactional

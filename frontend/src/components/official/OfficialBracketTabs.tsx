@@ -38,6 +38,8 @@ export default function OfficialBracketTabs({
     ...(showGroups ? [{ id: 'grupos' as const, label: groupsLabel }] : []),
     ...(activeGroupPichichi ? [{ id: 'scorers' as const, label: 'Pichichi' }] : []),
   ];
+  // Una sola pestaña no lleva a ningún sitio.
+  if (items.length < 2) return null;
   return (
     <Tabs
       className="mx-auto mb-5 mt-[5px] max-w-130"

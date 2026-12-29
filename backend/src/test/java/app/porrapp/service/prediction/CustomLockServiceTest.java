@@ -231,6 +231,26 @@ class CustomLockServiceTest {
     }
 
     @Test
+    void byesAreShownButNeverAnOpenChoiceThatPassesThrough() {
+        match("bracket-1", null, "A", null, null);
+        match("bracket-1", null, "B", "C", NOW.minus(1, ChronoUnit.HOURS));
+        match("bracket-1", null, "D", "E", NOW.plus(1, ChronoUnit.DAYS));
+        var state = service.state(edition(PredictionLockMode.PER_MATCH, 0));
+        PredictionDataDTO data = bracket(List.of(List.of("A", "B", "D"), List.of("A", "D"), List.of("D")), "D");
+
+        // El tercer cruce sigue abierto: ni él ni el pase directo que sale de él dicen a quién eligió.
+        PredictionDataDTO visible = service.lockedPartsOnly(state, data);
+        assertEquals(java.util.Arrays.asList("A", "B", null), visible.getCustomRounds().get(0));
+        assertEquals(java.util.Arrays.asList(null, null), visible.getCustomRounds().get(1));
+
+        service.setClock(java.time.Clock.fixed(NOW.plus(2, ChronoUnit.DAYS), CustomLockService.ZONE));
+        PredictionDataDTO later = service.lockedPartsOnly(service.state(edition(PredictionLockMode.PER_MATCH, 0)), data);
+        assertEquals(List.of("A", "B", "D"), later.getCustomRounds().get(0));
+        assertEquals(java.util.Arrays.asList(null, "D"), later.getCustomRounds().get(1));
+        assertNull(later.getChampion());
+    }
+
+    @Test
     void seasonStandingsLockWithTheFirstRegularMatch() {
         Edition season = season();
         when(matches.findFirstRegularPhaseDate(9L)).thenReturn(NOW.plus(1, ChronoUnit.HOURS));

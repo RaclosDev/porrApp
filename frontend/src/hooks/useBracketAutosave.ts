@@ -4,6 +4,7 @@ import { useOnline } from '../services/connection';
 import {
   baseOf,
   draftInFlight,
+  onBracketMerged,
   ownDraft,
   resendBracket,
   savedElsewhere,
@@ -64,7 +65,7 @@ export function useDraftSettled(kind: BracketDraftKind, groupId: string, user: s
 /**
  * Sube cuando vuelve la red con algo sin enviar: el borrador se envía después de mirar qué hay en el
  * servidor y la pantalla, con este número en su `key`, se abre otra vez con el resultado. También al abrirla
- * o volver a ella si se guardó desde otro dispositivo: sin eso, el siguiente toque pisaría lo de allí.
+ * o volver a ella si se guardó desde otro dispositivo: se guardó junto con lo de allí.
  */
 export function useReconnections(kind: BracketDraftKind, groupId: string, user: string): number {
   const [count, setCount] = useState(0);
@@ -88,8 +89,12 @@ export function useReconnections(kind: BracketDraftKind, groupId: string, user: 
       resendBracket(kind, groupId, user);
       again();
     });
+    const stopMerges = onBracketMerged((key) => {
+      if (key === draftKey(kind, groupId, user)) again();
+    });
     return () => {
       active = false;
+      stopMerges();
       document.removeEventListener('visibilitychange', look);
       stop();
     };
@@ -159,6 +164,7 @@ export function useBracketAutosave({
     writeDraft(kind, groupId, user, {
       base: known,
       sent: draft?.sent,
+      stored: draft?.stored,
       ...(same ? { at: draft.at, device: draft.device } : chosenNow()),
       ...next,
       ...times,

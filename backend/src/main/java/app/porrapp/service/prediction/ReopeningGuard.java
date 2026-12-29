@@ -133,7 +133,8 @@ public class ReopeningGuard {
         if (bracketReopened || reopened(now, was)) frozen.add(match.getId());
         Instant changedAt = Instant.now();
         frozen.forEach(id -> dateChanges.save(new MatchDateChange(id, userId, changedAt)));
-        if (bracketReopened || !reopened.isEmpty()) {
+        // Sin cuadros rellenos nadie ha visto nada, pero el cruce vuelve a poder elegirse: también se avisa.
+        if (bracketReopened || !reopened.isEmpty() || reopened(before.bracket(), after.bracket())) {
             events.publishEvent(new MatchReopenedEvent(edition.getLeague().getId(), match.getId(), userId));
         }
     }

@@ -220,11 +220,23 @@ class LockPropertiesTest {
                 for (int index = 0; index < saved.getCustomRounds().get(round).size(); index++) {
                     PredictionDataDTO changed = copy();
                     changed.getCustomRounds().get(round).set(index, "otro");
-                    assertEquals(rejects(state, changed), shown.getCustomRounds().get(round).get(index) != null);
+                    boolean rejected = rejects(state, changed);
+                    boolean visible = shown.getCustomRounds().get(round).get(index) != null;
+                    // Un pase directo no se elige: se ve sin estar cerrado, pero solo si se ve de dónde viene.
+                    if (!rejected && visible && passesDirectly(round, index)) {
+                        assertTrue(round == 0 || shown.getCustomRounds().get(round - 1).get(index * 2) != null,
+                                "un pase directo no puede contar un cruce aún abierto");
+                    } else assertEquals(rejected, visible);
                 }
             }
             int last = saved.getCustomRounds().size() - 1;
             assertEquals(state.pickLocked(last, 0), shown.getChampion() != null);
+        }
+
+        private boolean passesDirectly(int round, int index) {
+            if (round > 0) return index * 2 + 1 >= saved.getCustomRounds().get(round - 1).size();
+            return fixtures.stream().filter(match -> "bracket-1".equals(match.getRound())).skip(index).findFirst()
+                    .filter(match -> match.getAwayTeam() == null).isPresent();
         }
 
         private boolean rejects(CustomLockService.LockState state, PredictionDataDTO changed) {

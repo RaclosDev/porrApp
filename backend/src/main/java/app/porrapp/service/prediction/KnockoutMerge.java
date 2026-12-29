@@ -3,8 +3,11 @@ package app.porrapp.service.prediction;
 import app.porrapp.dto.PredictionDataDTO;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.ToIntBiFunction;
 
 /** Dos dispositivos con el mismo cuadro a la vista: cada envío lleva el cuadro entero y no debe pisar lo del otro. */
 final class KnockoutMerge {
@@ -41,6 +44,98 @@ final class KnockoutMerge {
         incoming.setCustomRounds(picks);
         incoming.setCustomSeriesGames(games.stream().flatMap(List::stream).allMatch(Objects::isNull) ? null : games);
         incoming.setChampion(at(picks, finalRound, 0));
+    }
+
+    /**
+     * Lo mismo en un cuadro propio, que se guarda entero: sus grupos y sus cruces. Si lo de los dos no encaja (uno
+     * tumbó a quien el otro hacía pasar), en esa rama vale lo que llega.
+     */
+    static void keepOthersInBracket(PredictionDataDTO saved, PredictionDataDTO incoming) {
+        keepOtherGroups(saved, incoming);
+        List<List<String>> mine = copy(incoming.getCustomRounds());
+        // Con otros cruces (el administrador los cambió) no se puede comparar.
+        if (incoming.getKnownRounds() == null || mine.isEmpty() || !sameShape(copy(saved.getCustomRounds()), mine)) return;
+        keepOthers(saved, incoming, mine.size() - 1);
+        List<List<String>> merged = copy(incoming.getCustomRounds());
+        for (int round = 1; round < merged.size(); round++) {
+            for (int tie = 0; tie < merged.get(round).size(); tie++) {
+                String pick = at(merged, round, tie);
+                if (Objects.equals(pick, at(merged, round - 1, tie * 2))
+                        || Objects.equals(pick, at(merged, round - 1, tie * 2 + 1))) continue;
+                for (int below = round, first = tie, last = tie; below >= 0; below--, first *= 2, last = last * 2 + 1) {
+                    for (int i = first; i <= last && i < mine.get(below).size(); i++) {
+                        merged.get(below).set(i, mine.get(below).get(i));
+                    }
+                }
+            }
+        }
+        incoming.setCustomRounds(merged);
+        incoming.setChampion(at(merged, merged.size() - 1, 0));
+    }
+
+    private static void keepOtherGroups(PredictionDataDTO saved, PredictionDataDTO incoming) {
+        if (incoming.getKnownGroups() == null || incoming.getGroups() == null || saved.getGroups() == null) return;
+        Map<String, List<String>> groups = new LinkedHashMap<>(incoming.getGroups());
+        saved.getGroups().forEach((group, order) -> {
+            if (Objects.equals(groups.get(group), incoming.getKnownGroups().get(group))) groups.put(group, order);
+        });
+        incoming.setGroups(groups);
+    }
+
+    /** Mismas rondas con los mismos cruces, y nada por elegir en lo guardado. */
+    private static boolean sameShape(List<List<String>> saved, List<List<String>> mine) {
+        if (saved.size() != mine.size()) return false;
+        for (int round = 0; round < mine.size(); round++) {
+            if (saved.get(round).size() != mine.get(round).size() || saved.get(round).contains(null)) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Lo mismo en las zonas de una temporada completa, equipo a equipo. Si entre los dos no caben en una zona, valen
+     * los que llegan.
+     *
+     * @param places plazas de una zona, por tabla y zona
+     */
+    static void keepOtherZones(PredictionDataDTO saved, PredictionDataDTO incoming, ToIntBiFunction<String, String> places) {
+        if (incoming.getKnownStandings() == null || incoming.getStandings() == null || saved.getStandings() == null) return;
+        Map<String, Map<String, List<Long>>> merged = new LinkedHashMap<>(incoming.getStandings());
+        java.util.Set<String> tables = new java.util.LinkedHashSet<>(merged.keySet());
+        tables.addAll(saved.getStandings().keySet());
+        for (String table : tables) {
+            Map<String, List<Long>> zones = new LinkedHashMap<>();
+            if (merged.get(table) != null) {
+                merged.get(table).forEach((zone, teams) -> zones.put(zone, new ArrayList<>(teams == null ? List.of() : teams)));
+            }
+            Map<Long, String> mine = zoneByTeam(incoming.getStandings().get(table));
+            Map<Long, String> known = zoneByTeam(incoming.getKnownStandings().get(table));
+            Map<Long, String> theirs = zoneByTeam(saved.getStandings().get(table));
+            java.util.Set<Long> changed = new java.util.LinkedHashSet<>(theirs.keySet());
+            changed.addAll(mine.keySet());
+            changed.removeIf(team -> !Objects.equals(mine.get(team), known.get(team))
+                    || Objects.equals(mine.get(team), theirs.get(team)));
+            zones.values().forEach(teams -> teams.removeAll(changed));
+            for (Long team : changed) {
+                for (String zone : java.util.Arrays.asList(theirs.get(team), mine.get(team))) {
+                    if (zone == null && theirs.get(team) == null) break;
+                    if (zone == null) continue;
+                    List<Long> teams = zones.computeIfAbsent(zone, key -> new ArrayList<>());
+                    if (teams.size() >= places.applyAsInt(table, zone)) continue;
+                    teams.add(team);
+                    break;
+                }
+            }
+            merged.put(table, zones);
+        }
+        incoming.setStandings(merged);
+    }
+
+    private static Map<Long, String> zoneByTeam(Map<String, List<Long>> zones) {
+        Map<Long, String> byTeam = new LinkedHashMap<>();
+        if (zones != null) zones.forEach((zone, teams) -> {
+            if (teams != null) teams.forEach(team -> byTeam.put(team, zone));
+        });
+        return byTeam;
     }
 
     private static <T> List<List<T>> copy(List<List<T>> rounds) {

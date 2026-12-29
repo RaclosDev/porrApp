@@ -213,6 +213,42 @@ class CustomCompetitionServiceTest {
         verify(matches, never()).save(any());
     }
 
+    @Test
+    void aRoundLongerThanItsColumnIsInvalid() {
+        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            assertTrue(validator.validate(new CustomMatchRequest(1L, 2L, null, "x".repeat(255))).isEmpty());
+            assertEquals(1, validator.validate(new CustomMatchRequest(1L, 2L, null, "x".repeat(256))).size());
+        }
+    }
+
+    @Test
+    void rejectsALaterTieBetweenTwoTeamsOfTheSameTie() {
+        bracketEdition();
+        java.util.List<Match> first = new java.util.ArrayList<>();
+        for (long tie = 0; tie < 4; tie++) {
+            Team home = Team.builder().id(tie * 2 + 1).name("E" + (tie * 2 + 1)).competition(competition).build();
+            Team away = Team.builder().id(tie * 2 + 2).name("E" + (tie * 2 + 2)).competition(competition).build();
+            lenient().when(teams.findById(home.getId())).thenReturn(Optional.of(home));
+            lenient().when(teams.findById(away.getId())).thenReturn(Optional.of(away));
+            first.add(Match.builder().id(tie + 1).round("bracket-1").homeTeam(home).awayTeam(away).build());
+        }
+        when(matches.findByCompetitionId(competition.getId())).thenReturn(first);
+        lenient().when(matches.save(any(Match.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Del mismo cruce de cuartos, y en la final dos que se cruzarían en semifinales.
+        for (var impossible : java.util.List.of(new CustomMatchRequest(1L, 2L, null, "bracket-2"),
+                new CustomMatchRequest(1L, 3L, null, "bracket-3"))) {
+            BusinessException error = assertThrows(BusinessException.class,
+                    () -> service.addMatch(leagueId, "admin@example.com", impossible));
+            assertTrue(error.getMessage().contains("salen del mismo cruce"));
+        }
+        verify(matches, never()).save(any());
+        service.addMatch(leagueId, "admin@example.com", new CustomMatchRequest(1L, 3L, null, "bracket-2"));
+        service.addMatch(leagueId, "admin@example.com", new CustomMatchRequest(1L, 5L, null, "bracket-3"));
+        verify(matches, times(2)).save(any());
+    }
+
     private Edition bracketEdition() {
         Edition edition = Edition.builder().league(competition.getOwnerLeague()).competition(competition)
                 .poolFormat(app.porrapp.model.PoolFormat.KNOCKOUTS_ONLY).build();
@@ -370,6 +406,27 @@ class CustomCompetitionServiceTest {
         assertThrows(BusinessException.class,
                 () -> service.deleteTeam(leagueId, 1L, "admin@example.com"));
         verify(teams, never()).delete(any());
+    }
+
+    @Test
+    void byMatchdaysATeamWithoutMatchesCanGoEvenWithPredictions() {
+        Edition edition = Edition.builder().league(competition.getOwnerLeague()).competition(competition)
+                .poolFormat(app.porrapp.model.PoolFormat.MATCH_DAY).build();
+        when(editions.findByLeagueIdAndStatus(leagueId, "ACTIVE")).thenReturn(Optional.of(edition));
+        Team idle = Team.builder().id(1L).name("Azules").competition(competition).build();
+        Team busy = Team.builder().id(2L).name("Rojos").competition(competition).build();
+        when(teams.findById(1L)).thenReturn(Optional.of(idle));
+        when(teams.findById(2L)).thenReturn(Optional.of(busy));
+        lenient().when(predictions.existsByEditionLeagueId(leagueId)).thenReturn(true);
+        when(matches.findByCompetitionId(competition.getId())).thenReturn(java.util.List.of(
+                Match.builder().homeTeam(busy).competition(competition).build()));
+
+        service.deleteTeam(leagueId, 1L, "admin@example.com");
+        verify(teams).delete(idle);
+        assertThrows(BusinessException.class, () -> service.deleteTeam(leagueId, 2L, "admin@example.com"));
+
+        edition.setPoolFormat(app.porrapp.model.PoolFormat.KNOCKOUTS_ONLY);
+        assertThrows(BusinessException.class, () -> service.deleteTeam(leagueId, 1L, "admin@example.com"));
     }
 
     @Test

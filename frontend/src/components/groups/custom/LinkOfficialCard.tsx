@@ -7,7 +7,7 @@ import {
   linkOfficialCompetition,
 } from '../../../services/api';
 import { queryKeys } from '../../../services/queryKeys';
-import type { Group } from '../../../types/api';
+import type { Competition, Group } from '../../../types/api';
 import type { SaveAction } from './customCompetition';
 import { confirmAction } from '../../../utils/confirmAction';
 import { isGroupTournament } from '../../../context/leagueKind';
@@ -21,6 +21,10 @@ function closingText({ all, ties }: Awaited<ReturnType<typeof fetchLinkOfficialC
   return ties === 1 ? ' Se cierra ya 1 cruce.' : ` Se cierran ya ${ties} cruces.`;
 }
 
+/** Del tenis solo se sabe si ya hay partidos, que son los de su cuadro. */
+const hasTies = (item: Competition) =>
+  item.tennis ? item.groupStage != null : Boolean(item.bracketClosesAt?.KNOCKOUTS_ONLY);
+
 /**
  * Pasa una liga de cuadro personalizado a una competición oficial con cuadro propio (Worlds de LoL…):
  * las predicciones del cuadro se conservan con los nombres oficiales y los resultados llegan solos.
@@ -32,12 +36,15 @@ export default function LinkOfficialCard({ group, save }: { group: Group; save: 
     queryFn: fetchCompetitions,
     staleTime: 5 * 60_000,
   });
-  const options = (competitions.data ?? []).filter(
-    (item) =>
-      item.formatType === 'TOURNAMENT' &&
-      !item.knockoutDraw &&
-      !isGroupTournament(item.groupTournament),
-  );
+  // Primero las que ya tienen cruces: son a las que se puede pasar.
+  const options = (competitions.data ?? [])
+    .filter(
+      (item) =>
+        item.formatType === 'TOURNAMENT' &&
+        !item.knockoutDraw &&
+        !isGroupTournament(item.groupTournament),
+    )
+    .sort((a, b) => Number(hasTies(b)) - Number(hasTies(a)));
   const [selected, setSelected] = useState('');
   const fallback = options[0];
   const competitionId = Number(selected || fallback?.id);

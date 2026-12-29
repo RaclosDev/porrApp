@@ -136,7 +136,7 @@ export default function CustomResultsTab({
         </div>
       ) : (
         <div ref={listRef}>
-          {groupByPhase(visible).map((section) => (
+          {groupByPhase(visible, matches).map((section) => (
             <section key={section.label} className="league-admin-card">
               <div className="league-admin-card-head">
                 <h3>{section.label}</h3>

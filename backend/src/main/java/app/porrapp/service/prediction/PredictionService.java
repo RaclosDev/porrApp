@@ -103,6 +103,15 @@ public class PredictionService {
             int last = rounds == null ? -1 : rounds.stream().map(DrawnKnockout.Round::key).toList().indexOf("final");
             existing.map(Prediction::getBracketData).ifPresent(saved -> KnockoutMerge.keepOthers(saved, predictionData, last));
         }
+        existing.map(Prediction::getBracketData).filter(saved -> predictionData != null).ifPresent(saved -> {
+            if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON) {
+                if (predictionData.getKnownStandings() != null) {
+                    KnockoutMerge.keepOtherZones(saved, predictionData, seasonStandingsService.places(edition));
+                }
+            } else if (PredictableBracket.applies(edition) && !DrawnKnockout.applies(edition)) {
+                KnockoutMerge.keepOthersInBracket(saved, predictionData);
+            }
+        });
         java.util.Set<String> missed = new java.util.HashSet<>(state == null ? List.of() : state.groups());
         existing.map(Prediction::getBracketData).map(PredictionDataDTO::getGroups)
                 .ifPresent(groups -> missed.removeAll(groups.keySet()));

@@ -67,6 +67,14 @@ describe('Flag component', () => {
     expect(screen.getByRole('img')).toHaveAttribute('src', '/flags/es.svg');
   });
 
+  it('un escudo que no carga deja uno genérico, no un hueco', () => {
+    const { container } = render(<Flag team="Los del Barrio" logo="https://example.com/no.png" />);
+    fireEvent.error(screen.getByRole('img'));
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(container.querySelector('svg')).toBeInTheDocument();
+    expect(render(<Flag team="Los del Barrio" />).container).toBeEmptyDOMElement();
+  });
+
   it('shows the player photo with the country flag as a badge', () => {
     const { container } = render(
       <Flag
