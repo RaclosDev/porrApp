@@ -14,6 +14,8 @@ import {
   LIVE_SAFETY_POLL_MS,
   useLivePollInterval,
 } from '../../services/socketStatus';
+import { leagueKeys } from '../../services/leagueKeys';
+import { queryKeys } from '../../services/queryKeys';
 import { setAuthToken } from '../../services/http';
 import { useAppStore } from '../../store/useAppStore';
 
@@ -76,6 +78,37 @@ describe('useWebSocket', () => {
     FakeSocket.last!.readyState = FakeSocket.OPEN;
     act(() => FakeSocket.last!.onopen!());
     expect(invalidated).toContainEqual(['leaderboard']);
+  });
+
+  it('al reabrir el canal pone al día todo lo que otra persona puede haber cambiado', () => {
+    // Catálogos, lo que solo cambia uno mismo y lo que ya se vuelve a pedir solo.
+    const LEFT_OUT = [
+      'competitions',
+      'boardCatalog',
+      'boardWatch',
+      'featuredGroup',
+      'recentPushNotifications',
+      'copyTargets',
+      'tournamentFormat',
+      'competitionPlayers',
+      'invitation',
+      'admin',
+      'selectableMatches',
+    ];
+    const names = [
+      ...Object.values(queryKeys).map((key) => (key as () => readonly unknown[])()[0]),
+      ...leagueKeys(1, { customCompetition: true, competitionId: 2 } as never).map(
+        ([name]) => name,
+      ),
+    ];
+    const socket = open();
+    act(() => socket.onclose!());
+    act(() => FakeSocket.last!.onopen!());
+    const asked = invalidated.map(([name]) => name);
+    expect(
+      names.filter((name) => !asked.includes(name) && !LEFT_OUT.includes(String(name))),
+    ).toEqual([]);
+    expect(asked.filter((name) => LEFT_OUT.includes(String(name)))).toEqual([]);
   });
 
   it('si el canal contesta al volver, sigue el mismo y no se vuelve a pedir nada', () => {

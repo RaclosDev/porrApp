@@ -309,6 +309,9 @@ interface BracketCanvasProps<T extends SlotTeam> {
   renderFinal?: (expandedThirdPlace?: boolean) => ReactNode;
   /** Ronda que se abre en móvil; por defecto, la primera con cruces por definir. */
   defaultRound?: number;
+  /** Pestaña elegida en móvil: quien vuelva a montar el cuadro la guarda para seguir en ella. */
+  openTab?: number;
+  onTab?: (tab: number) => void;
 }
 
 /** Tres hojas: dos ramas de cruces y el desenlace en la hoja central. */
@@ -322,6 +325,8 @@ export default function BracketCanvas<T extends SlotTeam>({
   renderRoundFooter,
   renderFinal,
   defaultRound,
+  openTab,
+  onTab,
 }: BracketCanvasProps<T>) {
   const semiIndex = roundLabels.length - 1;
   const sideRounds = Array.from({ length: Math.max(0, semiIndex) }, (_, round) => round);
@@ -398,6 +403,8 @@ export default function BracketCanvas<T extends SlotTeam>({
           renderFinal={renderFinal}
           roundLabels={roundLabels}
           defaultTab={defaultRound ?? computeActiveTab(leftRounds, rightRounds, semiIndex)}
+          openTab={openTab}
+          onTab={onTab}
         />
       </div>
       <div className="bracket-desktop-scroll">

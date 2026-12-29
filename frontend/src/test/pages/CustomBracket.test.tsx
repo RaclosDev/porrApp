@@ -1,7 +1,7 @@
 import { appState } from '../context/leagueDataMock';
 import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import CustomBracket from '../../pages/CustomBracket';
 import * as api from '../../services/api';
@@ -57,6 +57,7 @@ const pick = (name: string, index = 0) => {
 describe('CustomBracket', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    onlineManager.setOnline(true);
     vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue(undefined);
     vi.mocked(leaguePredictions.useMyPredictionLoad).mockReturnValue({
       loading: false,
@@ -725,6 +726,46 @@ describe('CustomBracket', () => {
       await waitFor(() =>
         expect(sent()).toEqual([['Uno', 'Cuatro', 'Cinco', 'Ocho'], ['Uno', 'Cinco'], ['Uno']]),
       );
+    });
+
+    it('al volver la red sigue en la pestaña que se estaba viendo', async () => {
+      await open([[], [], []]);
+      const tab = () => screen.getByRole('tab', { name: 'Semis y final' });
+      expect(tab()).toHaveAttribute('aria-selected', 'false');
+      fireEvent.click(tab());
+      act(() => onlineManager.setOnline(false));
+      fireEvent.click(
+        screen.getAllByRole('button', { name: 'Pasar a Cinco', pressed: false }).at(-1)!,
+      );
+      expect(await screen.findByText('Sin enviar')).toBeInTheDocument();
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(api.createPrediction).toHaveBeenCalled(), { timeout: 3000 });
+      expect(tab()).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('si el administrador ha añadido cruces, tras el rechazo los enseña y dice qué falta', async () => {
+      await open([[], [], []]);
+      vi.mocked(api.createPrediction).mockRejectedValue(new ApiError(400, 'Ronda incompleta'));
+      vi.mocked(api.fetchCustomMatches).mockResolvedValue(
+        [...QUARTERS, ['Nueve', 'Diez']].map(([home, away], index) =>
+          knockout(index + 1, home, away),
+        ),
+      );
+      pick('Ocho');
+      expect(await screen.findByText(/falta/, {}, { timeout: 3000 })).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'Pasar a Diez' }).length).toBeGreaterThan(0);
+      expect(screen.queryByText('Ronda incompleta')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+      expect(api.createPrediction).toHaveBeenCalledTimes(1);
+    });
+
+    it('si falla el guardado, «Reintentar» no ocupa sitio encima del cuadro', async () => {
+      await open([[], [], []]);
+      vi.mocked(api.createPrediction).mockRejectedValue(new ApiError(500, 'Fallo'));
+      pick('Ocho');
+      const retry = await screen.findByRole('button', { name: 'Reintentar' }, { timeout: 3000 });
+      // Clase con posición fija (bracket.css).
+      expect(retry.closest('.custom-bracket-missing')).not.toBeNull();
     });
 
     it('si no pasaba de ronda no se borra nada, aunque la otra mitad ya esté cerrada', async () => {

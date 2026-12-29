@@ -110,12 +110,15 @@ function LeagueCustomBracket(props: UndoProps) {
   const [groups, setGroups] = useState<Record<string, string[]>>({});
   const [picks, setPicks] = useState<string[][]>([]);
   const [guided, setGuided] = useState(false);
+  const [tab, setTab] = useState<number>();
   return (
     <CustomBracketEditor
       key={reconnections}
       {...props}
       guided={guided}
       onGuide={() => setGuided(true)}
+      openTab={tab}
+      onTab={setTab}
       groups={groups}
       setGroups={setGroups}
       picks={picks}
@@ -147,6 +150,8 @@ function CustomBracketEditor({
   setPicks,
   guided,
   onGuide,
+  openTab,
+  onTab,
 }: UndoProps & {
   groups: Record<string, string[]>;
   setGroups: Dispatch<SetStateAction<Record<string, string[]>>>;
@@ -155,6 +160,8 @@ function CustomBracketEditor({
   /** Ya se ha enseñado cómo se rellena: sigue ahí hasta salir, o el cuadro subiría bajo el dedo. */
   guided: boolean;
   onGuide: () => void;
+  openTab: number | undefined;
+  onTab: (tab: number) => void;
 }) {
   const { activeGroupId, userId, userName } = useSession();
   const {
@@ -522,7 +529,7 @@ function CustomBracketEditor({
     <section className="view-section active block" aria-label={`Predicción de ${activeGroupName}`}>
       {editable && lock.configured && (firstRound.length > 0 || hasGroups) && (
         <p className="text-center text-muted text-[0.875rem] mb-[15px] min-h-[1.5em]" role="status">
-          <BracketSaveStatus {...autosave} status={settled ? autosave.status : 'saving'} />
+          <BracketSaveStatus fixed {...autosave} status={settled ? autosave.status : 'saving'} />
         </p>
       )}
       {missing && (
@@ -602,6 +609,8 @@ function CustomBracketEditor({
               rightRounds={layout.right.map((round) => round.map(toCanvasMatch))}
               roundLabels={layout.roundLabels}
               defaultRound={currentRound}
+              openTab={openTab}
+              onTab={onTab}
               centerLabel={layout.roundLabels.length ? 'Semifinales y final' : 'Final'}
               renderSlot={(_, { side, roundIndex, matchIndex, isHome }) =>
                 renderPickSlot(

@@ -33,6 +33,10 @@ const DATA_DEPENDENT_KEYS = [
   queryKeys.tournamentTopScorers(),
 ];
 
+/**
+ * Todo lo que otra persona o un aviso puede haber cambiado mientras el canal estaba cortado (un móvil dormido).
+ * Solo se vuelve a pedir lo que está en pantalla. Una clave nueva va aquí o a la lista de excepciones de su prueba.
+ */
 const RECONNECT_KEYS = [
   ...DATA_DEPENDENT_KEYS,
   queryKeys.tournamentGroupOdds(),
@@ -45,6 +49,15 @@ const RECONNECT_KEYS = [
   queryKeys.scorerPick(),
   queryKeys.trackers(),
   queryKeys.poker(),
+  queryKeys.customMatches(),
+  queryKeys.customTeams(),
+  queryKeys.customLockState(),
+  queryKeys.seasonStandings(),
+  queryKeys.matchSelection(),
+  queryKeys.predictionViewer(),
+  queryKeys.formulaOneStandings(),
+  queryKeys.grandPrixClassification(),
+  ['organizedTournament'],
 ];
 
 /** Consultas que cambian cuando avanza solo el minuto de juego. */

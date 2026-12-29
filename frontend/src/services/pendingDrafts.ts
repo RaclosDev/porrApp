@@ -334,7 +334,25 @@ export function submitBracket(
         if (newer) writeDraft(kind, groupId, user, { ...newer, stored });
         else merges.forEach((listener) => listener(key));
       },
-      (error: unknown) => {
+      async (error: unknown) => {
+        if (kind === 'custom' && isApiError(error, 400)) {
+          // El administrador ha cambiado los cruces: con los nuevos a la vista, la pantalla dice qué falta.
+          const current = read();
+          if (current)
+            writeDraft(kind, groupId, user, {
+              ...current,
+              sent: current.sent?.filter((one) => one !== mine),
+            });
+          await whileOnline(
+            Promise.all(
+              [
+                queryKeys.customMatches(groupId),
+                queryKeys.customTeams(groupId),
+                queryKeys.customLockState(groupId),
+              ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+            ),
+          ).catch(() => undefined);
+        }
         if (isApiError(error, 409)) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.customLockState(groupId) });
           if (kind === 'zones')
