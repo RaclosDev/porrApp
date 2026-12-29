@@ -6,8 +6,10 @@ import app.porrapp.dto.TopScorerDTO;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -145,6 +147,21 @@ class DefaultScoringStrategyTest {
 
             s.bestThirds = List.of();
             assertThat(s.score(strategy).getR1()).as("elegido pero eliminado").isEqualTo(40);
+        }
+
+        @Test
+        void aGroupWithEmptyPlacesStillHasAReadableBreakdown() {
+            Scenario s = new Scenario();
+            s.participant.setGroups(Map.of("A", List.of("España", "Alemania"),
+                    "B", Arrays.asList(null, "Perú", null), "C", List.of()));
+
+            ParticipantScoreDTO score = s.score(strategy);
+
+            assertThat(score.getR1()).isEqualTo(40);
+            assertThat(score.getPassedTeams()).containsOnlyKeys("España", "Alemania", "Perú");
+            // El detalle se manda como JSON, que no admite una clave nula.
+            assertThat(new ObjectMapper().writeValueAsString(score))
+                    .contains("\"España\":true");
         }
 
         @Test
