@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type Ref } from 'react';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
@@ -48,6 +48,9 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
   });
   const [saving, setSaving] = useState(false);
   const [deviceMessage, setDeviceMessage] = useState<string | null>(null);
+  // Lo último que se ha pulsado en cada casilla, que es lo que se guarda, y el guardado en curso.
+  const wanted = useRef<Partial<PushPreferences>>({});
+  const saves = useRef(new Map<keyof PushPreferences, Promise<void>>());
   // El permiso no avisa cuando cambia: se vuelve a leer tras pedirlo y al volver de los ajustes.
   const [, setPermissionVersion] = useState(0);
   useRecheckOnReturn();
@@ -98,21 +101,40 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
               ? ' El aviso diario de la app se quita con las predicciones pendientes.'
               : '');
 
+  const setValue = (key: keyof PushPreferences, value: boolean) => {
+    wanted.current[key] = value;
+    queryClient.setQueryData<PushConfig>(PUSH_CONFIG_QUERY_KEY, (current) =>
+      current ? { ...current, [key]: value } : current,
+    );
+  };
+
+  /** Guarda la casilla como esté al enviarla. De una en una: dos a la vez podrían llegar al revés. */
+  const save = (key: keyof PushPreferences): Promise<void> => {
+    const send = async () => {
+      const value = Boolean(wanted.current[key]);
+      try {
+        await setPushPreferences({ [key]: value });
+      } catch (err) {
+        if (wanted.current[key] === value) setValue(key, !value);
+        toast.error(errorMessage(err, 'No se pudo guardar la preferencia'));
+      }
+    };
+    const previous = saves.current.get(key);
+    const current = (previous ? previous.then(send) : send()).finally(() => {
+      if (saves.current.get(key) === current) saves.current.delete(key);
+    });
+    saves.current.set(key, current);
+    return current;
+  };
+
   const toggle = async (key: keyof PushPreferences, enabled: boolean) => {
     setDeviceMessage(null);
     // Optimista (O1): la casilla cambia al momento y vuelve atrás si algo falla.
-    const setValue = (value: boolean) =>
-      queryClient.setQueryData<PushConfig>(PUSH_CONFIG_QUERY_KEY, (current) =>
-        current ? { ...current, [key]: value } : current,
-      );
-    setValue(enabled);
+    setValue(key, enabled);
     // El recordatorio también va por correo: vale sin avisos en este dispositivo. Y en la app, dar el
     // permiso vuelve a cargar la página: se guarda antes de pedirlo.
     if (enabled && (key === 'remindersEnabled' || androidBlocked || nativePushActive())) {
-      const saved = setPushPreferences({ [key]: true }).catch((err: unknown) => {
-        setValue(false);
-        toast.error(errorMessage(err, 'No se pudo guardar la preferencia'));
-      });
+      const saved = save(key);
       if (androidBlocked) openAppNotificationSettings();
       else if (permission === 'default' || permission === 'granted') {
         try {
@@ -125,17 +147,21 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
       await saved;
       return;
     }
-    try {
-      if (enabled && !(await enablePush(publicKey))) {
-        setValue(!enabled);
-        toast('Para recibir avisos en este dispositivo, permite las notificaciones.');
+    if (enabled) {
+      try {
+        if (!(await enablePush(publicKey))) {
+          setValue(key, false);
+          toast('Para recibir avisos en este dispositivo, permite las notificaciones.');
+          return;
+        }
+      } catch (err) {
+        setValue(key, false);
+        toast.error(errorMessage(err, 'No se pudo guardar la preferencia'));
         return;
       }
-      await setPushPreferences({ [key]: enabled });
-    } catch (err) {
-      setValue(!enabled);
-      toast.error(errorMessage(err, 'No se pudo guardar la preferencia'));
     }
+    // Mientras se registraba el dispositivo ha podido apagarse: se guarda lo que diga la casilla ahora.
+    await save(key);
   };
 
   const registerDevice = async () => {

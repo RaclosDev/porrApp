@@ -9,8 +9,11 @@ import java.time.Instant;
 /**
  * Entidad 'UserAccount'.
  * Guarda la relación entre una cuenta de Google (email) y el nombre de participante en la porra.
+ * Solo se escriben las columnas que cambian: el nombre, la foto, la liga abierta y cada aviso se guardan
+ * por separado y a veces a la vez, y uno no debe devolver a los demás su valor de antes.
  */
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "app_users")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class UserAccount {
