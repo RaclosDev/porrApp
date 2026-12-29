@@ -247,30 +247,28 @@ function ResultRow({
     away === String(match.awayScore) &&
     (!needsWinner || winnerId === String(savedWinner));
   const prefix = `custom-admin-result-${match.id}`;
-  const clear = () =>
-    void save(
+  const clear = (ask?: () => Promise<boolean>) =>
+    save(
       () => clearCustomResult(group.id, match.id),
       `Resultado quitado: ${match.home} – ${match.away}`,
+      ask,
     ).then((ok) => {
       setConfirming(false);
       if (ok) setTyped({});
-      else focusSoon(`${prefix}-clear`);
+      else if (!ask) focusSoon(`${prefix}-clear`);
     });
   const askClear = async () => {
-    let message: string;
-    try {
-      message = changeEffectText(
+    let plain = false;
+    await clear(async () => {
+      const message = changeEffectText(
         await fetchMatchChangeEffect(group.id, match.id, { clearResult: true }),
       );
-    } catch (reason) {
-      void save(() => Promise.reject(reason), '');
-      return;
-    }
-    if (!message) setConfirming(true);
-    else if (
-      await confirmAction({ title: LOSES_POINTS, message, confirmLabel: 'Quitar resultado' })
-    )
-      clear();
+      plain = !message;
+      return (
+        !plain && confirmAction({ title: LOSES_POINTS, message, confirmLabel: 'Quitar resultado' })
+      );
+    });
+    if (plain) setConfirming(true);
   };
 
   return (
@@ -297,10 +295,8 @@ function ResultRow({
       </div>
       <form
         className="custom-admin-score"
-        onSubmit={async (event) => {
+        onSubmit={(event) => {
           event.preventDefault();
-          const asked = beforeSaving(match, Number(home), Number(away));
-          if (asked && !(await asked)) return;
           void save(
             () =>
               setCustomResult(
@@ -311,6 +307,7 @@ function ResultRow({
                 needsWinner && winnerId ? Number(winnerId) : undefined,
               ),
             `Resultado guardado: ${match.home} ${home}–${away} ${match.away}`,
+            async () => (await beforeSaving(match, Number(home), Number(away))) ?? true,
           ).then((ok) => {
             if (ok) setTyped({});
           });
@@ -381,7 +378,7 @@ function ResultRow({
             className="league-admin-icon-btn disabled:opacity-35"
             aria-label={`Quitar resultado de ${match.home} – ${match.away}`}
             title="Quitar resultado"
-            onClick={() => (predicted ? void askClear() : clear())}
+            onClick={() => void (predicted ? askClear() : clear())}
           >
             <Undo2 size={16} aria-hidden="true" />
           </button>
@@ -391,7 +388,11 @@ function ResultRow({
         <div className="league-admin-member-actions">
           <span className="league-admin-inline-confirm">
             <span>{LOSES_POINTS}</span>
-            <button type="button" className="league-admin-mini-btn is-danger" onClick={clear}>
+            <button
+              type="button"
+              className="league-admin-mini-btn is-danger"
+              onClick={() => void clear()}
+            >
               Sí
             </button>
             <button

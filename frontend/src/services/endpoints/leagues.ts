@@ -129,7 +129,7 @@ export const deleteCustomTeam = (groupId: number, teamId: number) =>
 export type CustomLockMode = 'FIXED_DATE' | 'FIRST_MATCH' | 'PER_ROUND' | 'PER_MATCH' | 'PER_DAY';
 
 /** Qué partes del pronóstico están ya cerradas (GET /groups/{id}/competition/lock-state). */
-interface CustomLockState {
+export interface CustomLockState {
   mode: CustomLockMode;
   offsetMinutes: number;
   lockDate: string | null;
@@ -149,6 +149,8 @@ interface CustomLockState {
   standingsLocked?: boolean;
   /** Algo está cerrado solo para quien pregunta: movió un partido con las predicciones ya cerradas. */
   ownMove?: boolean;
+  /** Con `ownMove`, el cierre de los demás. */
+  shared?: CustomLockState | null;
 }
 
 /** Cruce de unas eliminatorias sorteadas: el local es el de la ida; `winner`, quién pasa. */

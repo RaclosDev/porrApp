@@ -78,6 +78,7 @@ class ReopeningIntegrationTest {
     @Autowired private PredictionService predictionService;
     @Autowired private app.porrapp.service.league.LeagueSummaryService summaries;
     @Autowired private LeaguePrizesService prizes;
+    @Autowired private app.porrapp.service.notification.KnockoutReminderService reminders;
     @Autowired private CompetitionRepository competitions;
     @Autowired private TeamRepository teams;
     @Autowired private MatchRepository matches;
@@ -266,6 +267,61 @@ class ReopeningIntegrationTest {
         assertThat(pending(other, league)).isEqualTo(1);
         assertThat(fixture(admin, league, match).isOwnMove()).isTrue();
         assertThat(fixture(other, league, match).isOwnMove()).isFalse();
+        assertThat(fixture(admin, league, match).getLockReason()).isEqualTo("Cerrado para ti: cambiaste este partido");
+    }
+
+    @Test
+    @DisplayName("Con cierre por días, los demás partidos del día no dicen que los movió")
+    void theOthersOfTheDayAreNotSaidToBeMoved() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        lock(league, PredictionLockMode.PER_ROUND, 0);
+        Long first = customMatch(league, "Uno", "Dos", "Jornada 1");
+        Long second = customMatch(league, "Tres", "Cuatro", "Jornada 1");
+        predict(member, league, second, "1");
+        custom.setMatchDate(league.getId(), first, admin.getGoogleEmail(), Instant.now().minus(1, ChronoUnit.HOURS));
+        custom.setMatchDate(league.getId(), first, admin.getGoogleEmail(), tomorrow);
+
+        assertThat(fixture(admin, league, second).getLockReason())
+                .isEqualTo("Cerrado para ti: cambiaste un partido de este día");
+    }
+
+    @Test
+    @DisplayName("Quien movió un partido sabe también qué está cerrado para los demás")
+    void theMoverKnowsTheSharedLock() {
+        League league = customLeague(PoolFormat.KNOCKOUTS_ONLY);
+        String email = admin.getGoogleEmail();
+        lock(league, PredictionLockMode.PER_MATCH, 0);
+        Long tie = customMatch(league, "Uno", "Dos", "bracket-1");
+        customMatch(league, "Tres", "Cuatro", "bracket-1");
+        bracket(member, league, "Uno", "Tres");
+        custom.setMatchDate(league.getId(), tie, email, Instant.now().minus(1, ChronoUnit.HOURS));
+        custom.setMatchDate(league.getId(), tie, email, tomorrow);
+
+        assertThat(custom.lockState(league.getId(), email).pickLocked(0, 0)).isTrue();
+        assertThat(custom.sharedLockState(league.getId(), email).pickLocked(0, 0)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Antes de cerrarse un torneo propio se recuerda a quien no ha enviado su porra, una vez y con margen")
+    void theOwnBracketIsReminded() {
+        League league = customLeague(PoolFormat.KNOCKOUTS_ONLY);
+        customMatch(league, "Uno", "Dos", "bracket-1");
+        customMatch(league, "Tres", "Cuatro", "bracket-1");
+        lock(league, PredictionLockMode.FIRST_MATCH, 120);
+        bracket(member, league, "Uno", "Tres");
+        Instant closes = tomorrow.minus(2, ChronoUnit.HOURS);
+
+        assertThat(reminded(league, closes.minus(2, ChronoUnit.HOURS))).isEmpty();
+        assertThat(reminded(league, closes.minus(30, ChronoUnit.MINUTES))).containsExactly(admin.getId());
+        assertThat(reminded(league, closes.plus(1, ChronoUnit.MINUTES))).isEmpty();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Long> reminded(League league, Instant now) {
+        List<Object> pending = org.springframework.test.util.ReflectionTestUtils.invokeMethod(reminders, "findPending", now);
+        return pending.stream().filter(one -> league.getId().equals(((League) org.springframework.test.util.ReflectionTestUtils
+                        .invokeMethod(one, "league")).getId()))
+                .map(one -> (Long) org.springframework.test.util.ReflectionTestUtils.invokeMethod(one, "userId")).toList();
     }
 
     private int pending(UserAccount user, League league) {

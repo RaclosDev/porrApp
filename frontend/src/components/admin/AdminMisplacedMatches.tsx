@@ -1,4 +1,5 @@
 import type { AdminMisplacedMatch } from '../../types/api';
+import { displayRoundLabel } from '../../utils/matchday';
 import LoadError from '../LoadError';
 import { dateTime } from './adminFormat';
 
@@ -18,7 +19,7 @@ function MisplacedCard({ row }: { row: AdminMisplacedMatch }) {
         <span className="admin-pill">{KIND_LABELS[row.kind]}</span>
       </div>
       <p className="admin-section-hint">
-        {row.competition} · {row.round}
+        {row.competition} · {displayRoundLabel(row.round)}
         {row.matchDate ? ` · ${dateTime.format(new Date(row.matchDate))}` : ''}
       </p>
       <p className="admin-section-hint">

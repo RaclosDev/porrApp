@@ -4,6 +4,7 @@ import app.porrapp.dto.PredictionDataDTO;
 import app.porrapp.model.Edition;
 import app.porrapp.model.League;
 import app.porrapp.model.Match;
+import app.porrapp.model.MatchDateChange;
 import app.porrapp.model.MatchReminderSent;
 import app.porrapp.model.Membership;
 import app.porrapp.model.PoolFormat;
@@ -13,10 +14,12 @@ import app.porrapp.model.PushSubscription;
 import app.porrapp.model.Team;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.EditionRepository;
+import app.porrapp.repository.MatchDateChangeRepository;
 import app.porrapp.repository.MatchReminderSentRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
+import app.porrapp.service.prediction.CustomLockService;
 import app.porrapp.service.prediction.LockHistory;
 import app.porrapp.service.prediction.DrawnKnockout;
 import app.porrapp.util.AppTime;
@@ -45,7 +48,8 @@ import java.util.stream.Collectors;
  * una serie de los playoffs de la NBA), a quien aún no ha elegido quién pasa en su liga. Es el equivalente
  * del aviso de partidos de las ligas por jornadas: agrupa en un solo aviso todo lo pendiente del usuario, va
  * por correo a quien no tiene ningún dispositivo que reciba avisos y no repite el aviso de una misma
- * eliminatoria (se guarda con su primer partido).
+ * eliminatoria (se guarda con su primer partido). También a quien le falta la porra de un cuadro propio, antes de
+ * cada cierre que le afecta.
  */
 @Slf4j
 @Service
@@ -61,15 +65,19 @@ public class KnockoutReminderService {
     private final PredictionRepository predictionRepository;
     private final MatchReminderSentRepository reminderRepository;
     private final ReminderDelivery delivery;
+    private final CustomLockService lockService;
+    private final MatchDateChangeRepository matchDateChangeRepository;
 
     /**
      * Una eliminatoria que el usuario aún no ha pronosticado en una liga y que cierra pronto.
      *
-     * @param series serie de la NBA (al mejor de 7), no un cruce de fútbol
+     * @param tie       null en un cuadro propio: falta la porra, no una eliminatoria suelta
+     * @param firstGame partido con el que se guarda el aviso
+     * @param series    serie de la NBA (al mejor de 7), no un cruce de fútbol
      */
-    record Pending(Long userId, League league, DrawnKnockout.Tie tie, Instant lockAt, boolean series) {
-        Match firstGame() {
-            return tie.legs().get(0);
+    record Pending(Long userId, League league, DrawnKnockout.Tie tie, Match firstGame, Instant lockAt, boolean series) {
+        Pending(Long userId, League league, DrawnKnockout.Tie tie, Instant lockAt, boolean series) {
+            this(userId, league, tie, tie.legs().get(0), lockAt, series);
         }
     }
 
@@ -125,9 +133,15 @@ public class KnockoutReminderService {
         List<Edition> editions = new ArrayList<>(editionRepository.findActiveByPoolFormat(PoolFormat.KNOCKOUTS_ONLY));
         // Temporada completa: sus eliminatorias, si las juega (DrawnKnockout.applies lo comprueba).
         editions.addAll(editionRepository.findActiveByPoolFormat(PoolFormat.SEASON));
+        editionRepository.findActiveByPoolFormat(PoolFormat.FULL_BRACKET).stream()
+                .filter(KnockoutReminderService::ownBracket).forEach(editions::add);
         for (Edition edition : editions) {
             try {
                 League league = edition.getLeague();
+                if (league != null && ownBracket(edition)) {
+                    pending.addAll(ownPending(edition, now, horizon));
+                    continue;
+                }
                 if (league == null || !DrawnKnockout.applies(edition) || edition.isLocked()) continue;
                 List<Match> calendar = calendars.computeIfAbsent(edition.getCompetition().getId(),
                         matchRepository::findByCompetitionId);
@@ -155,6 +169,55 @@ public class KnockoutReminderService {
             }
         }
         return pending;
+    }
+
+    /** Torneo propio de la liga con cuadro: su porra se rellena entera, no cruce a cruce. */
+    private static boolean ownBracket(Edition edition) {
+        return edition.getPoolFormat() != PoolFormat.SEASON && edition.getCompetition().getOwnerLeague() != null;
+    }
+
+    /** Porras de un torneo propio a las que les falta algo de lo que se cierra en la próxima hora. */
+    private List<Pending> ownPending(Edition edition, Instant now, Instant horizon) {
+        List<Match> all = matchRepository.findByCompetitionId(edition.getCompetition().getId());
+        Instant lockAt = lockService.stateAt(edition, all, Set.of(), now).nextLockAt();
+        if (lockAt == null || !lockAt.isAfter(now) || lockAt.isAfter(horizon)) return List.of();
+        List<UserAccount> members = remindedMembers(edition.getLeague());
+        if (members.isEmpty()) return List.of();
+
+        CustomLockService.LockState closing = lockService.stateAt(edition, all, Set.of(), lockAt);
+        List<Match> played = all.stream().filter(match -> match.getAwayTeam() != null).toList();
+        // El partido que cierra o, si se cierra después del último con fecha, el último creado.
+        Match first = played.stream().filter(match -> match.getMatchDate() != null && !match.getMatchDate().isBefore(lockAt))
+                .min(Comparator.comparing(Match::getMatchDate).thenComparing(Match::getId))
+                .or(() -> played.stream().max(Comparator.comparing(Match::getId))).orElse(null);
+        if (first == null) return List.of();
+        Map<Long, Set<Long>> frozen = matchDateChangeRepository.findByMatchIdIn(all.stream().map(Match::getId).toList())
+                .stream().collect(Collectors.groupingBy(MatchDateChange::getUserId,
+                        Collectors.mapping(MatchDateChange::getMatchId, Collectors.toSet())));
+        Map<Long, PredictionDataDTO> picks = picks(edition);
+        Set<MatchReminderSent.Key> alreadySent = new HashSet<>(reminderRepository.findKeysByMatchIdIn(List.of(first.getId())));
+        return members.stream()
+                .filter(user -> !alreadySent.contains(new MatchReminderSent.Key(user.getId(), first.getId())))
+                .filter(user -> missing(picks.get(user.getId()), lockService.stateAt(edition, all,
+                        frozen.getOrDefault(user.getId(), Set.of()), now), closing))
+                .map(user -> new Pending(user.getId(), edition.getLeague(), null, first, lockAt, false)).toList();
+    }
+
+    /** A esa porra le falta algo que se cierra al pasar de {@code open} a {@code closing} y aún se puede enviar. */
+    static boolean missing(PredictionDataDTO data, CustomLockService.LockState open, CustomLockService.LockState closing) {
+        if (open.fullyLocked()) return false;
+        // Sin porra solo se entra antes del primer cierre.
+        if (data == null) return !open.anyLocked();
+        if (closing.groups().stream().anyMatch(group -> !open.groupLocked(group)
+                && (data.getGroups() == null || !data.getGroups().containsKey(group)))) return true;
+        // El cuadro se guarda entero: con un cruce ya cerrado no se puede completar.
+        if (open.picks().stream().flatMap(List::stream).anyMatch(Boolean::booleanValue)) return false;
+        for (int round = 0; round < closing.picks().size(); round++) {
+            for (int index = 0; index < closing.picks().get(round).size(); index++) {
+                if (closing.pickLocked(round, index) && !picked(data, round, index)) return true;
+            }
+        }
+        return false;
     }
 
     /** Miembros de la liga que quieren recordatorios de predicción. */
@@ -229,11 +292,13 @@ public class KnockoutReminderService {
         String body;
         if (pending.size() == 1) {
             DrawnKnockout.Tie tie = pending.get(0).tie();
-            title = "Te falta predecir " + teamName(tie.home()) + " – " + teamName(tie.away());
+            title = tie == null ? "Te falta rellenar tu porra"
+                    : "Te falta predecir " + teamName(tie.home()) + " – " + teamName(tie.away());
             body = first.getName() + " · cierra a las " + HOUR.format(firstLock);
         } else {
-            String what = pending.stream().allMatch(Pending::series) ? " series" : " eliminatorias";
-            title = "Te faltan " + pending.size() + what + " por predecir";
+            String what = pending.stream().allMatch(Pending::series) ? " series por predecir"
+                    : pending.stream().allMatch(item -> item.tie() != null) ? " eliminatorias por predecir" : " predicciones";
+            title = "Te faltan " + pending.size() + what;
             String where = leagues.size() == 1 ? first.getName() : "En " + leagues.size() + " ligas";
             body = where + " · la primera cierra a las " + HOUR.format(firstLock);
         }

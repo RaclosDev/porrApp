@@ -209,7 +209,9 @@ public class MatchPredictionService {
         boolean lol = LolSeriesScoring.applies(match);
         String lockReason = lockReason(edition, match, fight, lockAt, now);
         boolean ownMove = lockReason == null && frozen;
-        if (ownMove) lockReason = FROZEN;
+        // Con cierre por días o jornadas, el partido que cambió puede ser otro del mismo día.
+        if (ownMove) lockReason = MatchdayLock.needsWholeCalendar(edition)
+                ? "Cerrado para ti: cambiaste un partido de este día" : "Cerrado para ti: cambiaste este partido";
         var fixture = MatchdayFixturePredictionDTO.builder()
                 .matchId(match.getId())
                 // En el LoL, el resultado de la serie (2-1, 3-0) se elige como los sets del tenis; en

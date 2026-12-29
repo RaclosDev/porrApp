@@ -176,6 +176,25 @@ describe('CustomBracket', () => {
   );
 
   it.each([
+    [[], 'Cierra sáb 7 nov, 00:00'],
+    [['A'], 'Próximo cierre sáb 7 nov, 00:00'],
+  ])('dice cuándo se cierra lo siguiente (grupos cerrados: %s)', async (lockedGroups, text) => {
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([knockout(1, 'T1', 'Gen.G')]);
+    vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+      mode: 'FIXED_DATE',
+      offsetMinutes: 0,
+      lockDate: '2026-11-07T00:00:00',
+      lockedGroups,
+      lockedPicks: [[false]],
+      anyLocked: false,
+      fullyLocked: false,
+      nextLockAt: '2026-11-07T00:00:00',
+    });
+    renderBracket();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it.each([
     [false, 'ya no puedes enviar la tuya.'],
     [true, 'ahí ya no puedes cambiar la tuya.'],
   ])('a quien movió un partido cerrado se le dice por qué (con porra: %s)', async (sent, end) => {

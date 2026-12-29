@@ -36,11 +36,13 @@ const league = (over: object = {}) =>
 league();
 vi.mock('../../components/ActiveLeagueDropdown', () => ({ default: () => null }));
 vi.mock('../../hooks/useMatchVoters', () => ({ useMatchVoters: () => new Map() }));
+const lock = vi.hoisted(() => ({ state: {} as object }));
 const fill = vi.hoisted(() => ({ needed: true }));
 vi.mock('../../hooks/useBracketToFill', () => ({ useBracketToFill: () => fill.needed }));
 vi.mock('../../services/api', async (original) => ({
   ...(await original<object>()),
   fetchMyLeagueSummaries: () => Promise.resolve([]),
+  fetchCustomLockState: () => Promise.resolve(lock.state),
 }));
 vi.mock('../../hooks/useRoundParticipants', () => ({ useRoundParticipants: () => [] }));
 
@@ -153,4 +155,34 @@ it('una liga de cuadro sin rellenar lleva a la porra y nunca dice que está todo
   expect(await screen.findByText('Tu puesto')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Rellenar mi porra' })).toBeNull();
   expect(screen.queryByText('Todo completado')).toBeNull();
+});
+
+it.each([
+  ['con otra hora que los partidos lo dice', { nextLockAt: '2026-12-02T17:00:00Z' }, true],
+  ['a la hora de un partido que ya se ve no lo repite', {}, false],
+  [
+    'sin porra y con algo ya cerrado no lo dice',
+    { nextLockAt: '2026-12-02T17:00:00Z', anyLocked: true },
+    false,
+  ],
+])('torneo propio, cuándo cierra: %s', async (_, over, shown) => {
+  lock.state = {
+    lockedGroups: [],
+    lockedPicks: [],
+    anyLocked: false,
+    nextLockAt: '2026-12-02T20:00:00Z',
+    ...over,
+  };
+  league({
+    leagueKind: 'customBracket',
+    isAuthenticated: true,
+    leaderboardData: [{ userId: 7, name: 'Ana', total: 0 }],
+  });
+  renderDashboard();
+  await screen.findByText('Tu puesto');
+  if (shown) expect(await screen.findByText(/^Cierra mié 2 dic, /)).toBeInTheDocument();
+  else {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/ierr[ae] /)).toBeNull();
+  }
 });

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { CalendarClock, Plus, Trash2 } from 'lucide-react';
 import {
   addCustomMatch,
@@ -92,24 +92,14 @@ export default function CustomMatchesTab({
       setAwayId('');
   };
 
-  const asking = useRef(false);
   /** Si el cambio cierra o reabre predicciones, lo pregunta antes. */
   const confirmed = async (
     title: string,
     confirmLabel: string,
     ...change: [Parameters<typeof fetchMatchChangeEffect>[1], { matchDate: string | null }]
   ) => {
-    if (asking.current) return false;
-    asking.current = true;
-    try {
-      const message = changeEffectText(await fetchMatchChangeEffect(group.id, ...change));
-      return !message || (await confirmAction({ title, message, confirmLabel }));
-    } catch (reason) {
-      void save(() => Promise.reject(reason), '');
-      return false;
-    } finally {
-      asking.current = false;
-    }
+    const message = changeEffectText(await fetchMatchChangeEffect(group.id, ...change));
+    return !message || confirmAction({ title, message, confirmLabel });
   };
 
   const add = async () => {
@@ -120,12 +110,12 @@ export default function CustomMatchesTab({
       matchDate: date || null,
       round: matchDay ? undefined : knockout ? `bracket-${round}` : 'group',
     };
-    // Sin fecha no cierra nada.
-    if (date && !(await confirmed('¿Añadir el partido?', 'Añadir partido', null, match))) return;
     if (
       !(await save(
         () => addCustomMatch(group.id, match.homeTeamId, awayTeamId, match.matchDate, match.round),
         'Partido añadido',
+        // Sin fecha no cierra nada.
+        date ? () => confirmed('¿Añadir el partido?', 'Añadir partido', null, match) : undefined,
       ))
     )
       return;
@@ -137,11 +127,11 @@ export default function CustomMatchesTab({
 
   const saveDate = async (matchId: number) => {
     const matchDate = editDate || null;
-    if (!(await confirmed('¿Guardar la fecha?', 'Guardar fecha', matchId, { matchDate }))) return;
     if (
       !(await save(
         () => setCustomMatchDate(group.id, matchId, matchDate),
         'Fecha del partido guardada',
+        () => confirmed('¿Guardar la fecha?', 'Guardar fecha', matchId, { matchDate }),
       ))
     )
       return;

@@ -6,7 +6,7 @@ import { fetchMatchdayFriendPredictions } from '../services/api';
 import { PlayerAvatar, PlayerName } from './PlayerCard';
 import type { FriendPrediction, MatchdayFixture } from '../types/api';
 import LoadError from './LoadError';
-import { allowsDraw } from '../utils/matchday';
+import { allowsDraw, displayRoundLabel } from '../utils/matchday';
 import SheetDialog from './SheetDialog';
 import AnimatedNumber from './AnimatedNumber';
 import { fightOutcomes, methodRoundText } from '../utils/fights';
@@ -144,7 +144,7 @@ export default function MatchFriendsPredictionsModal({
   const predictedCount = predictions.filter((prediction) => prediction.hasPredicted).length;
   const progress = predictions.length ? Math.round((predictedCount / predictions.length) * 100) : 0;
   const matchDate = formatTimestamp(match.matchDate);
-  const roundLabel = match.round && match.round !== 'group' ? match.round : '';
+  const roundLabel = match.round && match.round !== 'group' ? displayRoundLabel(match.round) : '';
   // En una pelea de la UFC el «marcador» solo dice quién ganó: no se muestra.
   const isFight = Boolean(match.fight);
   const outcomes = fightOutcomes(match.fight, match.finished);

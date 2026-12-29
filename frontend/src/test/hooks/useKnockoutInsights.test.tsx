@@ -120,6 +120,21 @@ describe('useKnockoutInsights', () => {
     expect(fetchPredictions).not.toHaveBeenCalled();
   });
 
+  it('a quien movió un partido le dice lo que está cerrado para todos, no solo para él', async () => {
+    vi.mocked(fetchCustomLockState).mockResolvedValue(
+      lockState({
+        lockedGroups: ['A', 'B'],
+        fullyLocked: true,
+        nextLockAt: null,
+        ownMove: true,
+        shared: lockState({ lockedPicks: [[false, false], [false]], anyLocked: false }),
+      }),
+    );
+    const data = await insights();
+    expect(data.groupsClosed).toEqual([]);
+    expect(data.nextLockAt).toBe('2026-05-05T19:00:00Z');
+  });
+
   it('en unas eliminatorias sorteadas compara las elecciones cerradas con el sorteo real', async () => {
     const data = await insights();
 
