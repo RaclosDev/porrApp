@@ -18,6 +18,8 @@ type DraftKind =
   | 'bracket'
   /** Última vez que se tocó aquí el cuadro o sus grupos (`utils/bracketEdits`). */
   | 'bracketedited'
+  /** Pichichi y nombre de la porra, que van con el cuadro. */
+  | 'bracketextra'
   | 'groups'
   | 'advancing';
 

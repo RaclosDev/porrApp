@@ -26,6 +26,7 @@ import { advancingThirds, thirdPlacedTeams } from '../utils/predictionViewer';
 import { featuredSlot, groupTeamPoints } from '../utils/viewerScoring';
 import { isMathematicallyQualified } from '../utils/groupStatus';
 import CustomPredictionViewer from './CustomPredictionViewer';
+import { useMyLeaguePrediction } from '../hooks/useLeaguePredictions';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 
 interface PredictionViewerProps {
@@ -92,6 +93,7 @@ function GroupStagePredictionViewer({
     format = WORLD_CUP_2026_FORMAT,
   } = useTournamentData();
   const effectivePredictionId = predictionId || viewerPredictionId;
+  const mine = useMyLeaguePrediction();
   const handleClose = useCallback(
     () => (onClose ? onClose() : setViewerPredictionId(null)),
     [onClose, setViewerPredictionId],
@@ -99,11 +101,12 @@ function GroupStagePredictionViewer({
 
   const initialPart = useMemo(() => {
     if (!effectivePredictionId) return null;
-    const match = (participantsHashes || []).find(
+    // La propia, de «mis predicciones»: es la que se vuelve a pedir si se guarda desde otro dispositivo.
+    const match = [mine, ...(participantsHashes || [])].find(
       (h) => String(h?.key ?? '') === String(effectivePredictionId),
     );
     return match?.data || null;
-  }, [effectivePredictionId, participantsHashes]);
+  }, [effectivePredictionId, participantsHashes, mine]);
 
   const {
     part,

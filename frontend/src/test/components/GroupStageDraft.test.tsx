@@ -51,11 +51,12 @@ describe('borrador de terceros', () => {
     );
   });
 
-  it('apunta cuándo se tocó, y solo si se ha tocado', () => {
-    render(<GroupStage {...props} initialThirds={['Chequia']} />);
-    expect(readJsonDraft('bracketedited', '10', '7')).toBeUndefined();
+  it('avisa de que se ha tocado, y solo si se ha tocado', () => {
+    const onEdit = vi.fn();
+    render(<GroupStage {...props} onEdit={onEdit} initialThirds={['Chequia']} />);
+    expect(onEdit).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Chequia' }));
-    expect(readJsonDraft('bracketedited', '10', '7')).toEqual(expect.any(Object));
+    expect(onEdit).toHaveBeenCalledTimes(1);
   });
 
   it('no copia selecciones al cambiar de usuario o liga', () => {

@@ -16,7 +16,6 @@ import {
   readThirdsDraft as getSavedThirds,
   writeDraft,
 } from '../utils/drafts';
-import { markBracketEdited } from '../utils/bracketEdits';
 
 type Selections = Record<string, GroupSelection>;
 
@@ -29,6 +28,8 @@ interface GroupStageProps {
   groupOdds: GroupOdds;
   /** Se llama cuando el usuario valida su fase de grupos. */
   onComplete: (selections: Selections, thirds: string[]) => void;
+  /** Se llama con cada puesto o tercero que toca el usuario. */
+  onEdit?: () => void;
   /** Liga activa; separa los borradores en localStorage. */
   activeGroupId: string;
   /** Usuario actual; los borradores son de cada usuario. */
@@ -46,6 +47,7 @@ export default function GroupStage(props: GroupStageProps) {
 function GroupStageForm({
   groupOdds,
   onComplete,
+  onEdit,
   activeGroupId,
   userId,
   initialSelections,
@@ -119,7 +121,7 @@ function GroupStageForm({
    * no se pueda poner al mismo equipo en 1º y en 2º a la vez.
    */
   const handleSelect = (group: string, pos: keyof GroupSelection, teamName: string) => {
-    markBracketEdited(activeGroupId, userId);
+    onEdit?.();
     const next = { ...selections };
     const currentGroup = { ...next[group] };
     if (teamName) {
@@ -139,7 +141,7 @@ function GroupStageForm({
    * Agrega o quita un equipo a la lista final de mejores terceros.
    */
   const toggleAdvancingThird = (team: string) => {
-    markBracketEdited(activeGroupId, userId);
+    onEdit?.();
     if (advancingThirds.includes(team)) saveThirds(advancingThirds.filter((x) => x !== team));
     else if (advancingThirds.length < bestThirds) saveThirds([...advancingThirds, team]);
   };

@@ -92,6 +92,7 @@ public class PredictionService {
         if (ownBracket) leagueRepository.findWithLockById(groupId);
         predictionRepository.lockForSaving(user.getId(), edition.getId());
         Optional<Prediction> existing = predictionRepository.findByUserGoogleEmailAndEditionLeagueId(email, groupId);
+        existing.ifPresent(saved -> requireKnownSave(saved, predictionData));
         // Temporada completa: las zonas y los cruces se guardan desde pantallas distintas; lo que no llega se
         // conserva como estaba guardado.
         if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON && predictionData != null) {
@@ -139,7 +140,8 @@ public class PredictionService {
                     existing.map(Prediction::getBracketData).orElse(null), predictionData);
         }
         Instant chosenAt = app.porrapp.util.AppTime.chosenAt(
-                predictionData == null ? null : predictionData.getChosenAt(), Instant.now());
+                predictionData == null ? null : predictionData.getChosenAt(),
+                Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS));
         if (existing.isPresent()) {
             Prediction prediction = existing.get();
             requireSameTopology(prediction.getBracketData(), predictionData);
@@ -172,6 +174,15 @@ public class PredictionService {
                 .build();
 
         return predictionRepository.save(prediction);
+    }
+
+    /** Un cuadro que se guarda entero no pisa otro guardado que el dispositivo no ha visto. */
+    private static void requireKnownSave(Prediction saved, PredictionDataDTO incoming) {
+        if (incoming == null || incoming.getKnownSaves() == null) return;
+        Instant at = saved.getBracketChosenAt();
+        if (!incoming.getKnownSaves().contains(at == null ? 0L : at.toEpochMilli())) {
+            throw BusinessException.conflict("Has guardado esta porra en otro dispositivo. Ábrela de nuevo.");
+        }
     }
 
     /** Competición de cuadro cuyo cierre llega por partes (también una temporada completa: zonas y rondas). */

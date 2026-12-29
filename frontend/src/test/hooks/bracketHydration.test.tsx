@@ -11,7 +11,8 @@ import {
   getDefaultBracketState,
   type BracketState,
 } from '../../store/useAppStore';
-import type { PredictionSummary } from '../../types/api';
+import type { PredictionSaved, PredictionSummary } from '../../types/api';
+import { ApiError } from '../../services/apiError';
 import { noteServerDate, resetServerClockForTests } from '../../services/serverClock';
 import { buildR32FromGroups, reconstructBracketState } from '../../utils/bracketDraft';
 import { confirmAction } from '../../utils/confirmAction';
@@ -385,8 +386,10 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
       return {
         ...prediction(10, 'B1'),
         chosenAt,
+        predictionName: 'Porra 10',
         data: {
           topologyVersion: 2,
+          scorer: 'Goleador',
           champion: 'B1',
           groups: lists,
           thirds: bestThirds,
@@ -399,11 +402,16 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
     const half = { A: { first: 'A4', second: 'A2', third: '' } };
     const BEFORE = { at: NOW - 60 * MINUTE };
     const AFTER = { at: NOW - MINUTE };
+    /** Fecha del guardado de `stored`. */
+    const SAVED = NOW - 10 * MINUTE;
+
+    const KANE = { scorer: 'Kane', name: 'Porra 10' };
 
     interface Case {
       groups?: Record<string, unknown>;
       thirds?: string[];
       bracket?: BracketState;
+      extra?: { scorer: string; name: string };
       /** Última edición aquí; `null`, sin tocar; sin dato, borrador de antes de apuntarla. */
       edited?: object | null;
       saved?: PredictionSummary;
@@ -477,6 +485,39 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
         'local',
       ],
       ['un borrador de otra liga', { groups: half, edited: AFTER, league: '20' }, 'saved'],
+      ['solo el pichichi cambiado después', { extra: KANE, edited: AFTER }, 'local'],
+      ['solo el pichichi cambiado antes', { extra: KANE, edited: BEFORE }, 'saved'],
+      ['solo el pichichi, sin fecha', { extra: KANE }, 'ask'],
+      [
+        'editado sobre ese guardado, con la hora del móvil atrasada',
+        { groups: half, edited: { ...BEFORE, saves: [SAVED] } },
+        'local',
+      ],
+      [
+        'ya se eligió seguir con lo de aquí',
+        { groups: half, edited: { device: 0, saves: [SAVED] } },
+        'local',
+      ],
+      [
+        'se eligió seguir con lo de aquí y se ha vuelto a guardar en otro',
+        { groups: half, edited: { device: 0, saves: [SAVED - MINUTE] } },
+        'ask',
+      ],
+      [
+        'recién guardado aquí, y la respuesta es de antes',
+        { groups: groupsWith('A4'), thirds: bestThirds, edited: { saves: [SAVED + 1] } },
+        'local',
+      ],
+      [
+        'con el envío en camino',
+        { groups: half, edited: { ...AFTER, saves: [SAVED, NOW - 1000] } },
+        'local',
+      ],
+      [
+        'copia guardada aquí y luego en otro',
+        { groups: half, edited: { saves: [SAVED - 1] } },
+        'saved',
+      ],
       ['el plazo cerrado', { groups: half, edited: AFTER, locked: true }, 'saved'],
     ];
 
@@ -484,6 +525,7 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
       groups,
       thirds,
       bracket,
+      extra,
       edited,
       knockoutsOnly,
       locked,
@@ -491,6 +533,7 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
     }: Case) => {
       if (groups) writeDraft('groups', league, '7', groups);
       if (thirds) writeDraft('advancing', league, '7', thirds);
+      if (extra) writeDraft('bracketextra', league, '7', extra);
       if (edited !== undefined) writeDraft('bracketedited', league, '7', edited);
       if (bracket) context.bracketState = bracket;
       if (knockoutsOnly) context.activeGroupPoolFormat = 'KNOCKOUTS_ONLY';
@@ -524,10 +567,14 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
         expect(champion(setBracketState.mock.lastCall ?? [])).toBe('B1');
         expect(readJsonDraft('groups', '10', '7')).toEqual(groupsWith());
         expect(readJsonDraft('advancing', '10', '7')).toEqual(bestThirds);
-        expect(readJsonDraft('bracketedited', '10', '7')).toBeNull();
+        expect(setTopScorer).toHaveBeenLastCalledWith('Goleador');
+        expect(readJsonDraft('bracketedited', '10', '7')).toEqual({
+          saves: [(local.saved ?? stored()).chosenAt],
+        });
       } else {
         expect(setBracketState).not.toHaveBeenCalled();
         if (local.groups) expect(localDrafts()).toEqual(before);
+        expect(setTopScorer).toHaveBeenLastCalledWith(local.extra?.scorer ?? 'Goleador');
       }
     });
 
@@ -553,6 +600,121 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
       await waitFor(() => expect(result.current.hydrationPending).toBe(false));
       expect(champion(setBracketState.mock.lastCall ?? [])).toBe('B1');
       expect(readJsonDraft('groups', '10', '7')).toEqual(groupsWith());
+    });
+
+    it('«Seguir con la de aquí» no vuelve a preguntarse', async () => {
+      arrange({ groups: half });
+      vi.mocked(api.fetchMyPredictions).mockResolvedValue([stored()]);
+      for (let visit = 0; visit < 2; visit++) {
+        const { result, unmount } = renderHook(() => useBracket(), { wrapper });
+        await waitFor(() => expect(result.current.hydrationPending).toBe(false));
+        unmount();
+      }
+      expect(confirmAction).toHaveBeenCalledTimes(1);
+    });
+
+    describe('guardada en otro dispositivo con la pantalla abierta', () => {
+      const newer = { ...stored('A4', NOW - MINUTE), predictionName: 'Otra' };
+      newer.data = { ...newer.data, scorer: 'Kane', champion: 'C1' };
+      const open = async () => {
+        context.topScorer = 'Goleador';
+        vi.mocked(api.fetchMyPredictions).mockResolvedValue([stored()]);
+        const hook = renderHook(({ latest }) => useBracket(latest), {
+          wrapper,
+          initialProps: { latest: stored() },
+        });
+        await waitFor(() => expect(hook.result.current.hydrationPending).toBe(false));
+        context = { ...context, bracketState: setBracketState.mock.lastCall?.[0] };
+        hook.rerender({ latest: stored() });
+        setBracketState.mockClear();
+        vi.mocked(api.fetchMyPredictions).mockResolvedValue([newer]);
+        return hook;
+      };
+      const elsewhere = () => new ApiError(409, 'Guardada en otro dispositivo');
+
+      it('sin nada por guardar aquí, se enseña entera', async () => {
+        const { result, rerender } = await open();
+        rerender({ latest: newer });
+        await waitFor(() => expect(champion(setBracketState.mock.lastCall ?? [])).toBe('C1'));
+        expect(setTopScorer).toHaveBeenLastCalledWith('Kane');
+        expect(result.current.predictionName).toBe('Otra');
+        expect(readJsonDraft('groups', '10', '7')).toEqual(groupsWith('A4'));
+        expect(confirmAction).not.toHaveBeenCalled();
+      });
+
+      it('con algo por guardar aquí, no se toca', async () => {
+        const { result, rerender } = await open();
+        act(() => result.current.setTopScorer('Mío'));
+        rerender({ latest: newer });
+        await act(async () => {});
+        expect(setBracketState).not.toHaveBeenCalled();
+        expect(setTopScorer).toHaveBeenLastCalledWith('Mío');
+      });
+
+      it.each([
+        ['usar la guardada: no se envía nada más', true],
+        ['seguir con la de aquí: se guarda a sabiendas', false],
+      ])('al guardar pregunta; %s', async (_, useSaved) => {
+        const { result } = await open();
+        act(() => result.current.setPredictionName('Mía'));
+        vi.mocked(confirmAction).mockResolvedValueOnce(useSaved);
+        vi.mocked(api.createPrediction)
+          .mockRejectedValueOnce(elsewhere())
+          .mockResolvedValue({ chosenAt: NOW } as PredictionSaved);
+        await act(() => result.current.generatePredictionData());
+
+        const sent = vi.mocked(api.createPrediction).mock.calls.map(([data]) => data);
+        expect(sent[0]).toMatchObject({ knownSaves: [SAVED], chosenAt: NOW });
+        expect(confirmAction).toHaveBeenCalledTimes(1);
+        expect(result.current.hasUnsavedChanges).toBe(false);
+        if (useSaved) {
+          expect(sent).toHaveLength(1);
+          expect(champion(setBracketState.mock.lastCall ?? [])).toBe('C1');
+          expect(result.current.predictionName).toBe('Otra');
+        } else {
+          expect(sent[1]).toMatchObject({ prediction: 'Mía', knownSaves: [NOW - MINUTE] });
+          expect(setBracketState).not.toHaveBeenCalled();
+        }
+      });
+
+      it('lo tocado mientras se rechazaba sigue sin guardar tras seguir con la de aquí', async () => {
+        const { result } = await open();
+        act(() => result.current.setPredictionName('Mía'));
+        vi.mocked(api.createPrediction)
+          .mockImplementationOnce(async () => {
+            act(() => result.current.setTopScorer('Otro'));
+            throw elsewhere();
+          })
+          .mockResolvedValue({ chosenAt: NOW } as PredictionSaved);
+        await act(() => result.current.generatePredictionData());
+        expect(api.createPrediction).toHaveBeenCalledTimes(2);
+        expect(result.current.hasUnsavedChanges).toBe(true);
+      });
+
+      it('un 409 por otro motivo se dice, sin preguntar', async () => {
+        const { result } = await open();
+        vi.mocked(api.fetchMyPredictions).mockResolvedValue([stored()]);
+        vi.mocked(api.createPrediction).mockRejectedValueOnce(new ApiError(409, 'Plazo cerrado'));
+        act(() => result.current.setPredictionName('Mía'));
+        await act(() => result.current.generatePredictionData());
+        expect(confirmAction).not.toHaveBeenCalled();
+        expect(api.createPrediction).toHaveBeenCalledTimes(1);
+        expect(result.current.hasUnsavedChanges).toBe(true);
+      });
+
+      it('si se pierde la respuesta, el siguiente envío reconoce ese guardado como suyo', async () => {
+        const { result } = await open();
+        act(() => result.current.setPredictionName('Mía'));
+        vi.mocked(api.createPrediction)
+          .mockRejectedValueOnce(new ApiError(0, 'Sin conexión'))
+          .mockResolvedValue({ chosenAt: NOW + 1 } as PredictionSaved);
+        await act(() => result.current.generatePredictionData());
+        await act(() => result.current.generatePredictionData());
+        const sent = vi.mocked(api.createPrediction).mock.calls.map(([data]) => data);
+        expect(sent[1].knownSaves).toEqual([SAVED, sent[0].chosenAt]);
+        expect(sent[1].chosenAt).toBeGreaterThan(sent[0].chosenAt!);
+        expect(readJsonDraft('bracketedited', '10', '7')).toEqual({ saves: [NOW + 1] });
+      });
     });
 
     it('los terceros que no pasan no se pierden al ir a eliminatorias', async () => {

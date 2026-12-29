@@ -87,6 +87,13 @@ public class PredictionDataDTO {
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private Map<String, Map<String, List<Long>>> knownStandings;
 
+    /**
+     * Guardados ({@code chosenAt} de la respuesta) sobre los que se editó un cuadro que se guarda entero, con los
+     * intentos propios sin respuesta. Si el actual no está, se rechaza (409). Sin ellos (una copia antigua) no se mira.
+     */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private List<Long> knownSaves;
+
     /** Id en el proveedor del pichichi, si se eligió de la lista de jugadores; null si se escribió a mano. */
     private String scorerPlayerId;
 
