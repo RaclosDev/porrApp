@@ -190,6 +190,8 @@ export function useMatchdayPredictor() {
   /** La cola sigue aunque se cambie de pantalla: entonces lo perdido se dice con un aviso flotante. */
   const reportDiscarded = ({ discarded: count, removed = 0 }: MergedDraft) => {
     if (count === 0) return;
+    // En superviviente ya ha vuelto la elección anterior: no queda nada que deshacer.
+    toast.dismiss(SURVIVOR_UNDO);
     if (mountedRef.current)
       setDiscarded((previous) => ({
         count: previous.count + count,
@@ -197,8 +199,11 @@ export function useMatchdayPredictor() {
       }));
     else toast.error(discardedText(count, removed));
   };
-  const reportRejected = ({ rejected }: MergedDraft) =>
-    rejected?.forEach((text) => toast.error(text));
+  const reportRejected = ({ rejected }: MergedDraft) => {
+    if (!rejected) return;
+    toast.dismiss(SURVIVOR_UNDO);
+    rejected.forEach((text) => toast.error(text));
+  };
   const reportOverridden = (count: number) => {
     if (count > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
   };

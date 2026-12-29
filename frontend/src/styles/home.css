@@ -495,16 +495,15 @@
   .home-match-name {
     min-width: 0;
     display: -webkit-box;
-    -webkit-line-clamp: 2;
+    /* Tres: «Los Angeles Chargers» y «Los Angeles Rams», o «Golden State Warriors», se cortaban sin avisar. */
+    -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
     overflow-wrap: break-word;
   }
 
-  /* «Los Angeles Chargers» y «Los Angeles Rams» se cortaban iguales en los móviles más estrechos. */
   @media (max-width: 340px) {
     .home-match-name {
-      -webkit-line-clamp: 3;
       font-size: 0.8125rem;
     }
   }
