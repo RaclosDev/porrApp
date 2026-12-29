@@ -86,7 +86,30 @@ it('un toque pide el permiso, enciende todos los avisos y deja el móvil registr
     pokerEnabled: true,
     boardGamesEnabled: true,
   });
-  await waitFor(() => expect(syncThisDevice).toHaveBeenCalledExactlyOnceWith('clave'));
+  expect(enablePush).toHaveBeenCalledExactlyOnceWith('clave', { wait: true });
+  // Ya lo ha registrado el botón: no se manda dos veces.
+  expect(syncThisDevice).not.toHaveBeenCalled();
+});
+
+it('si el dispositivo no queda registrado no dice que están activados y deja reintentar', async () => {
+  vi.mocked(enablePush).mockImplementationOnce(async () => {
+    vi.mocked(notificationPermission).mockReturnValue('granted');
+    throw new Error('Tu navegador no ha podido conectar');
+  });
+  vi.mocked(enablePush).mockResolvedValue(true);
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Activar avisos' }));
+  expect(await screen.findByText('Tu navegador no ha podido conectar')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Avisos activados' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByRole('heading', { name: 'Avisos activados' })).toBeInTheDocument();
+});
+
+it('la página de los testers en un ordenador pide abrirla en el móvil Android', async () => {
+  vi.mocked(isAndroidApp).mockReturnValue(false);
+  show('/tester-android');
+  expect(await screen.findByText('Abre este enlace en tu móvil Android.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Activar avisos' })).not.toBeInTheDocument();
 });
 
 it('con los avisos ya activados solo registra el móvil y lo dice', async () => {

@@ -43,6 +43,8 @@ class PushNotificationLogServicePersistenceTest {
             service.record(ana.getId(), new PushMessage("Aviso " + i, "Liga " + i, "/jornadas?group=" + i, "t"),
                     now.minus(Duration.ofMinutes(10 - i)));
         }
+        // El aviso diario de abrir la app no ocupa sitio.
+        service.record(ana.getId(), AndroidDailyNudge.EVENING, now);
         service.record(luis.getId(), new PushMessage("De Luis", "Otra liga", null, "t"), now);
         em.flush();
         em.clear();

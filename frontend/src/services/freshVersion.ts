@@ -1,5 +1,5 @@
 /** Prefijo con el que el servidor entrega la app al día (SpaPageController); lo quita index.html al arrancar. */
-const FRESH_PREFIX = '/api/abrir';
+export const FRESH_PREFIX = '/api/abrir';
 
 /**
  * Una dirección que esta versión no conoce puede ser de una más nueva: el service worker abre la app que
