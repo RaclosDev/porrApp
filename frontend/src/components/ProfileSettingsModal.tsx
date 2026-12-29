@@ -91,7 +91,7 @@ export default function ProfileSettingsModal({
   const [deleteError, setDeleteError] = useState('');
   const deletion = useQuery({
     queryKey: ['accountDeletion'],
-    queryFn: fetchAccountDeletion,
+    queryFn: () => fetchAccountDeletion(),
     enabled: currentTab === 'account',
     staleTime: 0,
     retry: false,
