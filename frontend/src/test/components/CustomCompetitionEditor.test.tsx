@@ -520,6 +520,19 @@ describe('CustomCompetitionEditor', () => {
     expect(screen.getByText('¿Eliminar?')).toBeInTheDocument();
   });
 
+  it('al borrar un cruce de la primera ronda con predicciones dice que también se borran', async () => {
+    api.fetchPredictions.mockResolvedValue([{ id: 1 }]);
+    api.fetchCustomMatches.mockResolvedValue([match({ id: 10, round: 'bracket-1' })]);
+    setup();
+    fireEvent.click(await screen.findByRole('tab', { name: /Partidos/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Eliminar el partido Leones – Tigres' }),
+    );
+    expect(
+      await screen.findByText('¿Eliminar? Se borra lo que se haya predicho.'),
+    ).toBeInTheDocument();
+  });
+
   it('si otro administrador ya ha borrado el equipo, tras el error desaparece de la lista', async () => {
     setup();
     fireEvent.click(await screen.findByRole('tab', { name: /Equipos/ }));
