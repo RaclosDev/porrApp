@@ -25,6 +25,10 @@
  * 2026-12-28: initialJs sube a 246 KB (medido 242,0 KB, 38 archivos). Con la pantalla /activar-avisos, que
  * se carga aparte, el empaquetador separa dos trozos compartidos más; main ya estaba al 99,8 %.
  *
+ * 2026-12-29: totalAssets sube a 1060 KB (medido 1009,8 KB, 189 archivos) e initialJs a 250 KB (medido
+ * 245,4 KB, 39 archivos). No entra nada grande: es la suma de los arreglos del 23 al 29 de diciembre, que
+ * agotaron el margen.
+ *
  * El margen deja pasar los cambios pequeños y obliga a decidir los grandes. No se mide tiempo
  * (Lighthouse, etc.): en los runners compartidos de la CI varía demasiado y daría falsos fallos.
  *
@@ -42,7 +46,7 @@
 const kb = (n) => Math.round(n * 1000);
 
 export const budgets = {
-  initialJs: { label: 'JavaScript inicial', maxBytes: kb(246) },
+  initialJs: { label: 'JavaScript inicial', maxBytes: kb(250) },
   initialCss: { label: 'CSS inicial', maxBytes: kb(59) },
-  totalAssets: { label: 'Total de assets/', maxBytes: kb(1010) },
+  totalAssets: { label: 'Total de assets/', maxBytes: kb(1060) },
 };
