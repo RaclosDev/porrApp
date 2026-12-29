@@ -19,6 +19,36 @@ final class KnockoutMerge {
      *
      * @param finalRound posición de la final, de donde sale el campeón
      */
+    static void keepOthersInDraw(PredictionDataDTO saved, PredictionDataDTO incoming, int finalRound) {
+        if (sentUnloaded(incoming)) {
+            incoming.setKnownRounds(List.of());
+            incoming.setKnownSeriesGames(List.of());
+        }
+        keepOthers(saved, incoming, finalRound);
+    }
+
+    /**
+     * Una web antigua podía enviar lo recién tocado con el cuadro aún sin cargar: llega alguna elección nueva, ninguna
+     * de las que creía guardadas y dos o más vacías. Quien quita elecciones de una en una no llega a eso.
+     */
+    private static boolean sentUnloaded(PredictionDataDTO incoming) {
+        if (Boolean.TRUE.equals(incoming.getRemovalsMeant())) return false;
+        List<List<String>> picks = copy(incoming.getCustomRounds());
+        List<List<String>> known = copy(incoming.getKnownRounds());
+        int missing = 0;
+        boolean any = picks.stream().flatMap(List::stream).anyMatch(Objects::nonNull);
+        for (int round = 0; round < known.size(); round++) {
+            for (int tie = 0; tie < known.get(round).size(); tie++) {
+                String before = known.get(round).get(tie);
+                if (before == null) continue;
+                String now = at(picks, round, tie);
+                if (before.equals(now)) return false;
+                if (now == null) missing++;
+            }
+        }
+        return any && missing > 1;
+    }
+
     static void keepOthers(PredictionDataDTO saved, PredictionDataDTO incoming, int finalRound) {
         List<List<String>> picks = copy(incoming.getCustomRounds());
         List<List<Integer>> games = copy(incoming.getCustomSeriesGames());

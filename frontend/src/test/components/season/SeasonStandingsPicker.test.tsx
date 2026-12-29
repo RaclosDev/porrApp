@@ -1,9 +1,11 @@
 import { appState } from '../../context/leagueDataMock';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SeasonStandingsPicker from '../../../components/season/SeasonStandingsPicker';
 import { queryKeys } from '../../../services/queryKeys';
+import { trackDraft } from '../../../services/pendingDrafts';
+import { draftKey } from '../../../utils/drafts';
 import { useAppStore } from '../../../store/useAppStore';
 import type { SeasonStandingsPicker as PickerData } from '../../../types/api';
 
@@ -131,5 +133,23 @@ describe('predicción de zonas', () => {
     expect(team('Betis')).toHaveTextContent('Octavos, acertada');
     // Sin las demás zonas completas no se deduce ninguna.
     expect(team('Porto')).not.toHaveTextContent(/acertada|fallada/);
+  });
+
+  it('al volver la red sigue lo elegido a la vista, y no se toca hasta que acabe el envío', async () => {
+    vi.useRealTimers();
+    open();
+    act(() => onlineManager.setOnline(false));
+    fireEvent.click(team('Betis'));
+    fireEvent.click(team('Porto'));
+    let land = () => {};
+    void trackDraft(draftKey('zones', '1', 'Ana'), new Promise<void>((done) => (land = done)));
+    act(() => onlineManager.setOnline(true));
+
+    expect(await screen.findByText('Guardando…')).toBeInTheDocument();
+    expect(team('Porto')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(team('Porto'));
+    expect(team('Porto')).toHaveAttribute('aria-pressed', 'true');
+    expect(createPrediction).not.toHaveBeenCalled();
+    await act(async () => land());
   });
 });

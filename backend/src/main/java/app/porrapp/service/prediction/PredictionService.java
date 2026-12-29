@@ -104,7 +104,7 @@ public class PredictionService {
         if (predictionData != null && predictionData.getKnownRounds() != null && DrawnKnockout.applies(edition)) {
             List<DrawnKnockout.Round> rounds = state.knockoutRounds();
             int last = rounds == null ? -1 : rounds.stream().map(DrawnKnockout.Round::key).toList().indexOf("final");
-            existing.map(Prediction::getBracketData).ifPresent(saved -> KnockoutMerge.keepOthers(saved, predictionData, last));
+            existing.map(Prediction::getBracketData).ifPresent(saved -> KnockoutMerge.keepOthersInDraw(saved, predictionData, last));
         }
         existing.map(Prediction::getBracketData).filter(saved -> predictionData != null).ifPresent(saved -> {
             if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON) {

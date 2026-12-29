@@ -281,6 +281,8 @@ export function submitBracket(
     ...data,
     ...lateChoice(draft),
     ...(draft && knownPicks(kind, [draft.base, ...unsure], mine)),
+    // Solo se puede tocar con lo guardado a la vista: lo que falta se ha quitado a propósito.
+    ...(kind === 'knockout' && { removalsMeant: true }),
   };
   return trackDraft(
     key,
