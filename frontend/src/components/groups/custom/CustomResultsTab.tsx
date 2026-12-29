@@ -89,10 +89,15 @@ export default function CustomResultsTab({
   };
   const [filter, setFilter] = useState<ResultFilter>(pending ? 'PENDING' : 'ALL');
   // Aquí y no en cada fila: al cambiar el filtro, la fila se va y lo escrito tiene que seguir.
-  const [typed, setTyped] = useState<Record<number, TypedResult>>({});
+  const [typed, setTyped] = useState<Record<number, { result: TypedResult; finished: boolean }>>(
+    {},
+  );
+  /** Si entre tanto otro administrador ha puesto o quitado el resultado, manda lo suyo. */
+  const typedIn = ({ id, finished }: Match) =>
+    typed[id]?.finished === finished ? typed[id].result : NOTHING_TYPED;
   useSectionDraft(
     'results',
-    playable.some((match) => Object.keys(typed[match.id] ?? NOTHING_TYPED).length > 0),
+    playable.some((match) => Object.keys(typedIn(match)).length > 0),
   );
   const visible = playable.filter((match) =>
     filter === 'ALL' ? true : filter === 'DONE' ? match.finished : !match.finished,
@@ -163,8 +168,13 @@ export default function CustomResultsTab({
                     key={match.id}
                     group={group}
                     match={match}
-                    typed={typed[match.id] ?? NOTHING_TYPED}
-                    setTyped={(next) => setTyped((all) => ({ ...all, [match.id]: next }))}
+                    typed={typedIn(match)}
+                    setTyped={(result) =>
+                      setTyped((all) => ({
+                        ...all,
+                        [match.id]: { result, finished: match.finished },
+                      }))
+                    }
                     predicted={predicted}
                     beforeSaving={beforeSaving}
                     save={save}
