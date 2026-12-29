@@ -9,6 +9,7 @@ import * as api from '../../services/api';
 import { ApiError } from '../../services/apiError';
 import { queryClient } from '../../services/queryClient';
 import { trackDraft } from '../../services/pendingDrafts';
+import { useAppStore } from '../../store/useAppStore';
 import { draftKey } from '../../utils/drafts';
 import * as leaguePredictions from '../../hooks/useLeaguePredictions';
 import { appStateWith } from '../context/fixtures';
@@ -478,6 +479,38 @@ describe('KnockoutDrawPredictor', () => {
         expect(data.customRounds).toEqual([['Juventus', 'Benfica']]),
       );
       expect(tab(/^Playoff/)).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('si la red vuelve y se va mientras se mira lo guardado, se sigue eligiendo y no se borra nada', async () => {
+      useAppStore.setState({ userId: 'Tester', isAuthenticated: true });
+      vi.mocked(api.fetchCustomLockState).mockResolvedValue(lockState());
+      let answer = () => {};
+      vi.mocked(api.fetchMyPredictions).mockReturnValue(
+        new Promise((resolve) => (answer = () => resolve([]))),
+      );
+      renderPredictor();
+      await screen.findByRole('tab', { name: /^Playoff/ });
+      act(() => onlineManager.setOnline(false));
+      fireEvent.click(button(/Galatasaray/));
+      act(() => onlineManager.setOnline(true));
+      expect(await screen.findByText('Guardando…')).toBeInTheDocument();
+      act(() => onlineManager.setOnline(false));
+
+      expect(await screen.findByText('Sin enviar')).toBeInTheDocument();
+      fireEvent.click(button(/Real Madrid/));
+      expect(button(/Real Madrid/)).toHaveAttribute('aria-pressed', 'true');
+
+      const both = [['Galatasaray', 'Real Madrid']];
+      vi.mocked(api.fetchMyPredictions).mockResolvedValue([
+        { key: '7', groupId: 10, data: { customRounds: [['Juventus', 'Benfica']] } },
+      ] as never);
+      await act(async () => answer());
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(api.createPrediction).toHaveBeenCalled(), { timeout: 3000 });
+      vi.mocked(api.createPrediction).mock.calls.forEach(([data]) =>
+        expect(data.customRounds).toEqual(both),
+      );
+      useAppStore.setState({ userId: '', isAuthenticated: false });
     });
 
     it('quitarlo todo a propósito sigue enviándose', async () => {

@@ -1,22 +1,30 @@
 import { appState } from '../../context/leagueDataMock';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SeasonStandingsPicker from '../../../components/season/SeasonStandingsPicker';
+import { ApiError } from '../../../services/apiError';
+import { queryClient } from '../../../services/queryClient';
 import { queryKeys } from '../../../services/queryKeys';
 import { trackDraft } from '../../../services/pendingDrafts';
 import { draftKey } from '../../../utils/drafts';
 import { useAppStore } from '../../../store/useAppStore';
 import type { SeasonStandingsPicker as PickerData } from '../../../types/api';
 
-const { createPrediction, league } = vi.hoisted(() => ({
+const { createPrediction, fetchSeasonStandings, league } = vi.hoisted(() => ({
   createPrediction: vi.fn(),
+  fetchSeasonStandings: vi.fn(),
   league: { id: '1' },
 }));
 
 vi.mock('../../../services/api', async (original) => ({
   ...(await original<object>()),
   createPrediction,
+  fetchMyPredictions: async () => saved,
+}));
+vi.mock('../../../services/endpoints/leagues', async (original) => ({
+  ...(await original<object>()),
+  fetchSeasonStandings,
 }));
 vi.mock('../../../context/leagueData', () => import('../../context/leagueDataMock'));
 appState.mockImplementation(
@@ -53,10 +61,12 @@ const saved = [
   { key: 'b', groupId: 2, data: { standings: { '': { direct: [2] } } } },
 ];
 
-const open = (data = picker()) => {
-  const client = new QueryClient({
+const open = (
+  data = picker(),
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-  });
+  }),
+) => {
   client.setQueryData(queryKeys.myPredictions(), saved);
   client.setQueryData(queryKeys.seasonStandings('1'), data);
   client.setQueryData(queryKeys.seasonStandings('2'), data);
@@ -133,6 +143,22 @@ describe('predicción de zonas', () => {
     expect(team('Betis')).toHaveTextContent('Octavos, acertada');
     // Sin las demás zonas completas no se deduce ninguna.
     expect(team('Porto')).not.toHaveTextContent(/acertada|fallada/);
+  });
+
+  it('si se cierra con un cambio en camino, vuelve a lo guardado y queda cerrada', async () => {
+    vi.useRealTimers();
+    createPrediction.mockRejectedValue(new ApiError(409, 'La clasificación ya está cerrada'));
+    fetchSeasonStandings.mockResolvedValue(picker({ locked: true }));
+    open(picker(), queryClient);
+    fireEvent.click(team('Betis'));
+
+    expect(
+      await screen.findByText('Predicción cerrada', {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(team('Betis')).toHaveAttribute('data-zone', 'top'));
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+    expect(localStorage.getItem(draftKey('zones', '1', 'Ana'))).toBeNull();
+    expect(createPrediction).toHaveBeenCalledTimes(1);
   });
 
   it('al volver la red sigue lo elegido a la vista, y no se toca hasta que acabe el envío', async () => {

@@ -49,7 +49,7 @@ import {
   submitMatchdayPredictions,
 } from './api';
 import { knownPicks } from '../utils/knownPicks';
-import { isApiError } from './apiError';
+import { ApiError, isApiError } from './apiError';
 import { myGroupsQuery, myPredictionsQuery } from './queries';
 import { queryClient } from './queryClient';
 import { queryKeys } from './queryKeys';
@@ -250,6 +250,27 @@ export function wentOffline(error: unknown): boolean {
   return true;
 }
 
+/**
+ * Con un envío en camino la pantalla no deja tocar, y una consulta sin red espera a que vuelva: aquí falla en cuanto
+ * se va, el envío se da por no hecho y se sigue eligiendo sobre el borrador. Al volver la red se empieza de nuevo.
+ */
+async function whileOnline<T>(request: Promise<T>): Promise<T> {
+  let stop = () => {};
+  const cut = new Promise<never>((_, reject) => {
+    const fail = () => reject(new ApiError(0, 'Sin conexión'));
+    if (!onlineManager.isOnline()) fail();
+    else
+      stop = onlineManager.subscribe((online) => {
+        if (!online) fail();
+      });
+  });
+  try {
+    return await Promise.race([request, cut]);
+  } finally {
+    stop();
+  }
+}
+
 // --- Envíos ---
 
 /**
@@ -299,7 +320,13 @@ export function submitBracket(
         onSaved?.();
         void queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
         void queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() });
-        await queryClient.invalidateQueries({ queryKey: queryKeys.myPredictions() });
+        try {
+          await whileOnline(queryClient.invalidateQueries({ queryKey: queryKeys.myPredictions() }));
+        } catch {
+          // Guardado, pero sin red para releerlo: el borrador lo sigue enseñando y se comprueba al volver.
+          if (sentDraft !== null && !read()) safeLocal.setItem(key, sentDraft);
+          return;
+        }
         const stored = storedBase(kind, groupId);
         if (stored === undefined || stored === mine) return;
         // El servidor ha mezclado lo de otro dispositivo: la pantalla lo enseña si no se está cambiando nada más.
@@ -310,9 +337,11 @@ export function submitBracket(
       (error: unknown) => {
         if (isApiError(error, 409)) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.customLockState(groupId) });
+          if (kind === 'zones')
+            void queryClient.invalidateQueries({ queryKey: queryKeys.seasonStandings(groupId) });
           // Enviado desde su pantalla, se quita solo lo cerrado y sale el resto: ella misma o, si ya se ha
-          // cerrado, `sendBracket`. Las zonas se cierran enteras.
-          const current = kind !== 'zones' && (onSaved || owned.has(key)) && read();
+          // cerrado, `sendBracket`. Las zonas se cierran enteras: solo las repone su pantalla.
+          const current = (onSaved || (kind !== 'zones' && owned.has(key))) && read();
           if (current)
             writeDraft(kind, groupId, user, {
               ...current,
@@ -335,7 +364,7 @@ const NOTICES = {
 };
 
 async function notice(kind: keyof typeof NOTICES, { groupId, check }: Sending) {
-  const mine = await queryClient.fetchQuery(myGroupsQuery(true)).catch(() => []);
+  const mine = await whileOnline(queryClient.fetchQuery(myGroupsQuery(true))).catch(() => []);
   check();
   const name = mine.find((league) => String(league.id) === groupId)?.name;
   toast(NOTICES[kind](name ? `tu cuadro de «${name}»` : 'tu cuadro'), {
@@ -372,7 +401,7 @@ async function sendBracket(kind: BracketDraftKind, target: Sending) {
   if (!draft || (!draft.data && kind !== 'knockout')) return;
   let data = draft.data;
   let kept: Awaited<ReturnType<typeof withoutStarted>> = null;
-  const saved = await savedPrediction(groupId);
+  const saved = await whileOnline(savedPrediction(groupId));
   check();
   if (kind === 'knockout') {
     const state = await fetchCustomLockState(Number(groupId));
@@ -693,7 +722,7 @@ export function resendBracket(kind: BracketDraftKind, groupId: string, user: str
     key,
     before.then(async () => {
       // A medias no se envía, pero la pantalla vuelve a abrirse con lo guardado al día.
-      await savedPrediction(groupId);
+      await whileOnline(savedPrediction(groupId));
       await sendDraft(kind, { groupId, user, check });
     }),
   ).catch(wentOffline);
