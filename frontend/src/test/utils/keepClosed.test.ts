@@ -15,6 +15,7 @@ const keep = (picks: string[][], closed: string[], firstRound = EIGHT, customRou
     picks,
     groups: {},
     saved: { customRounds },
+    base: { customRounds },
     pickLocked: (round, tie) => closed.includes(`${round}.${tie}`),
     groupLocked: () => false,
   })?.picks;
@@ -59,8 +60,31 @@ it('un grupo empezado vuelve a lo guardado o se queda vacío', () => {
     picks: [],
     groups: { A: ['A2', 'A1'], B: ['B2', 'B1'], C: ['C2', 'C1'] },
     saved: { groups: { A: ['A1', 'A2'] } },
+    base: {},
     pickLocked: () => false,
     groupLocked: (group) => group !== 'C',
   });
   expect(kept?.groups).toEqual({ A: ['A1', 'A2'], C: ['C2', 'C1'] });
+});
+
+it('el descanso que venía lleno pasa a quien llega ahora', () => {
+  const saved = [['Uno', 'Tres', 'Cinco'], ['Uno', 'Cinco'], ['Cinco']];
+  expect(
+    keep([['Uno', 'Tres', 'Seis'], ['Uno', 'Seis'], ['Seis']], ['0.2'], EIGHT.slice(0, 3), saved),
+  ).toEqual(saved);
+});
+
+it('distingue lo cambiado aquí de lo que cambió otro dispositivo', () => {
+  const touched = (picks: string[][]) =>
+    keepClosed({
+      firstRound: EIGHT,
+      picks,
+      groups: {},
+      saved: { customRounds: [['Dos', 'Tres', 'Cinco', 'Siete'], ['Dos', 'Cinco'], ['Dos']] },
+      base: { customRounds: SAVED },
+      pickLocked: (round, tie) => round === 0 && tie === 0,
+      groupLocked: () => false,
+    })?.touched;
+  expect(touched([['Uno', 'Tres', 'Cinco', 'Ocho'], ['Uno', 'Cinco'], ['Uno']])).toBe(false);
+  expect(touched([['', 'Tres', 'Cinco', 'Ocho'], ['', 'Cinco'], ['']])).toBe(true);
 });

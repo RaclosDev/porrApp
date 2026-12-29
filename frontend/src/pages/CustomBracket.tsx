@@ -10,6 +10,7 @@ import {
 } from '../hooks/useBracketAutosave';
 import {
   baseOf,
+  customBase,
   draftInFlight,
   fitsSaved,
   isOwnBase,
@@ -371,7 +372,7 @@ function CustomBracketEditor({
     }
     if (!editable || bracketMissed) {
       discard();
-      toast.error(CLOSED_TEXT);
+      toast.error(CLOSED_TEXT, { id: `closed-${activeGroupId}` });
       return;
     }
     setGroups(draft.groups ?? {});
@@ -410,7 +411,9 @@ function CustomBracketEditor({
   // Lo que empieza con cambios sin guardar vuelve a lo guardado; los demás cambios siguen y se envían.
   const { pickLocked, groupLocked } = lock;
   useEffect(() => {
-    if (!draftRead || !revision || !readJsonDraft('custom', activeGroupId, draftUser)) return;
+    if (!draftRead || !revision) return;
+    const draft = readJsonDraft('custom', activeGroupId, draftUser) as BracketDraft | undefined;
+    if (!draft) return;
     // Un envío en camino aún puede haber llegado a tiempo: al acabar cambia el estado y se mira otra vez.
     if (draftInFlight(draftKey('custom', activeGroupId, draftUser))) return;
     if (!editable || bracketMissed) {
@@ -418,7 +421,7 @@ function CustomBracketEditor({
       setRevision(0);
       setGroups(saved?.data?.groups ?? {});
       setPicks(storedPicks(saved?.data));
-      toast.error(CLOSED_TEXT);
+      toast.error(CLOSED_TEXT, { id: `closed-${activeGroupId}` });
       return;
     }
     const kept = keepClosed({
@@ -426,6 +429,7 @@ function CustomBracketEditor({
       picks,
       groups,
       saved: saved?.data,
+      base: customBase(draft),
       pickLocked,
       groupLocked,
     });
@@ -433,7 +437,7 @@ function CustomBracketEditor({
     setRevision((current) => current + 1);
     setGroups(kept.groups);
     setPicks(kept.picks);
-    toast(KEPT_TEXT, { id: 'closed-part' });
+    if (kept.touched) toast(KEPT_TEXT, { id: 'closed-part' });
   }, [
     draftRead,
     revision,

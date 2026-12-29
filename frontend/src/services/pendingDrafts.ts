@@ -9,6 +9,7 @@ import { useAppStore } from '../store/useAppStore';
 import type { GrandPrixPicks, PredictionData, PredictionSummary } from '../types/api';
 import { samePick } from '../components/grandPrix/grandPrix';
 import { chosenLater, chosenNow, lateChoice, type Choice } from '../utils/chosenAt';
+import { keepClosed } from '../utils/customBracketPrediction';
 import { knockoutPrediction, mergeKnockoutDraft, type KnockoutDraft } from '../utils/knockoutDraw';
 import {
   draftKey,
@@ -151,6 +152,39 @@ export function baseOf(
   return JSON.stringify([Object.entries(data?.groups ?? {}).sort(), data?.customRounds ?? []]);
 }
 
+/** La base de un borrador de cuadro propio, como predicción. */
+export function customBase({ base }: BracketDraft) {
+  const [groups, customRounds] = JSON.parse(base) as [[string, string[]][], string[][]];
+  return { groups: Object.fromEntries(groups), customRounds };
+}
+
+/** Repone lo que ya ha empezado de un cuadro propio completo. Null si no hay nada que reponer o ya no cuenta nada. */
+async function withoutStarted(
+  groupId: string,
+  draft: BracketDraft,
+  data: PredictionData,
+  saved: Partial<PredictionData> | null | undefined,
+) {
+  const lock = await fetchCustomLockState(Number(groupId));
+  const stored = saved?.customRounds ?? [];
+  const missed = lock.lockedPicks.some((row, round) =>
+    row.some((closed, tie) => closed && !stored[round]?.[tie]),
+  );
+  if (lock.fullyLocked || missed) return null;
+  const picks = (data.customRounds ?? []).map((round) => round.map((pick) => pick ?? ''));
+  const kept = keepClosed({
+    // En cada cruce solo cuentan los dos equipos que se han hecho pasar, el de aquí y el guardado.
+    firstRound: (picks[0] ?? []).map((team, tie) => [team, stored[0]?.[tie] ?? team]),
+    picks,
+    groups: data.groups ?? {},
+    saved,
+    base: customBase(draft),
+    pickLocked: (round, tie) => Boolean(lock.lockedPicks[round]?.[tie]),
+    groupLocked: (group) => lock.lockedGroups.includes(group),
+  });
+  return kept && { ...kept, complete: kept.picks.every((round) => round.every(Boolean)) };
+}
+
 // --- Quién envía cada borrador ---
 
 /** Borradores con su pantalla abierta: los envía ella. */
@@ -287,6 +321,11 @@ export function submitBracket(
   );
 }
 
+/** Un cuadro propio enviado fuera de su pantalla con algo ya empezado. */
+const KEPT_TEXT = 'Lo que ya había empezado de tu cuadro se queda como lo tenías guardado.';
+const UNFINISHED_TEXT =
+  'Ha empezado parte de tu cuadro y falta algo por elegir: termínalo en «Mi porra».';
+
 interface Sending {
   groupId: string;
   user: string;
@@ -314,6 +353,7 @@ async function sendBracket(kind: BracketDraftKind, { groupId, user, check }: Sen
   // A medias no se puede guardar: se queda para cuando se termine. Las eliminatorias se arman aquí mismo.
   if (!draft || (!draft.data && kind !== 'knockout')) return;
   let data = draft.data;
+  let kept: Awaited<ReturnType<typeof withoutStarted>> = null;
   const saved = await savedPrediction(groupId);
   check();
   if (kind === 'knockout') {
@@ -351,16 +391,38 @@ async function sendBracket(kind: BracketDraftKind, { groupId, user, check }: Sen
       data,
     });
   } else {
+    if (kind === 'custom' && data) {
+      kept = await withoutStarted(groupId, draft, data, saved?.data);
+      check();
+      const { groups, picks } = kept ?? {};
+      if (kept)
+        data = { ...data, groups, customRounds: picks, champion: picks?.at(-1)?.[0] ?? null };
+    }
     const now = baseOf(kind, saved?.data);
     // Ya está guardado, o se eligió más tarde desde otro dispositivo: manda lo del servidor.
     const same = now === baseOf(kind, data);
-    const ours = isOwnBase(draft, now, savedAt(saved)) || fitsSaved(kind, draft, now);
+    const ours =
+      isOwnBase(draft, now, savedAt(saved)) ||
+      (kept?.complete !== false && fitsSaved(kind, { ...draft, data }, now));
     if (same || !ours) {
       if (!same) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
+      else if (kept?.touched) toast(KEPT_TEXT, { id: 'closed-part' });
       return removeDraft(kind, groupId, user);
+    }
+    if (kept && !kept.complete) {
+      // Sin nada que enviar no se vuelve a mirar ni a avisar: se termina en su pantalla.
+      writeDraft(kind, groupId, user, {
+        ...draft,
+        groups: kept.groups,
+        picks: kept.picks,
+        data: null,
+      });
+      toast(UNFINISHED_TEXT, { id: 'closed-part' });
+      return;
     }
   }
   if (data) await submitBracket(kind, groupId, user, data);
+  if (kept?.touched) toast(KEPT_TEXT, { id: 'closed-part' });
 }
 
 const readMatchday = (groupId: string, user: string): Draft => {
@@ -537,7 +599,7 @@ async function sendDraft(kind: UnsentDraftKind, target: Sending) {
     await sendBracket(kind, target);
   } catch (error) {
     // Cerrada mientras no había red: se dice con el mensaje del servidor.
-    if (isApiError(error, 409)) toast.error(error.message);
+    if (isApiError(error, 409)) toast.error(error.message, { id: `closed-${target.groupId}` });
     throw error;
   }
 }

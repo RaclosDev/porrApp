@@ -79,6 +79,8 @@ interface Closed {
   picks: string[][];
   groups: Record<string, string[]>;
   saved: Partial<PredictionData> | null | undefined;
+  /** Lo que había al empezar a cambiarlo. */
+  base: Pick<PredictionData, 'groups' | 'customRounds'>;
   pickLocked: (round: number, tie: number) => boolean;
   groupLocked: (group: string) => boolean;
 }
@@ -86,15 +88,26 @@ interface Closed {
 /**
  * Repone lo guardado en los grupos y cruces ya cerrados y deja el resto como se ha elegido. Donde ya no
  * llega el elegido, o se borró al cambiar el cruce, vale lo guardado si encaja; si no, queda por elegir. Null si no cambia nada cerrado.
+ * `touched`: algo de lo cerrado se había cambiado aquí, no solo en otro dispositivo.
  */
-export function keepClosed({ firstRound, picks, groups, saved, pickLocked, groupLocked }: Closed) {
+export function keepClosed({
+  firstRound,
+  picks,
+  groups,
+  saved,
+  base,
+  pickLocked,
+  groupLocked,
+}: Closed) {
   let changed = false;
+  let touched = false;
   const nextGroups = { ...groups };
   for (const [group, order] of Object.entries(groups)) {
     const before = saved?.groups?.[group];
     if (!groupLocked(group) || order.every((name, index) => name === (before?.[index] ?? '')))
       continue;
     changed = true;
+    touched ||= order.some((name, index) => name !== (base.groups?.[group]?.[index] ?? ''));
     if (before) nextGroups[group] = before;
     else delete nextGroups[group];
   }
@@ -108,6 +121,7 @@ export function keepClosed({ firstRound, picks, groups, saved, pickLocked, group
       const team = stored[round]?.[tie] ?? '';
       if (isBye || !pickLocked(round, tie) || (next[round]?.[tie] ?? '') === team) return;
       changed = true;
+      touched ||= (next[round]?.[tie] ?? '') !== (base.customRounds?.[round]?.[tie] ?? '');
       put(round, tie, team);
       // Hacia abajo por donde pasaba en lo guardado, o no llegaría a ese cruce.
       for (let below = round - 1, slot = tie; team && below >= 0; below--) {
@@ -121,12 +135,14 @@ export function keepClosed({ firstRound, picks, groups, saved, pickLocked, group
     computeCustomBracketRounds(firstRound, next)[round]?.matches.forEach((match, tie) => {
       const fits = (name: string | null | undefined) => name === match.home || name === match.away;
       const pick = next[round]?.[tie];
+      // Quien pasa por descanso es el que llega ahora.
+      if (match.isBye && pick) put(round, tie, match.home ?? '');
       if (match.isBye || (pick && fits(pick))) return;
       const before = stored[round]?.[tie];
       put(round, tie, before && fits(before) ? before : '');
     });
   }
-  return { groups: nextGroups, picks: next };
+  return { groups: nextGroups, picks: next, touched };
 }
 
 /** Si el orden elegido tiene a todos los equipos del grupo, cada uno una vez. */
