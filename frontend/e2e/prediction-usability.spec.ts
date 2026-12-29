@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { realFonts } from './fonts';
+import { WORLD_CUP_2026_FORMAT } from '../src/utils/firstKnockoutRound';
 import { withLeagueKind } from './leagueKind';
 import { LEAGUES, mockPredictionApp, worldLeague } from './predictionMocks';
 
@@ -47,6 +48,74 @@ for (const width of [1280, 1440]) {
   });
 }
 
+for (const width of [360, 375, 390]) {
+  test(`el cuadro del móvil no parte ninguna palabra a ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await mockPredictionApp(page, LEAGUES.world);
+    // Resultados con dos rondas jugadas: gana siempre el primero de cada cruce.
+    const { groups, firstKnockoutRound } = WORLD_CUP_2026_FORMAT;
+    const first = firstKnockoutRound.map((pair) => pair.map((slot) => `E${slot}`));
+    const second = first.flatMap(([home], index) =>
+      index % 2 ? [] : [[home, first[index + 1][0]]],
+    );
+    const played = (round: string, pairs: string[][]) =>
+      pairs.map(([home, away], index) => ({
+        id: index + (round === 'r32' ? 1 : 101),
+        home,
+        away,
+        date: `2026-07-0${round === 'r32' ? 1 : 5}T18:00:00Z`,
+        round,
+        finished: true,
+        status: 'FINISHED',
+        winner: home,
+        home_score: 2,
+        away_score: 1,
+      }));
+    const standings = groups.map((group) => [
+      group,
+      { [`E1${group}`]: { pos: 1, mp: 1 }, [`E2${group}`]: { pos: 2, mp: 1 } },
+    ]);
+    await page.route('**/tournament/standings', (route) =>
+      route.fulfill({ json: Object.fromEntries(standings) }),
+    );
+    await page.route('**/api/matches?**', (route) =>
+      route.fulfill({ json: [...played('r32', first), ...played('r16', second)] }),
+    );
+
+    for (const [path, extra] of [
+      ['/bracket', '.team-slot-score'],
+      ['/prediction', '.team-slot-points'],
+    ]) {
+      await page.goto(path);
+      await page.getByRole('tab', { name: '16avos' }).click();
+      await expect(page.locator(`.mb-match-next ${extra}`).first()).toBeVisible();
+      await realFonts(page);
+      const broken = await page.locator('.mb-round .team-slot-name').evaluateAll(
+        (names, longest) =>
+          names.flatMap((name) => {
+            const text = name.firstChild as Text;
+            const real = text.data;
+            // En cada casilla, su equipo y las palabras más largas del torneo.
+            const bad = [real, ...longest].filter((label) => {
+              text.data = label;
+              const range = document.createRange();
+              const split = [...label.matchAll(/\S+/g)].some(({ 0: word, index }) => {
+                range.setStart(text, index);
+                range.setEnd(text, index + word.length);
+                return range.getClientRects().length > 1;
+              });
+              return split || name.scrollWidth > name.clientWidth;
+            });
+            text.data = real;
+            return bad;
+          }),
+        ['Marruecos', 'Uzbekistán', 'Inglaterra'],
+      );
+      expect([...new Set(broken)], path).toEqual([]);
+    }
+  });
+}
+
 test('en móvil las jornadas se guardan al pulsar, sin ningún botón de guardar', async ({
   page,
 }) => {
@@ -87,6 +156,27 @@ test.describe('cuadro propio en móvil', () => {
     const finalBox = (await final.boundingBox())!;
     const navBox = (await page.getByRole('navigation', { name: /móvil/ }).boundingBox())!;
     expect(finalBox.y + finalBox.height).toBeLessThanOrEqual(navBox.y);
+  });
+
+  test('un campeón de nombre largo se lee entero, en dos líneas', async ({ page }) => {
+    await mockPredictionApp(page, LEAGUES.world);
+    await page.goto('/prediction');
+    await page.getByRole('tab', { name: 'Semis y final' }).click();
+    const name = page.locator('.finale-champion .team-slot-name').filter({ visible: true });
+    await expect(name).toBeVisible();
+    await realFonts(page);
+    const box = await name.evaluate((element) => {
+      element.textContent = 'Atlético Peña Los Amigos de Siempre';
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const lines = [...range.getClientRects()];
+      const card = element.closest('.finale-final')!.getBoundingClientRect();
+      return {
+        lines: lines.length,
+        inside: lines.every((line) => line.left >= card.left && line.right <= card.right),
+      };
+    });
+    expect(box).toEqual({ lines: 2, inside: true });
   });
 
   test('avisa al salir con el cuadro a medias: al cambiar de pantalla y al cerrar la pestaña', async ({

@@ -152,7 +152,8 @@
 }
 
 .bracket-finale .finale-champion .team-slot > span:first-of-type {
-  flex: none;
+  flex: 0 1 auto;
+  text-align: center;
   white-space: normal;
   font-family: 'Anton', 'Arial Narrow', sans-serif;
   font-size: 1.5rem;
@@ -514,7 +515,6 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
   white-space: normal;
-  overflow-wrap: break-word;
   line-height: 1.15;
 }
 
@@ -528,4 +528,28 @@
 .bracket-sheet-center .finale-semifinal .team-slot-score {
   margin-left: 2px;
   padding-inline: 2px;
+}
+
+/* En el móvil estrecho el hueco es para el nombre: sin sellos (los lectores de pantalla los conservan). */
+@media (max-width: 480px) {
+  :is(.mb-current, .mb-next) {
+    flex-basis: 0;
+  }
+
+  .mb-connector {
+    width: 10px;
+  }
+
+  .mb-round .team-slot > :is(.team-slot-status, .team-slot-sticker) {
+    display: none;
+  }
+
+  .mb-round .team-slot {
+    gap: 4px;
+    padding-inline: 5px !important;
+  }
+
+  .mb-round .team-slot > * {
+    margin-inline: 0 !important;
+  }
 }
