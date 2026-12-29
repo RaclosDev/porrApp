@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import { correctionTitle, shownTotal } from '../boardFormat';
 import EntryButtons from './EntryButtons';
 import KeptDraft from './KeptDraft';
@@ -205,12 +206,14 @@ export default function PointsInput(props: EntryInputProps) {
                   className={`glass-btn create-league-small-btn${setWinner === side.id ? ' is-on' : ''}`}
                   disabled={actions.busy || closed}
                   aria-pressed={editing ? setWinner === side.id : undefined}
-                  onClick={() =>
-                    editing
-                      ? // Corrigiendo se marca y se guarda con «Guardar corrección», como lo demás.
-                        setSetWinner((current) => (current === side.id ? null : side.id))
-                      : void save(side.id).then((ok) => ok && onInstantWin?.(label(side)))
-                  }
+                  onClick={(event) => {
+                    // Corrigiendo se marca y se guarda con «Guardar corrección», como lo demás.
+                    if (editing)
+                      return setSetWinner((current) => (current === side.id ? null : side.id));
+                    // El segundo toque apuntaría otro juego.
+                    ignoreDoubleTap(event);
+                    void save(side.id).then((ok) => ok && onInstantWin?.(label(side)));
+                  }}
                   title="Gana el juego de golpe (órdago, leg…)"
                 >
                   Gana el juego

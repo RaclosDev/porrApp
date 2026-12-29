@@ -133,7 +133,7 @@ test('organizer creates, generates, scores and shares a tournament on mobile', a
   await expect(page.getByRole('heading', { name: 'Las Encinas — Los Olivos' })).toBeFocused();
   await page.getByLabel('Marcador de Las Encinas').fill('13');
   await page.getByLabel('Marcador de Los Olivos').fill('8');
-  await page.getByRole('button', { name: 'Guardar resultado' }).click();
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByText('Ganador del torneo:')).toContainText('Las Encinas');
   await page.getByRole('button', { name: 'Publicar torneo' }).click();
   await page.getByText('Compartir enlace y QR', { exact: true }).click();

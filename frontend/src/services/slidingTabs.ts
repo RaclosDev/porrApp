@@ -46,15 +46,20 @@ function findActive(group: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/** Escribir una clase que ya está también avisa al observador, que recolocaría otra vez sin fin. */
+function setClass(element: HTMLElement, name: string, on: boolean) {
+  if (element.classList.contains(name) !== on) element.classList.toggle(name, on);
+}
+
 function place(group: HTMLElement) {
   const active = findActive(group);
   const previous = group.querySelector<HTMLElement>(`:scope > .${MARK}`);
   if (previous && previous !== active) previous.classList.remove(MARK);
   if (!active || active.offsetWidth === 0) {
-    group.classList.remove('has-slider');
+    setClass(group, 'has-slider', false);
     return;
   }
-  active.classList.add(MARK);
+  setClass(active, MARK, true);
   // has-slider pone position: relative en el grupo. Tiene que estar antes de medir: si no, la
   // primera medida sale respecto a otro antepasado (cientos de píxeles más abajo) y el resalte
   // llegaba deslizándose desde ahí al entrar en la pantalla.
