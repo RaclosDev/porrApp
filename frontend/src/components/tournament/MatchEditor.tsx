@@ -11,6 +11,8 @@ export type TournamentUpdate = (
   path: string,
   method: 'POST' | 'PUT' | 'DELETE',
   data?: object,
+  /** El encuentro tal como se veía: si otro organizador lo ha cambiado, no se pisa. */
+  seenMatch?: TournamentMatch,
 ) => Promise<boolean>;
 
 const scoreText = (score: number | null) => score?.toString() ?? '';
@@ -62,8 +64,8 @@ export default function MatchEditor({
     result.homeScore !== saved.homeScore ||
     result.awayScore !== saved.awayScore ||
     (result.outcome ?? byScore(result.homeScore, result.awayScore)) !== saved.outcome;
-  const detailsChanged =
-    scheduledAt !== localDate(saved.scheduledAt) || venue.trim() !== (saved.venue ?? '');
+  const dateChanged = scheduledAt !== localDate(saved.scheduledAt);
+  const venueChanged = venue.trim() !== (saved.venue ?? '');
   const showResult = (next: Pick<TournamentMatch, 'homeScore' | 'awayScore' | 'outcome'>) => {
     setHomeScore(scoreText(next.homeScore));
     setAwayScore(scoreText(next.awayScore));
@@ -73,10 +75,8 @@ export default function MatchEditor({
   if (match !== saved) {
     setSaved(match);
     if (!resultChanged) showResult(match);
-    if (!detailsChanged) {
-      setScheduledAt(localDate(match.scheduledAt));
-      setVenue(match.venue ?? '');
-    }
+    if (!dateChanged) setScheduledAt(localDate(match.scheduledAt));
+    if (!venueChanged) setVenue(match.venue ?? '');
   }
   const name = (id: string | null) =>
     tournament.participants.find((p) => p.id === id)?.name ?? 'Por decidir';
@@ -84,15 +84,18 @@ export default function MatchEditor({
     away = name(match.awayId);
   const ready = match.homeId && match.awayId && !match.bye;
   const saveDetails = async () =>
-    !detailsChanged ||
-    update(`matches/${match.id}`, 'PUT', {
-      scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null,
-      venue,
-    });
+    !(dateChanged || venueChanged) ||
+    update(
+      `matches/${match.id}`,
+      'PUT',
+      { scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null, venue },
+      match,
+    );
   /** Solo lo que ha cambiado. El resultado va antes: es lo que se puede rechazar y así no queda nada a medias. */
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (resultChanged && !(await update(`matches/${match.id}/result`, 'PUT', result))) return;
+    if (resultChanged && !(await update(`matches/${match.id}/result`, 'PUT', result, match)))
+      return;
     if (await saveDetails()) close();
   }
   async function clearResult() {
@@ -102,17 +105,15 @@ export default function MatchEditor({
       awayScore: match.awayScore ?? null,
       outcome: match.outcome ?? null,
     };
-    const cleared = await update(`matches/${match.id}/result`, 'PUT', {
-      homeScore: null,
-      awayScore: null,
-      outcome: null,
-    });
-    if (!cleared) return;
-    showResult({ homeScore: null, awayScore: null, outcome: null });
+    const none = { homeScore: null, awayScore: null, outcome: null };
+    if (!(await update(`matches/${match.id}/result`, 'PUT', none, match))) return;
+    showResult(none);
     undoToast(
       `Resultado de ${home} — ${away} borrado`,
       async () => {
-        if (!(await update(`matches/${match.id}/result`, 'PUT', previous))) {
+        // Si mientras tanto alguien ha puesto otro, se queda el suyo.
+        const seen = { ...match, ...none };
+        if (!(await update(`matches/${match.id}/result`, 'PUT', previous, seen))) {
           throw new Error('No se pudo recuperar el resultado');
         }
       },
