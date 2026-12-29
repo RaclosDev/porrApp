@@ -1190,32 +1190,64 @@ describe('lo elegido y sin empezar sigue ahí al volver', () => {
     pressed('Carlos');
   });
 
+  /** Otro juega una partida del segundo juego, que pasa a ser el último jugado. */
+  const playSecond = () => {
+    const { games, tonight } = state.league;
+    const matches = [...tonight!.matches, summary({ id: 700 + tonight!.matches.length })];
+    state.league = {
+      ...state.league,
+      games: [games[1], games[0], ...games.slice(2)],
+      tonight: { ...tonight!, matches },
+    };
+  };
+
   it('nueva partida: el juego que nadie ha elegido no se recuerda; con datos escritos, sí', async () => {
     const field = { key: 'mapa', label: 'Mapa', scope: 'MATCH' as const, type: 'TEXT' as const };
     const games = [...state.league.games];
     const maps = { ...games[0].rules, fields: [field] };
     state.league = { ...state.league, games: [{ ...games[0], rules: maps }, ...games.slice(1)] };
-    const lastPlayed = (index: number) => {
-      const { games: now } = state.league;
-      state.league = { ...state.league, games: [now[index], ...now.filter((_, i) => i !== index)] };
-    };
     const [usual, other] = state.league.games.map(({ name }) => name);
     const first = show('/partida');
     fireEvent.click(await screen.findByRole('button', { name: 'Carlos' }));
     first.unmount();
-    lastPlayed(1);
+    playSecond();
     const second = show('/partida');
     expect(await screen.findByRole('radio', { name: other })).toBeChecked();
     second.unmount();
-    lastPlayed(1);
+    playSecond();
     const third = show('/partida');
     expect(await screen.findByRole('radio', { name: usual })).toBeChecked();
     fireEvent.change(screen.getByLabelText('Mapa'), { target: { value: 'Europa' } });
     third.unmount();
-    lastPlayed(1);
+    playSecond();
     show('/partida');
     expect(await screen.findByRole('radio', { name: usual })).toBeChecked();
     expect(screen.getByLabelText('Mapa')).toHaveValue('Europa');
+  });
+
+  it('nueva partida: vuelve el juego que estaba a la vista al tocarlo o al marcar gente', async () => {
+    const [usual, other] = state.league.games.map(({ name }) => name);
+    const first = show('/partida');
+    fireEvent.click(await screen.findByRole('radio', { name: other }));
+    fireEvent.click(screen.getByRole('radio', { name: usual }));
+    first.unmount();
+    playSecond();
+    const second = show('/partida');
+    expect(await screen.findByRole('radio', { name: usual })).toBeChecked();
+    second.unmount();
+    localStorage.clear();
+
+    // Otro empieza una partida con la pantalla abierta, y después se marca a alguien.
+    const third = show('/partida');
+    expect(await screen.findByRole('radio', { name: other })).toBeChecked();
+    playSecond();
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.getAllByRole('radio')[0]).toHaveAccessibleName(usual));
+    fireEvent.click(screen.getByRole('button', { name: 'Carlos' }));
+    third.unmount();
+    show('/partida');
+    expect(await screen.findByRole('radio', { name: other })).toBeChecked();
+    pressed('Carlos');
   });
 
   it('nueva partida: la gente elegida después de un cambio ajeno, con la pantalla abierta, sigue al volver', async () => {

@@ -62,11 +62,11 @@ interface People {
 
 /** Lo elegido en la pantalla, que se conserva si se sale sin empezar. */
 interface Setup {
-  /** `null` si nadie lo ha elegido: sale el último jugado, que puede ser ya otro. */
-  gameId: number | null;
+  /** El que alguien ha tocado; sin tocar ninguno, sale el último jugado, que puede ser ya otro. */
+  gameId?: number;
   fields: Record<number, Record<string, string>>;
-  /** Solo si se ha tocado, y para la `night` del último toque. */
-  people?: People & { night: string };
+  /** Solo si se ha tocado, con el juego que había a la vista, y para la `night` del último toque. */
+  people?: People & { night: string; gameId?: number };
 }
 
 const NO_TEAMS: Teams = { of: {}, names: {}, count: 2 };
@@ -139,13 +139,15 @@ export default function NewMatch({ board, league }: Props) {
   const [opened] = useState(() => nightOf(league));
   // La de cuando se tocó la gente por última vez: lo que cambie después la deja sin valor.
   const [night, setNight] = useState(opened);
-  const [firstGame] = useState(league.games[0]?.id ?? null);
   // Lo que quedó a medias la otra vez.
   const [kept] = useState(() => readSetup<Setup>('boardmatch', league.id));
-  const [people] = useState(kept?.people?.night === opened ? kept.people : usual);
-  const [gameId, setGameId] = useState(
-    league.games.some((item) => item.id === kept?.gameId) ? kept!.gameId : firstGame,
+  const [people] = useState<People & { gameId?: number }>(
+    kept?.people?.night === opened ? kept.people : usual,
   );
+  const inLeague = (id?: number) => league.games.find((item) => item.id === id)?.id;
+  const [ownGame, setOwnGame] = useState(inLeague(kept?.gameId));
+  const [shownGame] = useState(inLeague(people.gameId) ?? league.games[0]?.id);
+  const gameId = ownGame ?? shownGame;
   const [picking, setPicking] = useState(league.games.length === 0);
   // Al cerrar el catálogo, el foco va al juego elegido.
   const [picked, setPicked] = useState(picking);
@@ -162,12 +164,9 @@ export default function NewMatch({ board, league }: Props) {
   // Por juego: al cambiar de uno a otro no se cuelan los datos del anterior.
   const [fields, setFields] = useState(kept?.fields ?? {});
   const chosen: People = { players: selected, prefilled, teamsBy };
-  // Escribir los datos de un juego también es elegirlo.
-  const ownGame = gameId !== firstGame || (gameId !== null && fields[gameId]) ? gameId : null;
   const setup: Setup = { gameId: ownGame, fields };
-  if (JSON.stringify(chosen) !== JSON.stringify(usual)) setup.people = { ...chosen, night };
-  const touched = setup.people || ownGame !== null || Object.keys(fields).length > 0;
-  useKeepSetup('boardmatch', league.id, touched ? setup : null);
+  if (JSON.stringify(chosen) !== JSON.stringify(usual)) setup.people = { ...chosen, night, gameId };
+  useKeepSetup('boardmatch', league.id, setup.people || ownGame ? setup : null);
   // A quien ya no está en la liga no se le ve para quitarlo: sale solo.
   useEffect(() => {
     const here = new Set(league.players.map(({ id }) => id));
@@ -236,7 +235,7 @@ export default function NewMatch({ board, league }: Props) {
       return added;
     }, 'No se pudo añadir el juego');
     if (!created) return;
-    setGameId(created.id);
+    setOwnGame(created.id);
     setPicking(false);
   };
 
@@ -325,7 +324,7 @@ export default function NewMatch({ board, league }: Props) {
                   onKeyDown={chooseWithArrows}
                   aria-label={item.name}
                   className={`board-game-tile${item.id === gameId ? ' is-on' : ''}`}
-                  onClick={() => setGameId(item.id)}
+                  onClick={() => setOwnGame(item.id)}
                 >
                   <strong>{item.name}</strong>
                   <small>{formOf(item.sheet, item.rules).label}</small>
@@ -496,12 +495,14 @@ export default function NewMatch({ board, league }: Props) {
                   key={field.key}
                   field={field}
                   value={fields[game.id]?.[field.key] ?? ''}
-                  onChange={(value) =>
+                  onChange={(value) => {
+                    // Escribir los datos de un juego también es elegirlo.
+                    setOwnGame(game.id);
                     setFields((current) => ({
                       ...current,
                       [game.id]: { ...current[game.id], [field.key]: value },
-                    }))
-                  }
+                    }));
+                  }}
                 />
               ))}
             </div>
