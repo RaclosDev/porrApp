@@ -23,8 +23,8 @@ const FOUR_TEAMS: TournamentFormat = {
 };
 
 const standings: GroupStandings = {
-  A: { Italia: standing({ pos: 2 }), España: standing({ pos: 1 }) },
-  B: { Brasil: standing({ pos: 1 }), Japón: standing({ pos: 2 }) },
+  A: { Italia: standing({ pos: 2, status: 2 }), España: standing({ pos: 1, status: 1 }) },
+  B: { Brasil: standing({ pos: 1, status: 1 }), Japón: standing({ pos: 2, status: 2 }) },
 };
 
 const played = (round: string, home: string, away: string, score: [number, number]): Match =>
@@ -188,7 +188,10 @@ describe('buildBracketData: tournament that starts in the semifinals', () => {
   it('shows the full name of a team the standings store without dots', () => {
     const points: GroupStandings = {
       ...standings,
-      A: { 'Bosnia y Her': standing({ pos: 1 }), Italia: standing({ pos: 2 }) },
+      A: {
+        'Bosnia y Her': standing({ pos: 1, status: 1 }),
+        Italia: standing({ pos: 2, status: 2 }),
+      },
     };
     const odds = {
       A: [{ name: 'Bosnia y Her.' }, { name: 'Italia' }],
@@ -236,7 +239,7 @@ describe('buildBracketData: tournament that starts in the semifinals', () => {
   it('finds a semifinal the provider lists under the other name of EEUU', () => {
     const points: GroupStandings = {
       ...standings,
-      A: { EEUU: standing({ pos: 1 }), Italia: standing({ pos: 2 }) },
+      A: { EEUU: standing({ pos: 1, status: 1 }), Italia: standing({ pos: 2, status: 2 }) },
     };
 
     const bracket = build([played('sf', 'Japón', 'Estados Unidos', [0, 1])], FOUR_TEAMS, points);
@@ -304,7 +307,7 @@ describe('buildBracketData: tournament with best thirds', () => {
   const points: GroupStandings = Object.fromEntries(
     ['A', 'B', 'C'].map((g) => [
       g,
-      { [`${g}1`]: standing({ pos: 1 }), [`${g}2`]: standing({ pos: 2 }) },
+      { [`${g}1`]: standing({ pos: 1, status: 1 }), [`${g}2`]: standing({ pos: 2, status: 2 }) },
     ]),
   );
 
@@ -320,6 +323,29 @@ describe('buildBracketData: tournament with best thirds', () => {
     expect(bracket.sf).toEqual([
       [null, null],
       [null, null],
+    ]);
+  });
+
+  it('marks who is placed by the current table as provisional until the place is certain', () => {
+    const table = (group: string, mp: number, status = 0) => ({
+      [`${group}1`]: standing({ pos: 1, mp, status }),
+      [`${group}2`]: standing({ pos: 2, mp, status: 5 }),
+      [`${group}3`]: standing({ pos: 3, mp }),
+      [`${group}4`]: standing({ pos: 4, mp }),
+    });
+    // A, a medias y con el primero ya seguro; B, a medias; C, terminado.
+    const bracket = build([], SIX_PLUS_TWO, {
+      A: table('A', 2, 1),
+      B: table('B', 2),
+      C: table('C', 3),
+    });
+
+    const maybe = (name: string) => ({ name, isProvisional: true });
+    expect(bracket.qf).toEqual([
+      ['A1', '3º B/C'],
+      [maybe('B1'), 'C2'],
+      ['C1', '3º A/B'],
+      [maybe('A2'), maybe('B2')],
     ]);
   });
 
