@@ -79,6 +79,7 @@ class ReopeningIntegrationTest {
     @Autowired private app.porrapp.service.league.LeagueSummaryService summaries;
     @Autowired private LeaguePrizesService prizes;
     @Autowired private app.porrapp.service.notification.KnockoutReminderService reminders;
+    @Autowired private app.porrapp.repository.MatchReminderSentRepository remindersSent;
     @Autowired private CompetitionRepository competitions;
     @Autowired private TeamRepository teams;
     @Autowired private MatchRepository matches;
@@ -314,6 +315,28 @@ class ReopeningIntegrationTest {
         assertThat(reminded(league, closes.minus(2, ChronoUnit.HOURS))).isEmpty();
         assertThat(reminded(league, closes.minus(30, ChronoUnit.MINUTES))).containsExactly(admin.getId());
         assertThat(reminded(league, closes.plus(1, ChronoUnit.MINUTES))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Si después de avisar se aplaza el cierre, el nuevo también se recuerda, una vez")
+    void aPostponedLockIsRemindedAgain() {
+        League league = customLeague(PoolFormat.KNOCKOUTS_ONLY);
+        Long tie = customMatch(league, "Uno", "Dos", "bracket-1");
+        lock(league, PredictionLockMode.FIRST_MATCH, 0);
+        remindedAt(tie, tomorrow.minus(30, ChronoUnit.MINUTES));
+        assertThat(reminded(league, tomorrow.minus(20, ChronoUnit.MINUTES))).containsExactly(member.getId());
+
+        Instant later = tomorrow.plus(1, ChronoUnit.DAYS);
+        custom.setMatchDate(league.getId(), tie, admin.getGoogleEmail(), later);
+        assertThat(reminded(league, later.minus(30, ChronoUnit.MINUTES)))
+                .containsExactlyInAnyOrder(admin.getId(), member.getId());
+        remindedAt(tie, later.minus(30, ChronoUnit.MINUTES));
+        assertThat(reminded(league, later.minus(20, ChronoUnit.MINUTES))).containsExactly(member.getId());
+    }
+
+    private void remindedAt(Long match, Instant at) {
+        remindersSent.save(new app.porrapp.model.MatchReminderSent(
+                new app.porrapp.model.MatchReminderSent.Key(admin.getId(), match), at));
     }
 
     @SuppressWarnings("unchecked")

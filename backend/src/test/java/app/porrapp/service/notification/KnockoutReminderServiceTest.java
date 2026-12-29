@@ -57,6 +57,28 @@ class KnockoutReminderServiceTest {
     }
 
     @Test
+    @DisplayName("Al cerrarse el primer cruce se avisa del hueco que quede en cualquier otro; al cerrarse un grupo, no")
+    void aGapInALaterTieIsRemindedBeforeTheFirstLock() {
+        var open = ties(List.of(), false);
+        var firstTie = ties(List.of("A"), true);
+        var gap = new app.porrapp.dto.PredictionDataDTO();
+        gap.setGroups(Map.of("A", List.of("Uno")));
+        gap.setCustomRounds(List.of(java.util.Arrays.asList("Uno", null), java.util.Arrays.asList((String) null)));
+
+        assertTrue(KnockoutReminderService.missing(gap, open, firstTie));
+        assertFalse(KnockoutReminderService.missing(gap, open, ties(List.of("A"), false)));
+        // Ya no se puede completar: no se recuerda.
+        assertFalse(KnockoutReminderService.missing(gap, firstTie, firstTie));
+        gap.setCustomRounds(List.of(List.of("Uno", "Tres"), List.of("Uno")));
+        assertFalse(KnockoutReminderService.missing(gap, open, firstTie));
+    }
+
+    private static app.porrapp.service.prediction.CustomLockService.LockState ties(List<String> groups, boolean first) {
+        return new app.porrapp.service.prediction.CustomLockService.LockState(PredictionLockMode.PER_MATCH, 0, null,
+                groups, List.of(List.of(first, false), List.of(false)), first || !groups.isEmpty(), false, null);
+    }
+
+    @Test
     @DisplayName("Lo entregado se guarda con su canal; lo que no sale se reintenta")
     void savesWhatWasDeliveredWithItsChannel() {
         series("Cavaliers", "Heat", START);

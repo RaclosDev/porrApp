@@ -72,14 +72,12 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   const unfilled = bracketToFill && !countsMatches;
   // Torneo propio: su cierre no se ve en los partidos si es otra hora (fecha fija o margen).
   const lock = useCustomLock(leagueKind === 'customBracket' ? activeGroupId : null).state;
-  const canPlay = Boolean(useMyLeaguePrediction()) || !lock?.anyLocked;
-  const closes =
-    canPlay &&
-    !matches.items.some(
-      (match) => match.date && Date.parse(match.date) === Date.parse(lock?.nextLockAt ?? ''),
-    )
-      ? nextLockText(lock)
-      : null;
+  const mine = useMyLeaguePrediction();
+  const closes = !matches.items.some(
+    (match) => match.date && Date.parse(match.date) === Date.parse(lock?.nextLockAt ?? ''),
+  )
+    ? nextLockText(lock, mine)
+    : null;
   const settling = loadingOfficialData || loadingLeaderboard || loadingHomeData || loadingSummaries;
   const navigate = useNavigate();
   const desktop = useDesktop();

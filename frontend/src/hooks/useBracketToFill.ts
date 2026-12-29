@@ -2,7 +2,7 @@ import { useActiveLeague, useLeagueMatches, useSession } from '../context/league
 import { BRACKET_KINDS } from '../context/leagueKind';
 import { missingBracketPicks } from '../utils/bracketMissing';
 import { isUnpickedTie, KNOCKOUT_ROUNDS } from '../utils/knockoutRounds';
-import { useCustomLock, useLateEntryClosed } from './useCustomLock';
+import { hasPendingPicks, useCustomLock, useLateEntryClosed } from './useCustomLock';
 import { useMyLeaguePrediction, useMyPredictionLoad } from './useLeaguePredictions';
 
 /**
@@ -19,11 +19,8 @@ export function useBracketToFill(): boolean {
   const lateEntryClosed = useLateEntryClosed();
   const drawn = leagueKind === 'knockoutDraw';
   // Cuadro propio: se guardó antes de que estuvieran todos los cruces y falta completarlo.
-  const savedRounds = prediction?.data?.customRounds;
   const unfinished =
-    leagueKind === 'customBracket' &&
-    Boolean(prediction?.data) &&
-    (!savedRounds?.length || savedRounds.some((round) => round.some((pick) => !pick)));
+    leagueKind === 'customBracket' && Boolean(prediction?.data && hasPendingPicks(prediction));
   // Cuadro oficial: corregir un cruce vacía los siguientes, y se puede guardar así.
   const halfDone =
     leagueKind === 'groupStage' &&
