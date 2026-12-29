@@ -420,7 +420,11 @@ export default function PokerLive({
                 busy={busy}
                 soundOn={soundOn}
                 toggleSound={toggleSound}
-                onTv={() => setTv(true)}
+                onTv={() => {
+                  // Arriba, el aviso taparía «Cerrar».
+                  dismissUndoToasts();
+                  setTv(true);
+                }}
                 onFinish={startFinishing}
                 onCommand={onCommand}
               />
