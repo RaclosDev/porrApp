@@ -135,7 +135,7 @@ export default function CustomResultsTab({
           )}
         </div>
       ) : (
-        <div ref={listRef}>
+        <div ref={listRef} className="flex flex-col gap-3.5">
           {groupByPhase(visible, matches).map((section) => (
             <section key={section.label} className="league-admin-card">
               <div className="league-admin-card-head">

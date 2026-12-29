@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   currentRoundMatches,
+  fixtureAsMatch,
   hasShownScore,
   isLiveMatch,
   undatedRoundTitles,
   upcomingMatches,
 } from '../../utils/homeMatches';
+import type { MatchdayFixture } from '../../types/api';
 import { game } from '../fixtures';
 
 const NOW = Date.parse('2026-11-08T12:00:00Z');
@@ -263,4 +265,11 @@ describe('cuadro propio con cruces sin fecha', () => {
   it('la nombra por su ronda', () => {
     expect([...undatedRoundTitles(games)]).toEqual([[4, 'Final']]);
   });
+});
+
+it('un partido de la jornada conserva quién lo ha ganado, también sin marcador', () => {
+  const winner = (winnerSign: '1' | '2' | null) =>
+    fixtureAsMatch({ homeTeam: 'Medvedev', awayTeam: 'Tsitsipas', winnerSign } as MatchdayFixture)
+      .winner;
+  expect([winner('1'), winner('2'), winner(null)]).toEqual(['Medvedev', 'Tsitsipas', null]);
 });

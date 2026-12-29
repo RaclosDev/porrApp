@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import CustomPredictionViewer from '../../components/CustomPredictionViewer';
-import { fetchCustomLockState, fetchPrediction } from '../../services/api';
+import { fetchCustomLockState, fetchCustomTeams, fetchPrediction } from '../../services/api';
 import { queryKeys } from '../../services/queryKeys';
 import { ApiError } from '../../services/apiError';
 
@@ -12,6 +12,7 @@ vi.mock('../../services/api', async (original) => ({
   ...(await original<object>()),
   fetchPrediction: vi.fn(),
   fetchCustomLockState: vi.fn(),
+  fetchCustomTeams: vi.fn(),
 }));
 appState.mockImplementation(
   () =>
@@ -139,3 +140,38 @@ it.each([true, false])(
     appState.mockImplementation(state);
   },
 );
+
+it('cuadro completo ajeno: un grupo que no llega sale como «Aún oculto»', async () => {
+  const state = appState.getMockImplementation()!;
+  appState.mockImplementation(
+    () =>
+      ({
+        ...state(),
+        activeGroupId: '10',
+        activeGroupCustomCompetition: true,
+        activeGroupPoolFormat: 'FULL_BRACKET',
+      }) as never,
+  );
+  vi.mocked(fetchCustomTeams).mockResolvedValue([
+    { name: 'Rayo', groupName: 'A' },
+    { name: 'Betis', groupName: 'B' },
+  ] as never);
+  vi.mocked(fetchCustomLockState).mockResolvedValue({
+    mode: 'FIXED_DATE',
+    lockedPicks: [],
+    lockedGroups: ['A'],
+    anyLocked: false,
+    fullyLocked: false,
+  } as never);
+  vi.mocked(fetchPrediction).mockResolvedValue({ groups: { A: ['Rayo'] } } as never);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CustomPredictionViewer predictionId={4} onClose={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText('Rayo')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Grupo B' })).toBeInTheDocument();
+  expect(screen.getAllByText('Aún oculto')).toHaveLength(1);
+  expect(screen.queryByText('Betis')).toBeNull();
+  appState.mockImplementation(state);
+});

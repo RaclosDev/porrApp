@@ -2,7 +2,7 @@ import type { LeaderboardRow } from '../../hooks/useLeaderboard';
 import { pointsUnit } from '../../utils/points';
 import { sizedPhoto } from '../../utils/sizedPhoto';
 import { avatarInk, avatarLetters } from '../Avatar';
-import { TIE_FACES, podiumPlaces } from '../MatchdayPodium';
+import { TIE_FACES, podiumPlaces, tieNames } from '../MatchdayPodium';
 import { isOwnRow } from './leaderboardColumns';
 
 interface RankingImage {
@@ -101,7 +101,7 @@ export async function drawRanking({
     const tied = leaders.length > 1;
     const name = wrap((tied ? 'Empate' : leaders[0].name).toUpperCase(), nameFont, width - 34);
     const members = tied
-      ? wrap(leaders.map((row) => row.name).join(' · '), `11px ${TEXT}`, width - 34)
+      ? wrap(tieNames(leaders.map((row) => row.name)), `11px ${TEXT}`, width - 34)
       : [];
     const height = Math.max(
       first ? 220 : 200,
@@ -193,11 +193,23 @@ export async function drawRanking({
     else box(x - width / 2, top, width, card.height, '#ffffff');
     write(`${card.index + 1}.º`, x - width / 2 + 25, top + 30, `18px ${DISPLAY}`, '#4b5563');
     let y = top + (first ? 33 : 27) + face / 2;
-    const shown = leaders.slice(0, TIE_FACES);
-    const step = face * 0.7;
-    shown.forEach((row, index) =>
-      drawFace(row, x + (index - (shown.length - 1) / 2) * step, y, face),
-    );
+    // Como en pantalla: si no caben todos, la última cara es un «+N».
+    const more = leaders.length > TIE_FACES ? leaders.length - TIE_FACES + 1 : 0;
+    const count = Math.min(leaders.length, TIE_FACES);
+    const faceX = (index: number) => x + (index - (count - 1) / 2) * face * 0.7;
+    leaders
+      .slice(0, more ? count - 1 : count)
+      .forEach((row, index) => drawFace(row, faceX(index), y, face));
+    if (more) {
+      ctx.beginPath();
+      ctx.arc(faceX(count - 1), y, face / 2, 0, Math.PI * 2);
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      write(`+${more}`, faceX(count - 1), y + 1, `700 ${face * 0.32}px ${TEXT}`, '#111827');
+    }
     y += face / 2 + 27;
     for (const line of card.name) {
       write(line, x, y, card.nameFont, '#111827');

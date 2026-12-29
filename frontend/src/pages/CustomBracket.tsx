@@ -8,12 +8,19 @@ import {
   useDraftSettled,
   useReconnections,
 } from '../hooks/useBracketAutosave';
-import { baseOf, isOwnBase, savedAt, type BracketDraft } from '../services/pendingDrafts';
+import {
+  baseOf,
+  draftInFlight,
+  fitsSaved,
+  isOwnBase,
+  savedAt,
+  type BracketDraft,
+} from '../services/pendingDrafts';
 import { OVERRIDDEN_TEXT } from '../utils/unsentMatchday';
 import { errorMessage } from '../utils/errors';
 import { undoToast } from '../utils/undoToast';
 import { celebrate } from '../utils/celebrate';
-import { readJsonDraft, removeDraft } from '../utils/drafts';
+import { draftKey, readJsonDraft, removeDraft } from '../utils/drafts';
 import {
   computeCustomBracketRounds,
   customRoundMatchIndex,
@@ -24,6 +31,7 @@ import {
   bracketResults,
   completeCustomPrediction,
   firstRoundPairs,
+  keepClosed,
   missingCustomPicks,
   teamsByGroup,
 } from '../utils/customBracketPrediction';
@@ -67,13 +75,33 @@ export default function CustomBracket() {
   const reconnections = useReconnections('custom', activeGroupId, userId || userName);
   const owner = `${userId || userName}:${activeGroupId}`;
   const undo = useRef<Undo>(null);
-  return <CustomBracketEditor key={`${owner}:${reconnections}`} owner={owner} undo={undo} />;
+  const [undoToasts] = useState(() => new Set<string>());
+  // Fuera de esta pantalla ya no hay cuadro al que devolver las elecciones.
+  useEffect(
+    () => () => {
+      undoToasts.forEach((id) => toast.dismiss(id));
+      undoToasts.clear();
+    },
+    [undoToasts, owner],
+  );
+  return (
+    <CustomBracketEditor
+      key={`${owner}:${reconnections}`}
+      undo={undo}
+      onUndoToast={(id) => undoToasts.add(id)}
+    />
+  );
 }
 
 /** Elecciones que se vuelven a poner al deshacer. */
 type Slots = { round: number; tie: number; name: string }[];
 /** El cuadro a la vista: se abre de nuevo al sumar lo de otro móvil, y «Deshacer» tiene que llegar a él. */
-type Undo = { owner: string; restore: (slots: Slots) => void } | null;
+type Undo = ((slots: Slots) => boolean) | null;
+
+/** Un cruce o un grupo ha empezado con cambios sin guardar. */
+const KEPT_TEXT = 'Ya ha empezado: ahí se queda lo que tenías guardado.';
+const storedPicks = (data: { customRounds?: (string | null)[][] | null } | null | undefined) =>
+  (data?.customRounds ?? []).map((round) => round.map((pick) => pick ?? ''));
 
 const withSlots = (picks: string[][], slots: Slots) => {
   const next = picks.map((row) => [...(row ?? [])]);
@@ -81,7 +109,13 @@ const withSlots = (picks: string[][], slots: Slots) => {
   return next;
 };
 
-function CustomBracketEditor({ owner, undo }: { owner: string; undo: RefObject<Undo> }) {
+function CustomBracketEditor({
+  undo,
+  onUndoToast,
+}: {
+  undo: RefObject<Undo>;
+  onUndoToast: (id: string) => void;
+}) {
   const { activeGroupId, userId, userName } = useSession();
   const {
     activeGroupPoolFormat,
@@ -118,7 +152,7 @@ function CustomBracketEditor({ owner, undo }: { owner: string; undo: RefObject<U
     setLoaded(saved);
     if (revision > 0) return;
     setGroups(saved.data?.groups ?? {});
-    setPicks((saved.data?.customRounds ?? []).map((round) => round.map((pick) => pick ?? '')));
+    setPicks(storedPicks(saved.data));
     setPredictionName(saved.predictionName ?? '');
   }, [saved, loaded, revision]);
 
@@ -156,7 +190,7 @@ function CustomBracketEditor({ owner, undo }: { owner: string; undo: RefObject<U
     Boolean(saved?.data) &&
     missingCustomPicks({
       firstRound,
-      picks: (saved?.data?.customRounds ?? []).map((round) => round.map((pick) => pick ?? '')),
+      picks: storedPicks(saved?.data),
       groups: {},
       teamsByGroup: {},
       isFullBracket: false,
@@ -212,16 +246,17 @@ function CustomBracketEditor({ owner, undo }: { owner: string; undo: RefObject<U
       (slot) => !displayRounds[slot.round]?.matches[slot.tie]?.isBye,
     ).length;
     if (removed && dropped > 0) {
-      undoToast(
+      const id = undoToast(
         dropped === 1
           ? 'Se ha borrado 1 elección posterior'
           : `Se han borrado ${dropped} elecciones posteriores`,
         () => {
-          if (undo.current?.owner !== owner) return;
-          undo.current.restore([{ round, tie: match, name: removed }, ...path]);
+          if (!undo.current?.([{ round, tie: match, name: removed }, ...path]))
+            throw new Error('Ya no se puede deshacer');
         },
         { undoneMessage: 'Elecciones recuperadas' },
       );
+      onUndoToast(id);
     }
     setRevision((current) => current + 1);
     setPicks((current) =>
@@ -233,14 +268,20 @@ function CustomBracketEditor({ owner, undo }: { owner: string; undo: RefObject<U
   };
   useEffect(() => {
     if (!draftRead) return;
-    undo.current = {
-      owner,
-      restore: (slots) => {
-        setRevision((current) => current + 1);
-        setPicks((current) => withSlots(current, slots));
-      },
+    undo.current = (slots) => {
+      // Puede haber empezado un cruce, o haber caído ese equipo en otro dispositivo.
+      const [{ round, tie, name }] = slots;
+      const match = displayRounds[round]?.matches[tie];
+      const closed = slots.some((slot) => lock.pickLocked(slot.round, slot.tie));
+      if (!editable || closed || (match?.home !== name && match?.away !== name)) return false;
+      setRevision((current) => current + 1);
+      setPicks((current) => withSlots(current, slots));
+      return true;
     };
-  }, [undo, owner, draftRead]);
+    return () => {
+      undo.current = null;
+    };
+  });
 
   /** Coloca un equipo en un puesto del grupo y lo quita del puesto que ocupaba. */
   const selectGroupPosition = (group: string, position: number, name: string) => {
@@ -320,26 +361,15 @@ function CustomBracketEditor({ owner, undo }: { owner: string; undo: RefObject<U
     const discard = () => removeDraft('custom', activeGroupId, draftUser);
     // Si se guardó desde otro sitio, manda lo del servidor.
     const server = baseOf('custom', saved?.data);
-    if (!Array.isArray(draft.picks) || !isOwnBase(draft, server, savedAt(saved))) {
+    if (
+      !Array.isArray(draft.picks) ||
+      (!isOwnBase(draft, server, savedAt(saved)) && !fitsSaved('custom', draft, server))
+    ) {
       if (draft.picks) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
       discard();
       return;
     }
-    // Lo que cambia algo ya cerrado no se puede guardar.
-    const changesClosed =
-      Object.entries(draft.groups ?? {}).some(
-        ([group, order]) =>
-          customLock.groupLocked(group) &&
-          order.some((name, index) => name !== (saved?.data?.groups?.[group]?.[index] ?? '')),
-      ) ||
-      draft.picks.some((round, i) =>
-        (round ?? []).some(
-          (pick, j) =>
-            customLock.pickLocked(i, j) &&
-            (pick || null) !== (saved?.data?.customRounds?.[i]?.[j] ?? null),
-        ),
-      );
-    if (!editable || changesClosed) {
+    if (!editable || bracketMissed) {
       discard();
       toast.error(CLOSED_TEXT);
       return;
@@ -348,7 +378,7 @@ function CustomBracketEditor({ owner, undo }: { owner: string; undo: RefObject<U
     // Un hueco en la lista se guarda como `null`.
     setPicks(draft.picks.map((round) => (round ?? []).map((pick) => pick ?? '')));
     setRevision((current) => current + 1);
-  }, [ready, activeGroupId, draftRead, draftUser, editable, customLock, saved]);
+  }, [ready, activeGroupId, draftRead, draftUser, editable, bracketMissed, saved]);
 
   const completeData = useMemo(
     () =>
@@ -377,6 +407,49 @@ function CustomBracketEditor({ owner, undo }: { owner: string; undo: RefObject<U
     saved: saved?.data,
     picks: { groups, picks },
   });
+  // Lo que empieza con cambios sin guardar vuelve a lo guardado; los demás cambios siguen y se envían.
+  const { pickLocked, groupLocked } = lock;
+  useEffect(() => {
+    if (!draftRead || !revision || !readJsonDraft('custom', activeGroupId, draftUser)) return;
+    // Un envío en camino aún puede haber llegado a tiempo: al acabar cambia el estado y se mira otra vez.
+    if (draftInFlight(draftKey('custom', activeGroupId, draftUser))) return;
+    if (!editable || bracketMissed) {
+      removeDraft('custom', activeGroupId, draftUser);
+      setRevision(0);
+      setGroups(saved?.data?.groups ?? {});
+      setPicks(storedPicks(saved?.data));
+      toast.error(CLOSED_TEXT);
+      return;
+    }
+    const kept = keepClosed({
+      firstRound,
+      picks,
+      groups,
+      saved: saved?.data,
+      pickLocked,
+      groupLocked,
+    });
+    if (!kept) return;
+    setRevision((current) => current + 1);
+    setGroups(kept.groups);
+    setPicks(kept.picks);
+    toast(KEPT_TEXT, { id: 'closed-part' });
+  }, [
+    draftRead,
+    revision,
+    activeGroupId,
+    draftUser,
+    editable,
+    bracketMissed,
+    saved,
+    firstRound,
+    picks,
+    groups,
+    pickLocked,
+    groupLocked,
+    autosave.status,
+    autosave.error,
+  ]);
   // Completo se guarda solo, ahora o al volver la red; a medias, al salir no cuenta.
   useUnsavedChanges(
     editable && lock.configured && revision > 0 && !completeData,

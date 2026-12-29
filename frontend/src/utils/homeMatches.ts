@@ -57,7 +57,12 @@ export const fixtureAsMatch = (fixture: MatchdayFixture): Match => ({
   finished: Boolean(fixture.finished),
   round: fixture.round ?? '',
   groupName: fixture.groupName,
-  winner: null,
+  winner:
+    fixture.winnerSign === '1'
+      ? fixture.homeTeam
+      : fixture.winnerSign === '2'
+        ? fixture.awayTeam
+        : null,
   displayClock: fixture.displayClock ?? null,
   isStartingSoon: false,
   status: fixture.status ?? 'SCHEDULED',

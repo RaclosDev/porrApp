@@ -230,7 +230,7 @@ describe('registro del dispositivo al abrir la app', () => {
     vi.stubGlobal('Notification', { permission: 'granted', requestPermission });
     openFromApp();
 
-    await syncThisDevice(KEY);
+    await expect(syncThisDevice(KEY)).resolves.toBe(true);
 
     expect(savePushSubscription).toHaveBeenCalledWith(
       expect.objectContaining({ endpoint: 'https://fcm.googleapis.com/fcm/send/new' }),
@@ -240,7 +240,7 @@ describe('registro del dispositivo al abrir la app', () => {
   it('en la app de Android sin token no pide el permiso de Chrome si no lo tiene', async () => {
     openFromApp();
 
-    await syncThisDevice(KEY);
+    await expect(syncThisDevice(KEY)).resolves.toBe(false);
 
     expect(requestPermission).not.toHaveBeenCalled();
     expect(savePushSubscription).not.toHaveBeenCalled();

@@ -55,6 +55,7 @@ import {
   closedPick,
   onePickPerRound,
   OVERRIDDEN_TEXT,
+  SURVIVOR_UNDO,
   withoutClosed,
   withoutSaved,
   withSent,
@@ -80,9 +81,6 @@ const MAX_SEEK = 3;
 
 const NOTHING_LOST = { count: 0, removed: 0 };
 const EMPTY_FIXTURES: MatchdayFixture[] = [];
-
-/** Aviso de deshacer un cambio de equipo: tapa el sitio donde sale el error de guardado. */
-const SURVIVOR_UNDO = 'survivor-undo';
 
 /** Lo que pidió la portada hace más de esto no se enseña ni un momento. */
 const HOME_FIXTURES_MAX_AGE = 5 * 60_000;
@@ -190,6 +188,8 @@ export function useMatchdayPredictor() {
   /** La cola sigue aunque se cambie de pantalla: entonces lo perdido se dice con un aviso flotante. */
   const reportDiscarded = ({ discarded: count, removed = 0 }: MergedDraft) => {
     if (count === 0) return;
+    // En superviviente ya ha vuelto la elección anterior: no queda nada que deshacer.
+    toast.dismiss(SURVIVOR_UNDO);
     if (mountedRef.current)
       setDiscarded((previous) => ({
         count: previous.count + count,
@@ -197,8 +197,11 @@ export function useMatchdayPredictor() {
       }));
     else toast.error(discardedText(count, removed));
   };
-  const reportRejected = ({ rejected }: MergedDraft) =>
-    rejected?.forEach((text) => toast.error(text));
+  const reportRejected = ({ rejected }: MergedDraft) => {
+    if (!rejected) return;
+    toast.dismiss(SURVIVOR_UNDO);
+    rejected.forEach((text) => toast.error(text));
+  };
   const reportOverridden = (count: number) => {
     if (count > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
   };
