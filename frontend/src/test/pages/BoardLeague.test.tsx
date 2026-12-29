@@ -1160,6 +1160,19 @@ describe('lo elegido y sin empezar sigue ahí al volver', () => {
     await open(['Ana', 'Carlos']);
   });
 
+  it('nueva partida: si borran el juego elegido, dice que hay que elegir otro', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setSocketConnected(false);
+    show('/partida');
+    fireEvent.click(await screen.findByRole('radio', { name: 'Mus' }));
+    state.league = league({ games: [league().games[0]] });
+    await act(() => vi.advanceTimersByTimeAsync(LIVE_OFFLINE_POLL_MS));
+    expect(await screen.findByText(/elige otro/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Chinchón' }));
+    expect(screen.queryByText(/elige otro/)).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
   it('nueva partida: si cambia quién viene, salen los que vienen', async () => {
     const coming = (...ids: number[]) => {
       const attendance = ids.map((playerId) => ({ playerId, answer: 'YES' as const }));
@@ -1356,6 +1369,19 @@ describe('Ajustes de la liga', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument());
     expect(confirmAction).not.toHaveBeenCalled();
+  });
+
+  it('con un juego nuevo a medias, abrir otro pregunta una vez y deja solo ese', async () => {
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Añadir juego' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Crear juego propio' }));
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Zorro' } });
+    vi.mocked(confirmAction).mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Mus' }));
+    await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveValue('Mus'));
+    fireEvent.click(screen.getByRole('button', { name: 'Chinchón' }));
+    await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveValue('Chinchón'));
+    expect(confirmAction).toHaveBeenCalledTimes(1);
   });
 
   it('lo que la manera de apuntar elegida no usa no se guarda', async () => {

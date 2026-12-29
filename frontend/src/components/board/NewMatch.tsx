@@ -330,7 +330,11 @@ export default function NewMatch({ board, league }: Props) {
                 <small>Del catálogo o propio</small>
               </button>
             </div>
-            {game && <p className="poker-note">{rulesSummary(game.sheet, game.rules)}</p>}
+            <p className="poker-note" role={game ? undefined : 'status'}>
+              {game
+                ? rulesSummary(game.sheet, game.rules)
+                : 'Ese juego ya no está en la liga: elige otro.'}
+            </p>
           </>
         )}
       </section>
