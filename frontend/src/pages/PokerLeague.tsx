@@ -76,6 +76,7 @@ import { usePokerQueue } from '../components/poker/usePokerQueue';
 import { useCloseWhen } from '../hooks/useCloseWhen';
 import { useLivePollInterval } from '../services/socketStatus';
 import { errorMessage } from '../utils/errors';
+import { keep, kept } from '../utils/keptRound';
 import { dismissUndoToasts } from '../utils/undoToast';
 import { discardUnsavedChanges } from '../utils/unsavedChanges';
 import '../styles/poker.css';
@@ -129,10 +130,17 @@ export default function PokerLeague({
   }, [showTip, navigate, location.pathname]);
   const key = queryKeys.poker(leagueId);
   const historyKey = queryKeys.pokerHistory(leagueId);
+  /** El que ya se ve en la mesa sigue ahí mientras esté abierto, aunque otro pase por delante. */
+  const [seen, setSeen] = useState(() => ({
+    id: kept('pokerTable', leagueId),
+    visit: location.key,
+  }));
   /** Con varios torneos abiertos, el elegido en la dirección; si no, el primero (en juego o el más próximo). */
   const pick = (data: PokerLeagueData | undefined) => {
     const open = openSessions(data);
-    return open.find((session) => String(session.id) === requestedSession) ?? open[0] ?? null;
+    const byId = (wanted: string | null) => open.find(({ id }) => String(id) === wanted);
+    const same = seen.visit === location.key ? byId(seen.id) : undefined;
+    return same ?? byId(requestedSession) ?? open[0] ?? null;
   };
   // Los cambios de otros dispositivos llegan por el WebSocket (aviso POKER_UPDATED); el sondeo solo
   // queda de reserva, lento con el canal abierto y más seguido si se cae.
@@ -141,6 +149,13 @@ export default function PokerLeague({
     ...pokerLeagueQuery(leagueId),
     refetchInterval: pollInterval,
   });
+  const current = pick(query.data);
+  const shownId = current === null ? null : String(current.id);
+  useEffect(() => {
+    if (view !== 'table' || shownId === null) return;
+    setSeen({ id: shownId, visit: location.key });
+    keep('pokerTable', leagueId, shownId);
+  }, [view, shownId, leagueId, location.key]);
   // El torneo que se estaba mirando y que alguien acaba de cerrar: la mesa dice quién lo ha ganado.
   const [finishedId, setFinishedId] = useState<number | null>(null);
   const watching = useRef<number | null>(null);
@@ -152,9 +167,8 @@ export default function PokerLeague({
       clearFinish(watching.current);
       void client.invalidateQueries({ queryKey: queryKeys.pokerHistory(leagueId) });
     }
-    const shown = open.find(({ id }) => String(id) === requestedSession) ?? open[0];
-    watching.current = shown?.startedAt != null ? shown.id : null;
-  }, [view, query.data, requestedSession, client, leagueId]);
+    watching.current = current?.startedAt != null ? current.id : null;
+  }, [view, query.data, current, client, leagueId]);
   const editedGone =
     editingId !== null &&
     query.data !== undefined &&
@@ -180,7 +194,7 @@ export default function PokerLeague({
       view !== 'table' ||
       form === 'new' ||
       finishedId !== null ||
-      (query.data !== undefined && pick(query.data)?.startedAt !== null),
+      (query.data !== undefined && current?.startedAt !== null),
     refetchInterval: view === 'table' ? false : pollInterval,
   });
   /** El cambio que se está mandando, con lo que conteste (null si falla): las marcas esperan detrás. */
@@ -295,7 +309,6 @@ export default function PokerLeague({
   );
   const league = query.data;
   const upcoming = openSessions(league);
-  const current = pick(league);
   const busy = mutation.isPending || marks.pending;
   // Si se reabre, deja de estar terminado aunque el histórico guardado aún lo enseñe.
   const reopened = upcoming.some(({ id }) => id === finishedId);
