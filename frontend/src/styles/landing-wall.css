@@ -51,8 +51,6 @@ html .fam {
 @layer components {
   .landing-page {
     --sheet: #ffffff;
-    --ink-soft: #3f4652;
-    --rule: rgba(17, 24, 39, 0.16);
     --marker-ink: #111827;
     --stamp-red: #b91c1c;
     --stamp-ink: #111827;

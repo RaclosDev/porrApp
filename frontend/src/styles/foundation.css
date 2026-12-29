@@ -43,7 +43,6 @@
   --series-mix: 42%;
   --tab-active-bg: var(--paper);
   --tab-active-fg: var(--ink);
-  --tab-border: rgb(var(--ink-rgb) / 0.18);
   --connector: rgb(var(--ink-rgb) / 0.35);
 }
 
@@ -69,7 +68,6 @@
   --miss: #b91c1c;
   --series-mix: 100%;
   --border-color: rgb(var(--ink-rgb) / 0.12);
-  --tab-border: rgb(var(--ink-rgb) / 0.3);
   --connector: rgb(var(--ink-rgb) / 0.55);
 }
 

@@ -250,15 +250,10 @@
   min-width: 0;
   margin: 0;
   padding: 60px 12px 24px;
-  --paper-angle: -0.4deg;
 }
 
 .bracket-sheet-center {
-  --paper-angle: 0.3deg;
   padding: 28px 16px 24px;
-}
-.bracket-sheet-right {
-  --paper-angle: -0.25deg;
 }
 
 .bracket-tree-columns {

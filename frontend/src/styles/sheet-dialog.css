@@ -3,15 +3,6 @@
    * Hoja modal (SheetDialog): diálogo centrado en pantallas anchas y hoja que sube desde abajo en
    * el móvil, con asa para deslizarla hacia abajo y cerrarla.
    */
-  @keyframes sheet-dialog-up {
-    from {
-      transform: translateY(100%);
-    }
-    to {
-      transform: translateY(0);
-    }
-  }
-
   .paper-dialog.sheet-dialog {
     max-width: 480px;
     overflow: hidden;

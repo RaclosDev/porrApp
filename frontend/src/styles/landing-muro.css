@@ -4,7 +4,6 @@
  * (papel, hoja y tinta de family.css y el amarillo de subrayar de landing-wall.css).
  */
 .landing-page {
-  --muro-highlight: #ffe68c;
   --muro-accent: #0b5f74;
   --muro-hover: rgba(17, 24, 39, 0.05);
   /* Las fichas de la app que la portada usa y cambian con su tema: aquí manda solo el del sistema. */
@@ -27,8 +26,6 @@ html[data-landing-theme='dark'] .landing-page .landing-poster {
   --ink: #f5f5f7;
   --ink-rgb: 255 255 255;
   --porra-pick-ink: #0c0d10;
-  --ink-soft: #d2d2d8;
-  --rule: rgba(245, 245, 247, 0.14);
   --marker-ink: #f5f5f7;
   --stamp-ink: #f5f5f7;
   --stamp-red: #ff8a7a;

@@ -88,7 +88,6 @@
   .landing-poster {
     position: relative;
     isolation: isolate;
-    --paper-angle: -1deg;
     color: var(--ink);
     border-radius: 4px;
   }
@@ -239,7 +238,6 @@
     isolation: isolate;
     padding: 18px 16px;
     border-radius: 14px;
-    --paper-angle: -0.4deg;
   }
 
   .landing-poster {
@@ -271,27 +269,8 @@
     overflow-x: auto;
   }
 
-  .md-page.album-sheet {
-    --paper-angle: 0.35deg;
-  }
-
-  .group-card.album-sheet:nth-child(even) {
-    --paper-angle: 0.8deg;
-  }
-
-  .group-card.album-sheet:nth-child(odd) {
-    --paper-angle: -0.8deg;
-  }
-
   @media (max-width: 600px) {
     /* Las hojas largas necesitan menos giro para no acercarse al borde de la pantalla. */
-    .album-sheet {
-      --paper-angle: -0.2deg;
-    }
-
-    .md-page.album-sheet {
-      --paper-angle: 0.2deg;
-    }
   }
 
   .ranking-podium {
@@ -597,7 +576,6 @@
   }
 
   .paper-dialog-body > .album-sheet {
-    --paper-angle: 0deg;
     box-shadow: none;
     padding: 0;
     margin: 0;

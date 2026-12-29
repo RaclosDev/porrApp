@@ -11,7 +11,6 @@
     --tabs-fg-hover: var(--text-main);
     --tabs-active-bg: var(--tab-active-bg);
     --tabs-active-fg: var(--tab-active-fg);
-    --tabs-focus: var(--accent-cyan);
     --tabs-height: 40px;
     display: flex;
     gap: 4px;
@@ -160,6 +159,5 @@
     --tabs-fg-hover: var(--felt-paper);
     --tabs-active-bg: var(--felt-paper);
     --tabs-active-fg: var(--felt-ink);
-    --tabs-focus: var(--felt-gold);
   }
 }
