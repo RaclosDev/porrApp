@@ -10,6 +10,7 @@ import PaperLoading from '../components/PaperLoading';
 import { undoToast } from '../utils/undoToast';
 import { celebrate } from '../utils/celebrate';
 import { errorMessage } from '../utils/errors';
+import { ignoreDoubleTap } from '../utils/ignoreDoubleTap';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 import type { Group } from '../types/api';
 import type { DraftContext } from '../components/createLeague/draft/competitions';
@@ -368,7 +369,10 @@ export default function CreateLeague() {
             <button
               type="button"
               className="glass-btn create-league-nav-btn"
-              onClick={goBack}
+              onClick={(event) => {
+                ignoreDoubleTap(event);
+                goBack();
+              }}
               disabled={submitting}
             >
               Atrás
@@ -378,6 +382,8 @@ export default function CreateLeague() {
             type="submit"
             className="glass-btn primary-btn create-league-nav-btn is-primary"
             disabled={!ctx || submitting}
+            // Es el mismo botón en todos los pasos: el segundo toque saltaría otro o crearía la liga.
+            onClick={ignoreDoubleTap}
           >
             {isLast
               ? submitting

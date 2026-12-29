@@ -1,9 +1,11 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pencil, Play } from 'lucide-react';
+import toast from 'react-hot-toast';
 import type { PokerPayout, PokerSession } from '../../services/endpoints/poker';
 import { useCloseWhen } from '../../hooks/useCloseWhen';
 import { celebrate } from '../../utils/celebrate';
 import { scrollToTop } from '../../utils/scrollToTop';
+import { dismissUndoToasts } from '../../utils/undoToast';
 import AnimatedNumber from '../AnimatedNumber';
 import PokerClockTools from './live/PokerClockTools';
 import PokerFinishForm from './live/PokerFinishForm';
@@ -15,7 +17,7 @@ import WallBlinds from './live/WallBlinds';
 import { buyTimersOf, closingStandings } from './live/liveTable';
 import type { SendCommand } from './live/liveTypes';
 import { useFinalStacks } from './live/useFinalStacks';
-import { usePokerMilestones } from './live/usePokerMilestones';
+import { MILESTONE_TOAST, usePokerMilestones } from './live/usePokerMilestones';
 import { blindParts, blinds, wallChars } from './live/wallText';
 import { BagIcon, BulletIcon } from './PokerBadges';
 import PokerCloseDialog from './PokerCloseDialog';
@@ -151,7 +153,12 @@ export default function PokerLive({
     ]);
   const moved = reviewing !== null && reviewing.table !== tableOf(reviewing.by);
   const closing = moved || !reviewing ? null : reviewing.by;
-  const review = (by: Closing) => setReviewing({ by, table: tableOf(by) });
+  const review = (by: Closing) => {
+    // En el móvil, los avisos de la mesa taparían «Cerrar y guardar».
+    dismissUndoToasts();
+    toast.dismiss(MILESTONE_TOAST);
+    setReviewing({ by, table: tableOf(by) });
+  };
   useCloseWhen(moved, 'La mesa ha cambiado: revisa el reparto', () => setReviewing(null));
 
   async function confirmClose(draft: PrizeDraft, payouts: PokerPayout[]) {

@@ -68,6 +68,7 @@ import {
 import { useCloseWhen } from '../hooks/useCloseWhen';
 import { useLivePollInterval } from '../services/socketStatus';
 import { errorMessage } from '../utils/errors';
+import { dismissUndoToasts } from '../utils/undoToast';
 import '../styles/poker.css';
 
 /** El último torneo cerrado, si sigue dentro de las 24 horas en que se puede reabrir. */
@@ -669,6 +670,7 @@ export default function PokerLeague({
                 onReopen={async (session) => {
                   const reopened = await change(() => reopenPokerSession(league.id, session));
                   if (reopened) {
+                    dismissUndoToasts();
                     void client.invalidateQueries({ queryKey: historyKey });
                     navigate(pokerTableLink(session));
                   }

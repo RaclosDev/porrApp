@@ -1,5 +1,6 @@
 import type { PokerSession } from '../../../services/endpoints/poker';
 import { useFlip } from '../../../hooks/useFlip';
+import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import AnimatedNumber from '../../AnimatedNumber';
 import { RosterAvatar } from '../../RosterFaces';
 import { BagIcon, BulletIcon, Purchases, SkullIcon } from '../PokerBadges';
@@ -126,7 +127,10 @@ export default function PokerLiveRoster({
                         className="glass-btn"
                         disabled={busy}
                         aria-label={`Quitar una recompra a ${entry.name} (${entry.rebuys})`}
-                        onClick={() => void onCommand('UNDO_REBUY', entry.playerId)}
+                        onClick={(event) => {
+                          ignoreDoubleTap(event);
+                          void onCommand('UNDO_REBUY', entry.playerId);
+                        }}
                       >
                         − <BulletIcon />×{entry.rebuys}
                       </button>
@@ -137,7 +141,10 @@ export default function PokerLiveRoster({
                         className="glass-btn"
                         disabled={busy}
                         aria-label={`Quitar un add-on a ${entry.name} (${entry.addOns})`}
-                        onClick={() => void onCommand('UNDO_ADD_ON', entry.playerId)}
+                        onClick={(event) => {
+                          ignoreDoubleTap(event);
+                          void onCommand('UNDO_ADD_ON', entry.playerId);
+                        }}
                       >
                         − <BagIcon />×{entry.addOns}
                       </button>

@@ -1,5 +1,4 @@
 import { TriangleAlert } from 'lucide-react';
-import { ignoreDoubleTap } from '../../utils/ignoreDoubleTap';
 
 interface LeaveConfirmDialogProps {
   onClose: () => void;
@@ -28,22 +27,12 @@ export default function LeaveConfirmDialog({
           <button
             type="button"
             className="league-admin-btn is-ghost"
-            onClick={(event) => {
-              ignoreDoubleTap(event);
-              setLeaveConfirmOpen(false);
-            }}
+            onClick={() => setLeaveConfirmOpen(false)}
             autoFocus
           >
             Seguir editando
           </button>
-          <button
-            type="button"
-            className="league-admin-btn is-danger"
-            onClick={(event) => {
-              ignoreDoubleTap(event);
-              onClose();
-            }}
-          >
+          <button type="button" className="league-admin-btn is-danger" onClick={onClose}>
             Descartar y cerrar
           </button>
         </div>

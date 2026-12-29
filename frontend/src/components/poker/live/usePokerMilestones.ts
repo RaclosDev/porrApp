@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 
+/** El aviso del hito, para que el siguiente lo sustituya y el cierre lo quite. */
+export const MILESTONE_TOAST = 'poker-milestone';
+
 /** Hitos de la mesa ya avisados en esta sesión del navegador: uno por torneo y estado (O2). */
 const announcedMilestones = new Set<string>();
 
@@ -24,6 +27,7 @@ export function usePokerMilestones(sessionId: number, playersLeft: number, prize
       milestone === 'bubble'
         ? 'Burbuja: quien caiga ahora se queda sin premio'
         : 'Ya estáis todos en premios',
+      { id: MILESTONE_TOAST },
     );
   }, [playersLeft, prizePlaces, sessionId]);
 }

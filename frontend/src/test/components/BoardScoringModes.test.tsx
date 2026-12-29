@@ -16,6 +16,7 @@ import {
 import type { BoardField, BoardMatch, BoardRules } from '../../services/endpoints/board';
 import { sideName } from '../../components/board/boardFormat';
 import { finished, match, names } from '../boardFixtures';
+import { installDoubleTapGuard } from '../../utils/ignoreDoubleTap';
 
 function actions(overrides: Partial<SheetActions> = {}): SheetActions {
   return {
@@ -80,6 +81,7 @@ describe('maneras nuevas de apuntar una partida', () => {
   });
 
   it('orden de caída: el segundo toque de uno doble no tira a otro', async () => {
+    installDoubleTapGuard();
     const sheet = actions();
     render(
       <MatchSheet
@@ -94,6 +96,9 @@ describe('maneras nuevas de apuntar una partida', () => {
       fireEvent.click(button, { detail: 1 });
     };
     tap('Bea');
+    // Bea se va y Ana ocupa su hueco, bajo el dedo.
+    const next = screen.getByRole('button', { name: 'Ana' });
+    document.elementFromPoint = () => next;
     tap('Ana');
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     expect(sheet.add).toHaveBeenCalledTimes(1);

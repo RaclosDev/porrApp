@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { confirmAction } from '../../utils/confirmAction';
+import { installDoubleTapGuard } from '../../utils/ignoreDoubleTap';
 
 function ask() {
   let answer!: Promise<boolean>;
@@ -29,6 +30,7 @@ describe('ConfirmDialog', () => {
   });
 
   it('el segundo toque de uno doble no cae en lo de detrás; uno en otro sitio, sí', async () => {
+    installDoubleTapGuard();
     const behind = vi.fn();
     render(
       <>
@@ -43,24 +45,22 @@ describe('ConfirmDialog', () => {
       fireEvent.click(element, { clientX, clientY: 100, detail: 1 });
     };
     const under = screen.getByRole('button', { name: 'Detrás' });
+    // jsdom no coloca nada: cerrado el diálogo, lo que hay bajo el dedo es el botón de detrás.
+    document.elementFromPoint = () => under;
 
-    for (const [label, confirmed] of [
-      ['Eliminar liga', true],
-      ['Cancelar', false],
+    for (const [label, confirmed, x] of [
+      ['Eliminar liga', true, 50],
+      ['Cancelar', false, 150],
     ] as const) {
       const answer = ask();
-      tap(screen.getByRole('button', { name: label }), 50);
+      tap(screen.getByRole('button', { name: label }), x);
       await expect(answer).resolves.toBe(confirmed);
-      tap(under, 55);
+      tap(under, x + 5);
       expect(behind).not.toHaveBeenCalled();
-      // Solo se come el segundo: el siguiente, aunque sea en el mismo sitio, ya cuenta.
-      tap(under, 55);
-      expect(behind).toHaveBeenCalledTimes(1);
-      behind.mockClear();
     }
 
     const answer = ask();
-    tap(screen.getByRole('button', { name: 'Eliminar liga' }), 50);
+    tap(screen.getByRole('button', { name: 'Eliminar liga' }), 250);
     await answer;
     tap(under, 300);
     expect(behind).toHaveBeenCalledTimes(1);

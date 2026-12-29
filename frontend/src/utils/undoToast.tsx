@@ -11,6 +11,14 @@ interface UndoToastOptions {
   id?: string;
 }
 
+const shownIds = new Set<string>();
+
+/** Quita los avisos de deshacer: en el móvil tapan los botones de abajo de una ventana. */
+export function dismissUndoToasts() {
+  shownIds.forEach((id) => toast.dismiss(id));
+  shownIds.clear();
+}
+
 /**
  * Deshacer en vez de confirmar (T13): la acción se hace al momento y un aviso deja deshacerla
  * durante unos segundos, con una barra que enseña cuánto queda. Solo para acciones que se pueden
@@ -30,7 +38,7 @@ export function undoToast(
       toast.error(errorMessage(reason, 'No se pudo deshacer'));
     }
   };
-  return toast.success(
+  const shownId = toast.success(
     (shown) => (
       <span className="undo-toast">
         <span>{message}</span>
@@ -46,4 +54,6 @@ export function undoToast(
     ),
     { duration, id },
   );
+  shownIds.add(shownId);
+  return shownId;
 }

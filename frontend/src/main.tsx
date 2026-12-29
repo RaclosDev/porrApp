@@ -28,11 +28,14 @@ import {
 import { initAndroidGoogleSignIn } from './services/androidGoogleSignIn';
 import { captureNativePushLaunch, installNativePushRecheck } from './services/nativePush';
 import { preventIOSFocusZoom } from './services/iosNoFocusZoom';
+import { installDoubleTapGuard } from './utils/ignoreDoubleTap';
 
 // Antes de que Umami cuente la primera visita: las invitaciones no salen de la app.
 installUmamiPrivacy();
 // Al tocar un campo en el iPhone sale el teclado y ya está: sin el zoom de Safari.
 preventIOSFocusZoom();
+// Antes que nadie: el segundo toque de uno doble no pulsa lo que acaba de aparecer bajo el dedo.
+installDoubleTapGuard();
 
 // Antes de pintar: los botones de pago se ocultan dentro de la app de Google Play.
 rememberAndroidApp();
