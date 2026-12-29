@@ -80,6 +80,7 @@ const league = ({ knockoutsOnly = false, pichichi = true } = {}) => {
     field: tournament.field,
     tournament,
     officialBracket: official,
+    retry: vi.fn(),
     sentCount: predictions.length,
     nextLockAt: null,
     loading: false,

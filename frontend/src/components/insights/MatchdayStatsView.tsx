@@ -18,7 +18,7 @@ import { InsightsNotice } from './InsightCard';
  * pronosticado la liga. Antes del pitido inicial los pronósticos de los demás están ocultos.
  */
 export default function MatchdayStatsView({ groupId }: { groupId: string }) {
-  const { data, isPending, error, refetch } = useMatchdayStats(groupId);
+  const { data, isPending, error, isLoadingError, refetch } = useMatchdayStats(groupId);
   const { leagueKind, activeGroupPoolFormat } = useActiveLeague();
   const survivor = activeGroupPoolFormat === 'SURVIVOR';
   const fight = leagueKind === 'fightCard';
@@ -44,7 +44,7 @@ export default function MatchdayStatsView({ groupId }: { groupId: string }) {
       </InsightsNotice>
     );
   }
-  if (error) {
+  if (isLoadingError) {
     return <LoadError message="No se pudieron cargar las estadísticas." onRetry={refetch} />;
   }
   if (!selected) {

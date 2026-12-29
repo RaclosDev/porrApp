@@ -4,8 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import { fetchCustomTeams, fetchCustomMatches } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
-import { errorMessage } from '../utils/errors';
-import { firstLoadError } from '../hooks/useCustomBracketData';
+import { firstLoadError, retryFailed } from '../hooks/useCustomBracketData';
 import {
   computeCustomGroupTables,
   computeCustomResultRounds,
@@ -14,6 +13,7 @@ import {
   nextCustomBracketMatch,
   splitCustomRounds,
 } from '../utils/customBracket';
+import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import ResultBracket from '../components/official/ResultBracket';
 import OfficialBracketTabs from '../components/official/OfficialBracketTabs';
@@ -107,9 +107,12 @@ export default function CustomTournamentHome() {
       />
 
       {loadError && (
-        <p role="alert" className="paper-panel album-sheet p-4 text-[var(--miss)]">
-          {errorMessage(loadError, 'No se pudo cargar la competición')}
-        </p>
+        <div className="paper-panel album-sheet">
+          <LoadError
+            message="No se pudo cargar la competición."
+            onRetry={() => retryFailed(teamsQuery, matchesQuery)}
+          />
+        </div>
       )}
       {loading && <PaperLoading label="Cargando competición…" />}
 

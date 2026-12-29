@@ -802,8 +802,18 @@ describe('CustomCompetitionEditor', () => {
     api.fetchCustomMatches.mockRejectedValue(new Error('Servidor ocupado'));
     api.fetchCustomTeams.mockRejectedValue(new Error('Servidor ocupado'));
     await act(() => queryClient.invalidateQueries());
-    expect(screen.queryByText('No se pudo cargar la competición')).toBeNull();
+    expect(screen.queryByText('No se pudo cargar la competición.')).toBeNull();
     expect(screen.getByLabelText('Goles de Leones')).toHaveValue(3);
+  });
+
+  it('si falla la primera carga, se reintenta desde el aviso', async () => {
+    api.fetchCustomMatches.mockRejectedValue(new Error('Servidor ocupado'));
+    setup();
+    expect(await screen.findByText('No se pudo cargar la competición.')).toBeInTheDocument();
+    api.fetchCustomMatches.mockResolvedValue([match({})]);
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await openTab(/Resultados/);
+    expect(screen.getByLabelText('Goles de Leones')).toBeInTheDocument();
   });
 
   it('la fila enseña el resultado de otro administrador, salvo si se está cambiando', async () => {

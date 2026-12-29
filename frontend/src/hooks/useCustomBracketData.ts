@@ -9,6 +9,10 @@ import type { Match } from '../types/api';
 export const firstLoadError = (...queries: { isLoadingError: boolean; error: Error | null }[]) =>
   queries.find((query) => query.isLoadingError)?.error ?? null;
 
+/** Vuelve a pedir solo lo que no ha llegado nunca. */
+export const retryFailed = (...queries: { isLoadingError: boolean; refetch: () => unknown }[]) =>
+  Promise.all(queries.filter((query) => query.isLoadingError).map((query) => query.refetch()));
+
 /**
  * Equipos y partidos del cuadro que se pronostica: los de la competición personalizada de la liga
  * o, en un torneo oficial con cuadro propio, los de sus partidos sincronizados.
@@ -61,5 +65,6 @@ export function useCustomBracketData(
     logos,
     loading: !official && (teamsQuery.isPending || matchesQuery.isPending),
     error: official ? null : firstLoadError(teamsQuery, matchesQuery),
+    retry: () => retryFailed(teamsQuery, matchesQuery),
   };
 }

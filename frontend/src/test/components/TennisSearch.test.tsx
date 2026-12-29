@@ -80,6 +80,19 @@ beforeEach(() => {
 });
 
 describe('Buscador de jugadores de tenis', () => {
+  it('un fallo al releer no quita lo que se ve; el de la primera carga se puede reintentar', () => {
+    const refetch = vi.fn();
+    stats({ error: new Error('Servidor ocupado'), isLoadingError: false, refetch });
+    const { unmount } = search('/search?player=Alcaraz');
+    expect(screen.getByRole('heading', { name: 'Alcaraz' })).toBeInTheDocument();
+    unmount();
+
+    stats({ data: undefined, error: new Error('Servidor ocupado'), isLoadingError: true, refetch });
+    search();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
   it('ofrece los jugadores de los partidos ya empezados y los favoritos de atajo', () => {
     search();
 
@@ -151,11 +164,6 @@ describe('Buscador de jugadores de tenis', () => {
     const forbidden = search();
     expect(screen.getByText('Solo los miembros de la liga pueden verlas.')).toBeInTheDocument();
     forbidden.unmount();
-
-    stats({ data: undefined, error: new Error('red') });
-    const failed = search();
-    expect(screen.getByText('Comprueba la conexión e inténtalo de nuevo.')).toBeInTheDocument();
-    failed.unmount();
 
     stats({ data: { members: 3, matches: [] } });
     search();

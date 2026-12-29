@@ -58,6 +58,7 @@ export function useGroupStageInsights() {
     nextLockAt: hidden ? activeGroupLockDate : null,
     loading: hasLeague && (predictions.isPending || official.isPending),
     error: predictions.isLoadingError,
+    retry: predictions.refetch,
     hasLeague,
     groupId: activeGroupId,
     leagueName: activeGroupName,

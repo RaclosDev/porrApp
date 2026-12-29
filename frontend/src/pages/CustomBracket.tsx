@@ -27,7 +27,6 @@ import {
   type BracketDraft,
 } from '../services/pendingDrafts';
 import { OVERRIDDEN_TEXT } from '../utils/unsentMatchday';
-import { errorMessage } from '../utils/errors';
 import { undoToast } from '../utils/undoToast';
 import { celebrate } from '../utils/celebrate';
 import { readJsonDraft, removeDraft } from '../utils/drafts';
@@ -197,6 +196,7 @@ function CustomBracketEditor({
     teams,
     loading: loadingData,
     error: loadError,
+    retry: retryBracket,
   } = useCustomBracketData(activeGroupId, official, allGames);
 
   useEffect(() => {
@@ -575,9 +575,9 @@ function CustomBracketEditor({
         </p>
       )}
       {loadError && (
-        <p role="alert" className="paper-panel album-sheet p-4 text-[var(--miss)]">
-          {errorMessage(loadError, 'No se pudo cargar el cuadro')}
-        </p>
+        <div className="paper-panel album-sheet">
+          <LoadError message="No se pudo cargar el cuadro." onRetry={retryBracket} />
+        </div>
       )}
       {loadingData && <PaperLoading label="Cargando cuadro del torneo…" />}
 

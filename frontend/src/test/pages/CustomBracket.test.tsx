@@ -200,6 +200,22 @@ describe('CustomBracket', () => {
     expect(screen.getAllByRole('button', { name: 'Pasar a T1' }).length).toBeGreaterThan(0);
   });
 
+  it('si falla la primera carga de los cruces, se reintenta desde el aviso', async () => {
+    vi.mocked(api.fetchCustomMatches).mockRejectedValue(new ApiError(500, 'Fallo'));
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <CustomBracket />
+      </QueryClientProvider>,
+    );
+    const retry = await screen.findByRole('button', { name: 'Reintentar' });
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([knockout(1, 'T1', 'Gen.G')]);
+    fireEvent.click(retry);
+    expect((await screen.findAllByText('Gen.G')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+  });
+
   it('guarda automáticamente el cuadro completo sin botón al pie', async () => {
     vi.mocked(api.fetchCustomMatches).mockResolvedValue([
       knockout(1, 'T1', 'Gen.G'),

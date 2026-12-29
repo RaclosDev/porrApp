@@ -158,6 +158,8 @@ public class BoardLeagueService {
     }
 
     @Transactional
+    // El de dentro vacía antes de confirmar: otra lectura guardaría la lista con la liga que se deja.
+    @CacheEvict(value = {"userGroups", "groupById", "groupByCode"}, allEntries = true)
     public void leave(String email, Long leagueId) {
         Long userId = access.userId(email);
         League league = access.visibleLocked(userId, leagueId);
