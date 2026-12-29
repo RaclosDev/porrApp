@@ -33,7 +33,9 @@ export function useKnockoutInsights() {
   const lock = useCustomLock(activeGroupId);
   const bracket = useCustomBracketData(activeGroupId, official, allGames);
 
-  const knockoutRounds = lock.state?.knockoutRounds;
+  // Lo que se compara es de todos: a quien movió un partido no le vale su cierre.
+  const state = lock.state?.shared ?? lock.state;
+  const knockoutRounds = state?.knockoutRounds;
   const field = useMemo(
     () =>
       drawn
@@ -42,8 +44,8 @@ export function useKnockoutInsights() {
     [drawn, knockoutRounds, activeCompetitionExternalId, bracket.matches, official],
   );
   const entries = useMemo(
-    () => toKnockoutEntries(predictions.data ?? [], lock.state),
-    [predictions.data, lock.state],
+    () => toKnockoutEntries(predictions.data ?? [], state),
+    [predictions.data, state],
   );
   const logos = useMemo(
     () => (official ? logosOf(allGames) : bracket.logos),
@@ -62,7 +64,7 @@ export function useKnockoutInsights() {
   // Sin el cierre no se sabe qué se puede enseñar: si no llega, también es un fallo.
   const sentCount = predictions.data?.length ?? 0;
   // En un cuadro propio nadie entra ya desde el primer cierre; en unas eliminatorias sorteadas, sí.
-  const entryClosed = lock.fullyLocked || (!drawn && lock.anyLocked);
+  const entryClosed = state?.fullyLocked || (!drawn && state?.anyLocked);
   const error = predictions.isLoadingError || lock.failed || Boolean(bracket.error);
 
   return {
@@ -72,11 +74,11 @@ export function useKnockoutInsights() {
     /** Predicciones enviadas, se vea ya algo de ellas o no. */
     sentCount,
     /** Se ha cerrado y no la envió nadie. */
-    nobodySent: entryClosed && sentCount === 0,
+    nobodySent: Boolean(entryClosed) && sentCount === 0,
     /** Los grupos ya cerrados, que aquí no salen: solo se comparan los cruces. */
-    groupsClosed: lock.state?.lockedGroups,
-    nextLockAt: lock.state?.nextLockAt ?? null,
-    loading: hasLeague && !error && (predictions.isPending || !lock.state || bracket.loading),
+    groupsClosed: state?.lockedGroups,
+    nextLockAt: state?.nextLockAt ?? null,
+    loading: hasLeague && !error && (predictions.isPending || !state || bracket.loading),
     error,
     retry: () =>
       Promise.all([retryFailed(predictions), lock.failed && lock.retry(), bracket.retry()]),

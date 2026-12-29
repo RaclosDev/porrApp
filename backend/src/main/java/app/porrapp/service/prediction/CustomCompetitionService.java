@@ -178,6 +178,12 @@ public class CustomCompetitionService {
         return !frozen.isEmpty() && ReopeningGuard.reopened(state, lockService.state(edition)) ? state.withOwnMove() : state;
     }
 
+    /** El cierre de la liga, sin lo que esté cerrado solo para quien pregunta. */
+    @Transactional(readOnly = true)
+    public CustomLockService.LockState sharedLockState(Long leagueId, String email) {
+        return lockService.state(memberEdition(leagueId, email));
+    }
+
     /** Predicción de zonas de una liga de temporada completa: tablas, zonas con sus plazas y cierre. */
     @Transactional(readOnly = true)
     public app.porrapp.dto.SeasonStandingsPickerDTO seasonStandings(Long leagueId, String email) {

@@ -109,13 +109,17 @@ public class CustomCompetitionController {
                                     List<List<Boolean>> lockedPicks, boolean anyLocked, boolean fullyLocked,
                                     String nextLockAt, List<KnockoutRoundResponse> knockoutRounds,
                                     String playoffsStart, String standingsLockAt, boolean standingsLocked,
-                                    boolean ownMove) {
+                                    boolean ownMove, LockStateResponse shared) {
         static LockStateResponse of(CustomLockService.LockState state) {
-            return of(state, null);
+            return of(state, null, null);
         }
 
-        /** @param playoffsStart en la NBA sin series aún, cuándo empiezan los playoffs (el play-in) */
-        static LockStateResponse of(CustomLockService.LockState state, java.time.Instant playoffsStart) {
+        /**
+         * @param playoffsStart en la NBA sin series aún, cuándo empiezan los playoffs (el play-in)
+         * @param shared        el cierre de los demás, si quien pregunta tiene algo cerrado solo para sí; null si no
+         */
+        static LockStateResponse of(CustomLockService.LockState state, java.time.Instant playoffsStart,
+                                    CustomLockService.LockState shared) {
             return new LockStateResponse(state.mode().name(), state.offsetMinutes(),
                     MadridDateTimeSerializer.format(state.lockDate()), state.groups(), state.picks(),
                     state.anyLocked(), state.fullyLocked(), MadridDateTimeSerializer.format(state.nextLockAt()),
@@ -123,7 +127,7 @@ public class CustomCompetitionController {
                             : state.knockoutRounds().stream().map(KnockoutRoundResponse::of).toList(),
                     MadridDateTimeSerializer.format(playoffsStart),
                     MadridDateTimeSerializer.format(state.standingsLockAt()), state.standingsLocked(),
-                    state.ownMove());
+                    state.ownMove(), shared == null ? null : of(shared));
         }
     }
 
@@ -194,7 +198,8 @@ public class CustomCompetitionController {
         // Fuera de los playoffs la liga de la NBA espera a sus series: se dice cuándo empiezan.
         java.time.Instant start = noSeriesYet && service.playsSeries(leagueId, principal.getName())
                 ? nbaProvider.nextPlayoffsStart() : null;
-        return LockStateResponse.of(state, start);
+        return LockStateResponse.of(state, start,
+                state.ownMove() ? service.sharedLockState(leagueId, principal.getName()) : null);
     }
 
     @PostMapping("/matches")
