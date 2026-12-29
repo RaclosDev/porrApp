@@ -3,6 +3,7 @@ package app.porrapp.controller;
 import app.porrapp.dto.CustomMatchRequest;
 import app.porrapp.dto.CustomResultRequest;
 import app.porrapp.dto.CustomTeamRequest;
+import app.porrapp.dto.MatchChangeEffect;
 import app.porrapp.dto.MatchResponseDTO;
 import app.porrapp.dto.LeagueStandingDTO;
 import app.porrapp.dto.LockClosing;
@@ -107,7 +108,8 @@ public class CustomCompetitionController {
     public record LockStateResponse(String mode, int offsetMinutes, String lockDate, List<String> lockedGroups,
                                     List<List<Boolean>> lockedPicks, boolean anyLocked, boolean fullyLocked,
                                     String nextLockAt, List<KnockoutRoundResponse> knockoutRounds,
-                                    String playoffsStart, String standingsLockAt, boolean standingsLocked) {
+                                    String playoffsStart, String standingsLockAt, boolean standingsLocked,
+                                    boolean ownMove) {
         static LockStateResponse of(CustomLockService.LockState state) {
             return of(state, null);
         }
@@ -120,7 +122,8 @@ public class CustomCompetitionController {
                     state.knockoutRounds() == null ? null
                             : state.knockoutRounds().stream().map(KnockoutRoundResponse::of).toList(),
                     MadridDateTimeSerializer.format(playoffsStart),
-                    MadridDateTimeSerializer.format(state.standingsLockAt()), state.standingsLocked());
+                    MadridDateTimeSerializer.format(state.standingsLockAt()), state.standingsLocked(),
+                    state.ownMove());
         }
     }
 
@@ -217,6 +220,16 @@ public class CustomCompetitionController {
                                          @RequestBody MatchDateRequest request, Principal principal) {
         return notified(leagueId, service.setMatchDate(leagueId, matchId, principal.getName(),
                 AppTime.fromLocal(request.matchDate())));
+    }
+
+    public record MatchChangeRequest(LocalDateTime matchDate, Boolean clearResult) {}
+
+    /** Lo que esa fecha, o quitar el resultado, haría con las predicciones, sin guardarlo: para confirmarlo antes. */
+    @PostMapping("/matches/{matchId}/effect")
+    public MatchChangeEffect matchChangeEffect(@PathVariable Long leagueId, @PathVariable Long matchId,
+                                               @RequestBody MatchChangeRequest request, Principal principal) {
+        return service.matchChangeEffect(leagueId, matchId, principal.getName(),
+                Boolean.TRUE.equals(request.clearResult()), AppTime.fromLocal(request.matchDate()));
     }
 
     @DeleteMapping("/matches/{matchId}")

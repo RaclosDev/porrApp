@@ -150,6 +150,8 @@ describe('Aviso antes de enseñar las estadísticas de un cuadro', () => {
       field: finished,
       logos: {},
       sentCount: 3,
+      nobodySent: false,
+      groupsClosed: false,
       nextLockAt: null,
       loading: false,
       error: false,
@@ -175,6 +177,18 @@ describe('Aviso antes de enseñar las estadísticas de un cuadro', () => {
     expect(screen.getByText('Todavía no hay predicciones cerradas')).toBeInTheDocument();
     expect(screen.getByText(/El próximo cierre es el 28 de noviembre/)).toBeInTheDocument();
     expect(screen.getByText(/3 enviadas/)).toBeInTheDocument();
+  });
+
+  it('con algo ya cerrado no dice que no hay nada cerrado', () => {
+    const { unmount } = gate({ entries: [], sentCount: 0, nobodySent: true });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Nadie envió su predicciónYa está cerrada.',
+    );
+    unmount();
+
+    gate({ entries: [], sentCount: 2, groupsClosed: true });
+    expect(screen.getByText('Los grupos ya están cerrados')).toBeInTheDocument();
+    expect(screen.queryByText('Todavía no hay predicciones cerradas')).toBeNull();
   });
 
   it('avisa sin liga o si falla la carga, y con algo cerrado enseña el contenido', () => {
