@@ -3,6 +3,7 @@ import { fetchCustomLockState, type CustomLockState } from '../services/api';
 import { serverNow } from '../services/serverClock';
 import { queryKeys } from '../services/queryKeys';
 import { formatMatchDate } from '../utils/matchday';
+import type { PredictionSummary } from '../types/api';
 import { useActiveLeague, useSession } from '../context/leagueData';
 
 const REFRESH_MS = 60_000;
@@ -67,9 +68,23 @@ export function useCustomLock(groupId: string | null | undefined) {
   };
 }
 
-/** «Cierra mar 29 dic, 19:26», o «Próximo cierre…» con algo ya cerrado; null si no queda nada con hora. */
-export const nextLockText = (state: CustomLockState | undefined): string | null =>
-  state?.nextLockAt
+/** Guardada sin todo el cuadro: aún no estaban los cruces, o se cambió alguno después. */
+export const hasPendingPicks = (saved: PredictionSummary): boolean =>
+  !saved.data?.customRounds?.length ||
+  saved.data.customRounds.some((round) => round.some((pick) => !pick));
+
+const someTieLocked = (state: CustomLockState) =>
+  state.lockedPicks.some((round) => round.some(Boolean));
+
+/**
+ * «Cierra mar 29 dic, 19:26», o «Próximo cierre…» con algo ya cerrado; null si no queda nada con hora o si esa
+ * persona ya no puede cambiar nada: sin porra, desde el primer cierre; con el cuadro a medias, desde el primer cruce.
+ */
+export const nextLockText = (
+  state: CustomLockState | undefined,
+  saved: PredictionSummary | null | undefined,
+): string | null =>
+  state?.nextLockAt && (saved ? !someTieLocked(state) || !hasPendingPicks(saved) : !state.anyLocked)
     ? `${state.anyLocked || state.lockedGroups.length ? 'Próximo cierre' : 'Cierra'} ${formatMatchDate(state.nextLockAt).replace(',', '')}`
     : null;
 
