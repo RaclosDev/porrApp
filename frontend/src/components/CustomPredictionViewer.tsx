@@ -98,7 +98,12 @@ export default function CustomPredictionViewer({
       : 0;
   const rounds: (string | null)[][] = Array.from(
     { length: Math.max(saved.length, closedRounds) },
-    (_, index) => saved[index] ?? [],
+    (_, index) => {
+      const round = saved[index] ?? [];
+      // Se eligió con la ronda a medias: los cruces que salieron después no están en lo guardado.
+      const later = round.length ? (knockoutRounds?.[index]?.ties.length ?? 0) - round.length : 0;
+      return later > 0 ? [...round, ...Array<null>(later).fill(null)] : round;
+    },
   );
 
   // Al administrador que movió un cruce se le cierra a él, pero lo de los demás sigue oculto.
