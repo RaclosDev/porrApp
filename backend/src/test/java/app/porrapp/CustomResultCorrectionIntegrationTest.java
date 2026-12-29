@@ -150,7 +150,7 @@ class CustomResultCorrectionIntegrationTest {
         match(uno, dos, "bracket-1");
         match(tres, null, "bracket-1");
         assertThatThrownBy(() -> match(tres, null, "bracket-2"))
-                .isInstanceOf(BusinessException.class).hasMessage("Tres no descansa en esa ronda: le toca rival");
+                .isInstanceOf(BusinessException.class).hasMessage("Tres no puede descansar: en esa ronda todos tienen rival");
         match(uno, tres, "bracket-2");
 
         // Con cinco, en la segunda ronda descansa el quinto; en la final, nadie.
@@ -159,8 +159,11 @@ class CustomResultCorrectionIntegrationTest {
         match(uno, dos, "bracket-1");
         match(tres, cuatro, "bracket-1");
         match(quinto, null, "bracket-1");
-        assertThatThrownBy(() -> match(uno, null, "bracket-2")).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> match(uno, null, "bracket-2")).isInstanceOf(BusinessException.class)
+                .hasMessage("Uno no puede descansar: descansa quien sale del último cruce del cuadro");
         match(quinto, null, "bracket-2");
+        assertThatThrownBy(() -> match(uno, null, "bracket-2")).isInstanceOf(BusinessException.class)
+                .hasMessage("En esa ronda ya descansa Cinco");
         match(uno, tres, "bracket-2");
         assertThatThrownBy(() -> match(quinto, null, "bracket-3")).isInstanceOf(BusinessException.class);
         match(uno, quinto, "bracket-3");

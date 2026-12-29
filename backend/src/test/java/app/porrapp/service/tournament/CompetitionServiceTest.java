@@ -179,6 +179,8 @@ class CompetitionServiceTest {
         assertThat(byName.get("Masters de París").tennis().startDate()).isNotNull();
         assertThat(byName.get("Open de Australia · femenino").finished()).isFalse();
         assertThat(byName.get("Open de Australia · femenino").tennis().draw()).isEqualTo("WOMEN");
+        // Sin partidos importados aún no hay cuadro al que pasar una liga.
+        assertThat(byName.get("Roland Garros · masculino").groupStage()).isNull();
         assertThat(byName.get("Open de Australia · femenino").sport()).isEqualTo(app.porrapp.model.Sport.TENNIS);
     }
 

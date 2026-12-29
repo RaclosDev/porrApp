@@ -40,8 +40,13 @@ export default function CustomMatchesTab({
   const withGroups = group.poolFormat === 'FULL_BRACKET';
   const [phase, setPhase] = useState<'group' | 'bracket'>(withGroups ? 'group' : 'bracket');
   const [round, setRound] = useState('1');
-  const [homeId, setHomeId] = useState('');
-  const [awayId, setAwayId] = useState('');
+  const [chosenHome, setHomeId] = useState('');
+  const [chosenAway, setAwayId] = useState('');
+  // Si otro administrador borra el equipo elegido, vuelve a quedar por elegir.
+  const existing = (id: string) =>
+    id === BYE || teams.some((team) => String(team.id) === id) ? id : '';
+  const homeId = existing(chosenHome);
+  const awayId = existing(chosenAway);
   const [date, setDate] = useState('');
   /** La fecha del último partido añadido, que se conserva a propósito entre altas. */
   const [addedDate, setAddedDate] = useState('');
