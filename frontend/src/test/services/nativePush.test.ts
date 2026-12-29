@@ -10,12 +10,14 @@ import {
   NATIVE_PUSH_VERSION,
   captureNativePushLaunch,
   forgetNativeDevice,
+  isNativeActivationPending,
   nativeEndpoint,
   nativePermission,
   nativePushActive,
   nativeToken,
   openAppNotificationSettings,
   recheckNativeState,
+  settleNativeActivation,
   syncNativeDevice,
 } from '../../services/nativePush';
 
@@ -87,6 +89,10 @@ describe('nativePush', () => {
     expect(
       fromApp(`/liga/1?app=android&version=${NATIVE_PUSH_VERSION}&vuelta-avisos=abc&avisos=si`),
     ).toBe('si');
+    // Falta registrar el móvil: el aviso de que están activados espera a eso.
+    expect(isNativeActivationPending()).toBe(true);
+    settleNativeActivation();
+    expect(isNativeActivationPending()).toBe(false);
     expect(window.location.pathname + window.location.search).toBe(
       `/liga/1?app=android&version=${NATIVE_PUSH_VERSION}`,
     );

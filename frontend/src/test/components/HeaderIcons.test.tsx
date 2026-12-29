@@ -11,6 +11,8 @@ import {
   setPushPreferences,
 } from '../../services/api';
 import { useAppStore } from '../../store/useAppStore';
+import { isAndroidApp } from '../../services/androidApp';
+import { nativePushActive, openAppNotificationSettings } from '../../services/nativePush';
 import * as push from '../../services/push';
 import * as install from '../../services/installPrompt';
 
@@ -25,6 +27,15 @@ vi.mock('../../services/push', () => ({
   bellAction: vi.fn(),
   enablePush: vi.fn(),
   isIos: vi.fn(() => true),
+}));
+vi.mock('../../services/nativePush', async (original) => ({
+  ...(await original<typeof import('../../services/nativePush')>()),
+  nativePushActive: vi.fn(() => false),
+  openAppNotificationSettings: vi.fn(),
+}));
+vi.mock('../../services/androidApp', async (original) => ({
+  ...(await original<typeof import('../../services/androidApp')>()),
+  isAndroidApp: vi.fn(() => false),
 }));
 vi.mock('../../services/installPrompt', () => ({
   installState: vi.fn(),
@@ -187,6 +198,37 @@ describe('NotificationBell', () => {
     await waitFor(() => expect(push.enablePush).toHaveBeenCalledWith('KEY'));
     expect(setPushPreferences).not.toHaveBeenCalled();
   });
+
+  it.each(['enable', 'blocked'] as const)(
+    'en la app (%s) los guarda antes de ir a dar el permiso',
+    async (action) => {
+      vi.mocked(nativePushActive).mockReturnValue(true);
+      vi.mocked(isAndroidApp).mockReturnValue(true);
+      vi.mocked(fetchPushConfig).mockResolvedValue({
+        publicKey: 'KEY',
+        remindersEnabled: false,
+        memberJoinedEnabled: false,
+        matchdayFinishedEnabled: false,
+        pokerEnabled: false,
+        boardGamesEnabled: false,
+      });
+      vi.mocked(push.bellAction).mockReturnValue(action);
+      vi.mocked(push.enablePush)
+        .mockReset()
+        .mockReturnValue(new Promise<boolean>(() => {}));
+      wrap(<NotificationBell onOpenSettings={onOpenSettings} />);
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: /^(Activar avisos|Avisos bloqueados)$/ }),
+      );
+
+      await waitFor(() => expect(setPushPreferences).toHaveBeenCalledTimes(1));
+      if (action === 'enable') expect(push.enablePush).toHaveBeenCalledWith('KEY');
+      else expect(openAppNotificationSettings).toHaveBeenCalledTimes(1);
+      vi.mocked(nativePushActive).mockReturnValue(false);
+      vi.mocked(isAndroidApp).mockReturnValue(false);
+    },
+  );
 
   it('also turns the account preferences on if they were off', async () => {
     vi.mocked(fetchPushConfig).mockResolvedValue({

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
+import { lazyPage } from '../../services/chunkReload';
 import { useNavigate } from 'react-router-dom';
 import { ScrollText, Settings, Trophy, UserPlus } from 'lucide-react';
 import { useActiveLeague, useSession } from '../../context/leagueData';
@@ -7,7 +8,7 @@ import LeagueRulesModal from '../LeagueRulesModal';
 import LeagueInviteDialog from './LeagueInviteDialog';
 
 // La calculadora trae sus cuentas y sus estilos: se descarga al abrirla por primera vez.
-const PrizesDialog = lazy(() => import('./prizes/PrizesDialog'));
+const PrizesDialog = lazyPage(() => import('./prizes/PrizesDialog'));
 
 interface Props {
   fallbackName: string;

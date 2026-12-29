@@ -44,3 +44,18 @@ test('offers notifications on the next session and reminds again after a week', 
   await page.reload();
   await expect(prompt).toBeVisible();
 });
+
+test('sin red en la primera visita, Ajustes espera a que vuelva', async ({ page, context }) => {
+  await mockPredictionApp(page, 3);
+  await page.goto('/');
+  await expect(page.locator('#btn-profile-menu')).toBeVisible();
+  const sinRed = page.getByText('Sin conexión', { exact: true });
+  await context.setOffline(true);
+  await page.locator('#btn-profile-menu').click();
+  await page.locator('.profile-menu-item').filter({ hasText: 'Avisos' }).click();
+  await expect(sinRed.filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Unexpected Application Error!')).toHaveCount(0);
+
+  await context.setOffline(false);
+  await expect(page.getByRole('heading', { name: 'Ajustes de cuenta' })).toBeVisible();
+});

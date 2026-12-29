@@ -9,7 +9,7 @@ import {
 } from '../services/api';
 import { enablePush, needsIosInstall, notificationPermission, testPush } from '../services/push';
 import { isAndroidApp } from '../services/androidApp';
-import { openAppNotificationSettings } from '../services/nativePush';
+import { nativePushActive, openAppNotificationSettings } from '../services/nativePush';
 import { useRecheckOnReturn } from '../hooks/useRecheckOnReturn';
 import { PUSH_CONFIG_QUERY_KEY } from './layout/PushReminderPrompt';
 import { errorMessage } from '../utils/errors';
@@ -48,7 +48,8 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
   });
   const [saving, setSaving] = useState(false);
   const [deviceMessage, setDeviceMessage] = useState<string | null>(null);
-  // Al volver de los ajustes del móvil se vuelve a leer el permiso.
+  // El permiso no avisa cuando cambia: se vuelve a leer tras pedirlo y al volver de los ajustes.
+  const [, setPermissionVersion] = useState(0);
   useRecheckOnReturn();
   const frame = (content: ReactNode) => (
     <section
@@ -80,8 +81,9 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
   // En la app de Android, con las notificaciones desactivadas, se activan en los ajustes del móvil.
   const androidBlocked = permission === 'denied' && isAndroidApp();
   // Sin ningún dispositivo que reciba avisos, el servidor manda ese recordatorio por correo.
-  const byEmail =
-    ' Mientras no te lleguen a ningún dispositivo, el recordatorio de predicción va a tu correo.';
+  const byEmail = config.remindersEnabled
+    ? ' Mientras no te lleguen a ningún dispositivo, el recordatorio de predicción va a tu correo.'
+    : '';
   const hint = needsIosInstall()
     ? 'En iPhone y iPad llegan solo con porrApp añadida a la pantalla de inicio.' + byEmail
     : androidBlocked
@@ -98,16 +100,31 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
 
   const toggle = async (key: keyof PushPreferences, enabled: boolean) => {
     setDeviceMessage(null);
-    if (enabled && androidBlocked) {
-      openAppNotificationSettings();
-      return;
-    }
     // Optimista (O1): la casilla cambia al momento y vuelve atrás si algo falla.
     const setValue = (value: boolean) =>
       queryClient.setQueryData<PushConfig>(PUSH_CONFIG_QUERY_KEY, (current) =>
         current ? { ...current, [key]: value } : current,
       );
     setValue(enabled);
+    // El recordatorio también va por correo: vale sin avisos en este dispositivo. Y en la app, dar el
+    // permiso vuelve a cargar la página: se guarda antes de pedirlo.
+    if (enabled && (key === 'remindersEnabled' || androidBlocked || nativePushActive())) {
+      const saved = setPushPreferences({ [key]: true }).catch((err: unknown) => {
+        setValue(false);
+        toast.error(errorMessage(err, 'No se pudo guardar la preferencia'));
+      });
+      if (androidBlocked) openAppNotificationSettings();
+      else if (permission === 'default' || permission === 'granted') {
+        try {
+          await enablePush(publicKey);
+        } catch (err) {
+          toast.error(errorMessage(err, 'No se pudieron activar los avisos'));
+        }
+        setPermissionVersion((version) => version + 1);
+      }
+      await saved;
+      return;
+    }
     try {
       if (enabled && !(await enablePush(publicKey))) {
         setValue(!enabled);
