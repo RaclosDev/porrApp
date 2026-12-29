@@ -7,7 +7,7 @@ import { Check } from 'lucide-react';
 export default function AutosaveStatus({ state }: { state: 'saving' | 'saved' | 'unsent' | null }) {
   if (!state) return null;
   return (
-    <span key={state} className="content-in inline-flex items-center gap-1">
+    <span key={state} className="content-in inline-flex items-center gap-1 align-top">
       {state === 'saved' ? (
         <>
           <span className="icon-swap inline-flex" aria-hidden="true">

@@ -78,6 +78,42 @@ describe('CustomBracket', () => {
     vi.mocked(api.fetchCustomTeams).mockResolvedValue([]);
   });
 
+  it('la ayuda no se quita al elegir ni al guardar: el cuadro subiría bajo el dedo', async () => {
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([knockout(1, 'T1', 'Gen.G')]);
+    vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+      mode: 'FIXED_DATE',
+      offsetMinutes: 0,
+      lockDate: '2026-11-07T00:00:00+01:00',
+      lockedGroups: [],
+      lockedPicks: [],
+      anyLocked: false,
+      fullyLocked: false,
+      nextLockAt: '2026-11-07T00:00:00+01:00',
+    });
+    vi.mocked(api.createPrediction).mockImplementation(async () => {
+      vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue({
+        id: 1,
+        groupId: 10,
+        data: { groups: {}, customRounds: [['T1']], champion: 'T1' },
+      } as never);
+      return undefined as never;
+    });
+    const help = 'Pulsa un equipo para pasarlo a la siguiente ronda';
+
+    const { unmount } = renderBracket();
+    expect(await screen.findByText(help)).toBeInTheDocument();
+    pick('T1');
+    expect(screen.getByText(help)).toBeInTheDocument();
+    expect(await screen.findByText('Guardado', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText(help)).toBeInTheDocument();
+    unmount();
+
+    // Al volver con la porra hecha ya no hace falta.
+    renderBracket();
+    await screen.findAllByRole('button', { name: 'Pasar a T1' });
+    expect(screen.queryByText(help)).toBeNull();
+  });
+
   it('guarda automáticamente el cuadro completo sin botón al pie', async () => {
     vi.mocked(api.fetchCustomMatches).mockResolvedValue([
       knockout(1, 'T1', 'Gen.G'),
