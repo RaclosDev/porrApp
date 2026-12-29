@@ -518,7 +518,7 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
         { groups: half, edited: { saves: [SAVED - 1] } },
         'saved',
       ],
-      ['el plazo cerrado', { groups: half, edited: AFTER, locked: true }, 'saved'],
+      ['el plazo cerrado y nada distinto aquí', { groups: groupsWith(), locked: true }, 'saved'],
     ];
 
     const arrange = ({
@@ -576,6 +576,24 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
         if (local.groups) expect(localDrafts()).toEqual(before);
         expect(setTopScorer).toHaveBeenLastCalledWith(local.extra?.scorer ?? 'Goleador');
       }
+    });
+
+    it('cerrada con cambios sin guardar: lo dice, los conserva y vuelven si la liga reabre', async () => {
+      arrange({ groups: half, edited: AFTER, locked: true });
+      const before = localDrafts();
+      vi.mocked(api.fetchMyPredictions).mockResolvedValue([stored()]);
+      const { result, rerender } = renderHook(() => useBracket(), { wrapper });
+      await waitFor(() => expect(result.current.unsent).toBe(true));
+      expect(result.current.savedPredictionId).toBe('p10');
+      expect(askChoice).not.toHaveBeenCalled();
+
+      context.activeGroupIsLocked = false;
+      rerender();
+      await waitFor(() => expect(result.current.hydrationPending).toBe(false));
+      expect(result.current.unsent).toBe(false);
+      expect(setBracketState).not.toHaveBeenCalled();
+      expect(localDrafts()).toEqual(before);
+      expect(api.fetchMyPredictions).toHaveBeenCalledTimes(2);
     });
 
     it.each([
