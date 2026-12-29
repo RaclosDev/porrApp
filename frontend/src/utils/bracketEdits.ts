@@ -60,6 +60,10 @@ export function keepBracketOver(groupId: string, userId: string, saves: number[]
   writeDraft('bracketedited', groupId, userId, { ...edited, saves });
 }
 
+/** Mientras no se conteste a la pregunta, lo de aquí sigue sin guardar y se vuelve a preguntar. */
+export const leaveBracketUnanswered = (groupId: string, userId: string) =>
+  writeDraft('bracketedited', groupId, userId, { device: 0, saves: savesBehind(groupId, userId) });
+
 /** Fecha del próximo guardado: posterior a los conocidos, para reconocerlo si se pierde la respuesta. */
 export function nextSaveAt(saves: number[]): number | undefined {
   const now = serverNow();

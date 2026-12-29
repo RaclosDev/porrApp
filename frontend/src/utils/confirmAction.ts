@@ -15,27 +15,33 @@ export interface ConfirmOptions {
 }
 
 interface ConfirmRequest extends ConfirmOptions {
-  resolve: (confirmed: boolean) => void;
+  resolve: (answer: boolean | null) => void;
 }
 
 export const useConfirmStore = create<{ request: ConfirmRequest | null }>(() => ({
   request: null,
 }));
 
+const ask = (options: ConfirmOptions, resolve: ConfirmRequest['resolve']) => {
+  useConfirmStore.getState().request?.resolve(null);
+  useConfirmStore.setState({ request: { ...options, resolve } });
+};
+
+/** Pregunta con dos respuestas que hacen algo: cerrarla sin pulsar ninguna resuelve `null`. */
+export const askChoice = (options: ConfirmOptions) =>
+  new Promise<boolean | null>((resolve) => ask(options, resolve));
+
 /**
  * Pide confirmación en el diálogo de papel de la app en lugar del `window.confirm` del navegador.
  * Resuelve `true` solo si se pulsa el botón de la acción; cerrar o cancelar resuelve `false`.
  */
-export function confirmAction(options: ConfirmOptions): Promise<boolean> {
-  return new Promise((resolve) => {
-    useConfirmStore.getState().request?.resolve(false);
-    useConfirmStore.setState({ request: { ...options, resolve } });
-  });
-}
+export const confirmAction = (options: ConfirmOptions) =>
+  new Promise<boolean>((resolve) => ask(options, (answer) => resolve(answer === true)));
 
-export function answerConfirm(confirmed: boolean) {
+/** `null`: se cierra sin contestar (Atrás, Escape o tocar fuera). */
+export function answerConfirm(answer: boolean | null) {
   const { request } = useConfirmStore.getState();
   if (!request) return;
   useConfirmStore.setState({ request: null });
-  request.resolve(confirmed);
+  request.resolve(answer);
 }

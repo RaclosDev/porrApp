@@ -15,12 +15,12 @@ import type { PredictionSaved, PredictionSummary } from '../../types/api';
 import { ApiError } from '../../services/apiError';
 import { noteServerDate, resetServerClockForTests } from '../../services/serverClock';
 import { buildR32FromGroups, reconstructBracketState } from '../../utils/bracketDraft';
-import { confirmAction } from '../../utils/confirmAction';
+import { askChoice } from '../../utils/confirmAction';
 import { readJsonDraft, writeDraft } from '../../utils/drafts';
 
 vi.mock('../../context/AppContext', () => ({ useBracketDraft: vi.fn() }));
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
-vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn(async () => false) }));
+vi.mock('../../utils/confirmAction', () => ({ askChoice: vi.fn(async () => false) }));
 vi.mock('../../services/api', () => ({
   createPrediction: vi.fn(),
   fetchMyPredictions: vi.fn(),
@@ -215,7 +215,7 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
 
     await waitFor(() => expect(result.current.savedPredictionId).toBe('p10'));
     expect(setBracketState).not.toHaveBeenCalled();
-    expect(confirmAction).toHaveBeenCalledTimes(1);
+    expect(askChoice).toHaveBeenCalledTimes(1);
   });
 
   it('no importa la única predicción si pertenece a otra liga', async () => {
@@ -560,7 +560,7 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
       await waitFor(() => expect(result.current.savedPredictionId).toBe('p10'));
       await act(async () => {});
 
-      expect(confirmAction).toHaveBeenCalledTimes(expected === 'ask' ? 1 : 0);
+      expect(askChoice).toHaveBeenCalledTimes(expected === 'ask' ? 1 : 0);
       expect(result.current.hydrationPending).toBe(false);
       if (expected === 'saved') {
         // Entera: cuadro, grupos y terceros, y queda como sin tocar.
@@ -587,14 +587,14 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
       vi.mocked(api.fetchMyPredictions).mockResolvedValue([]);
       const { result } = renderHook(() => useBracket(), { wrapper });
       await waitFor(() => expect(result.current.hydrationPending).toBe(false));
-      expect(confirmAction).not.toHaveBeenCalled();
+      expect(askChoice).not.toHaveBeenCalled();
       expect(setBracketState).not.toHaveBeenCalled();
       expect(localDrafts()).toEqual(before);
     });
 
     it('si se pregunta y se elige la guardada, se pone entera', async () => {
       arrange({ groups: half });
-      vi.mocked(confirmAction).mockResolvedValueOnce(true);
+      vi.mocked(askChoice).mockResolvedValueOnce(true);
       vi.mocked(api.fetchMyPredictions).mockResolvedValue([stored()]);
       const { result } = renderHook(() => useBracket(), { wrapper });
       await waitFor(() => expect(result.current.hydrationPending).toBe(false));
@@ -610,7 +610,19 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
         await waitFor(() => expect(result.current.hydrationPending).toBe(false));
         unmount();
       }
-      expect(confirmAction).toHaveBeenCalledTimes(1);
+      expect(askChoice).toHaveBeenCalledTimes(1);
+    });
+
+    it('cerrar la pregunta al abrir deja lo de aquí, y al guardar se vuelve a preguntar', async () => {
+      arrange({ groups: half });
+      vi.mocked(askChoice).mockResolvedValueOnce(null);
+      vi.mocked(api.fetchMyPredictions).mockResolvedValue([stored()]);
+      const { result } = renderHook(() => useBracket(), { wrapper });
+      await waitFor(() => expect(result.current.hydrationPending).toBe(false));
+      expect(setBracketState).not.toHaveBeenCalled();
+      expect(readJsonDraft('groups', '10', '7')).toEqual(half);
+      // Sin el guardado que no se ha aceptado, el servidor rechaza el envío y se pregunta.
+      expect(readJsonDraft('bracketedited', '10', '7')).toEqual({ device: 0, saves: [] });
     });
 
     describe('guardada en otro dispositivo con la pantalla abierta', () => {
@@ -639,7 +651,7 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
         expect(setTopScorer).toHaveBeenLastCalledWith('Kane');
         expect(result.current.predictionName).toBe('Otra');
         expect(readJsonDraft('groups', '10', '7')).toEqual(groupsWith('A4'));
-        expect(confirmAction).not.toHaveBeenCalled();
+        expect(askChoice).not.toHaveBeenCalled();
       });
 
       it('con algo por guardar aquí, no se toca', async () => {
@@ -657,7 +669,7 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
       ])('al guardar pregunta; %s', async (_, useSaved) => {
         const { result } = await open();
         act(() => result.current.setPredictionName('Mía'));
-        vi.mocked(confirmAction).mockResolvedValueOnce(useSaved);
+        vi.mocked(askChoice).mockResolvedValueOnce(useSaved);
         vi.mocked(api.createPrediction)
           .mockRejectedValueOnce(elsewhere())
           .mockResolvedValue({ chosenAt: NOW } as PredictionSaved);
@@ -665,7 +677,7 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
 
         const sent = vi.mocked(api.createPrediction).mock.calls.map(([data]) => data);
         expect(sent[0]).toMatchObject({ knownSaves: [SAVED], chosenAt: NOW });
-        expect(confirmAction).toHaveBeenCalledTimes(1);
+        expect(askChoice).toHaveBeenCalledTimes(1);
         expect(result.current.hasUnsavedChanges).toBe(false);
         if (useSaved) {
           expect(sent).toHaveLength(1);
@@ -675,6 +687,43 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
           expect(sent[1]).toMatchObject({ prediction: 'Mía', knownSaves: [NOW - MINUTE] });
           expect(setBracketState).not.toHaveBeenCalled();
         }
+      });
+
+      it('cerrar la pregunta al guardar no envía ni descarta nada, y se vuelve a preguntar', async () => {
+        const { result, unmount } = await open();
+        act(() => result.current.setPredictionName('Mía'));
+        vi.mocked(askChoice).mockResolvedValue(null);
+        vi.mocked(api.createPrediction).mockRejectedValue(elsewhere());
+        for (let tries = 1; tries <= 2; tries++) {
+          await act(() => result.current.generatePredictionData());
+          expect(api.createPrediction).toHaveBeenCalledTimes(tries);
+          expect(askChoice).toHaveBeenCalledTimes(tries);
+          expect(result.current.hasUnsavedChanges).toBe(true);
+          expect(result.current.predictionName).toBe('Mía');
+        }
+        expect(setBracketState).not.toHaveBeenCalled();
+        unmount();
+
+        // Al volver, lo de aquí sigue y se pregunta: no se da por bueno el guardado del otro.
+        const again = renderHook(() => useBracket(), { wrapper });
+        await waitFor(() => expect(again.result.current.hydrationPending).toBe(false));
+        expect(askChoice).toHaveBeenCalledTimes(3);
+        expect(again.result.current.predictionName).toBe('Mía');
+        vi.mocked(askChoice).mockResolvedValue(false);
+      });
+
+      it('un borrador de la web anterior no dice sobre qué guardado se hizo: se pregunta', async () => {
+        context.topScorer = 'Kane';
+        arrange({ extra: { scorer: 'Kane', name: 'Mía' }, edited: AFTER });
+        vi.mocked(api.fetchMyPredictions).mockResolvedValue([stored()]);
+        const { result } = renderHook(() => useBracket(), { wrapper });
+        await waitFor(() => expect(result.current.hydrationPending).toBe(false));
+        vi.mocked(api.createPrediction)
+          .mockRejectedValueOnce(elsewhere())
+          .mockResolvedValue({ chosenAt: NOW } as PredictionSaved);
+        await act(() => result.current.generatePredictionData());
+        expect(vi.mocked(api.createPrediction).mock.calls[0][0].knownSaves).toEqual([]);
+        expect(askChoice).toHaveBeenCalledTimes(1);
       });
 
       it('lo tocado mientras se rechazaba sigue sin guardar tras seguir con la de aquí', async () => {
@@ -697,7 +746,7 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
         vi.mocked(api.createPrediction).mockRejectedValueOnce(new ApiError(409, 'Plazo cerrado'));
         act(() => result.current.setPredictionName('Mía'));
         await act(() => result.current.generatePredictionData());
-        expect(confirmAction).not.toHaveBeenCalled();
+        expect(askChoice).not.toHaveBeenCalled();
         expect(api.createPrediction).toHaveBeenCalledTimes(1);
         expect(result.current.hasUnsavedChanges).toBe(true);
       });

@@ -4,12 +4,13 @@ import {
   bracketToShow,
   hasBracketEdits,
   keepBracketOver,
+  leaveBracketUnanswered,
   markBracketSaved,
   readBracketExtra,
   savesBehind,
   type BracketExtra,
 } from '../utils/bracketEdits';
-import { confirmAction } from '../utils/confirmAction';
+import { askChoice } from '../utils/confirmAction';
 import { readGroupsDraft, readThirdsDraft, removeDraft, writeDraft } from '../utils/drafts';
 import {
   extractGroupsFromR32,
@@ -135,7 +136,7 @@ export function useSavedBracketHydration(input: HydrationInput) {
       extra: Partial<BracketExtra> | null | undefined,
       active: () => boolean,
       conflict = false,
-    ): Promise<'same' | 'saved' | 'local' | null> => {
+    ): Promise<'same' | 'saved' | 'local' | 'unanswered' | null> => {
       const latest = latestRef.current;
       const { userId } = latest;
       latest.setSavedPredictionId(saved.key || null);
@@ -166,23 +167,25 @@ export function useSavedBracketHydration(input: HydrationInput) {
               conflict,
             },
           );
+      // Desde antes de preguntar: si se cierra la app sin contestar, se vuelve a preguntar.
+      if (shown === 'ask') leaveBracketUnanswered(groupId, userId);
       const useSaved =
-        shown === 'saved' ||
-        (shown === 'ask' &&
-          (await confirmAction({
-            title: '¿Usar tu porra guardada?',
-            message: 'En este dispositivo hay otra distinta sin guardar.',
-            confirmLabel: 'Usar la guardada',
-            cancelLabel: 'Seguir con la de aquí',
-          })));
+        shown === 'ask'
+          ? await askChoice({
+              title: '¿Usar tu porra guardada?',
+              message: 'En este dispositivo hay otra distinta sin guardar.',
+              confirmLabel: 'Usar la guardada',
+              cancelLabel: 'Seguir con la de aquí',
+            })
+          : shown === 'saved';
       if (!active()) return null;
 
       if (!useSaved) {
-        if (shown === 'ask') keepBracketOver(groupId, userId, [savedAt]);
+        if (shown === 'ask' && useSaved === false) keepBracketOver(groupId, userId, [savedAt]);
         savesRef.current = savesBehind(groupId, userId);
         latest.setTopScorer(extra?.scorer || work.scorer);
         latest.setPredictionName((prev) => extra?.name || prev || work.name);
-        return 'local';
+        return useSaved === null ? 'unanswered' : 'local';
       }
 
       const hasGroups = hasValidGroupSelections(work.groups);
