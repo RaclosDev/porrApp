@@ -238,14 +238,20 @@ export const setCustomMatchDate = (groupId: number, matchId: number, matchDate: 
     method: 'PUT',
     json: { matchDate },
   });
-/** Lo que esa fecha, o quitar el resultado, haría con las predicciones; no guarda nada. */
+/**
+ * Lo que esa fecha, o poner o quitar el resultado, haría con las predicciones; sin partido, lo que haría añadirlo.
+ * No guarda nada.
+ */
 export const fetchMatchChangeEffect = (
   groupId: number,
-  matchId: number,
-  change: { matchDate: string | null } | { clearResult: true },
+  matchId: number | null,
+  change:
+    | { matchDate: string | null; homeTeamId?: number; awayTeamId?: number | null; round?: string }
+    | { clearResult: true }
+    | { setResult: true },
 ) =>
   request<{ closes: boolean; reopens: boolean }>(
-    `/groups/${groupId}/competition/matches/${matchId}/effect`,
+    `/groups/${groupId}/competition/matches${matchId ? `/${matchId}` : ''}/effect`,
     { method: 'POST', json: change },
   );
 export const deleteCustomMatch = (groupId: number, matchId: number) =>

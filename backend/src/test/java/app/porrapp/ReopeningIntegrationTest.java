@@ -76,6 +76,7 @@ class ReopeningIntegrationTest {
     @Autowired private CustomCompetitionService custom;
     @Autowired private MatchPredictionService matchPredictionService;
     @Autowired private PredictionService predictionService;
+    @Autowired private app.porrapp.service.league.LeagueSummaryService summaries;
     @Autowired private LeaguePrizesService prizes;
     @Autowired private CompetitionRepository competitions;
     @Autowired private TeamRepository teams;
@@ -197,6 +198,79 @@ class ReopeningIntegrationTest {
         assertThat(custom.lockState(league.getId(), member.getGoogleEmail()).ownMove()).isFalse();
         // Ya no tiene nada que perder y a los demás no les cambia nada: no se pregunta.
         assertThat(effect(league, tie, tomorrow.plus(2, ChronoUnit.DAYS))).isEqualTo(MatchChangeEffect.NONE);
+    }
+
+    @Test
+    @DisplayName("Antes de añadir un partido o poner un resultado se sabe si cierra predicciones, sin guardar nada")
+    void addingOrPlayingAMatchTellsWhatItCloses() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        String email = admin.getGoogleEmail();
+        Long match = customMatch(league, "Uno", "Dos", "Jornada 1");
+        // El margen deja el partido de las 23:00 a dos horas de cerrar: otro ese día a las 0:00 lo cierra ya.
+        java.time.LocalDate day = AppTime.day(Instant.now()).plusDays(3);
+        Instant late = day.atTime(23, 0).atZone(AppTime.ZONE).toInstant();
+        custom.setMatchDate(league.getId(), match, email, late);
+        custom.setLockConfig(league.getId(), email, PredictionLockMode.PER_DAY,
+                (int) ChronoUnit.MINUTES.between(Instant.now().plus(2, ChronoUnit.HOURS), late), null);
+        predict(member, league, match, "1");
+        Long three = custom.addTeam(league.getId(), email, "Tres").getId();
+        Long four = custom.addTeam(league.getId(), email, "Cuatro").getId();
+        CustomMatchRequest early = new CustomMatchRequest(three, four, day.atStartOfDay(), null);
+
+        assertThat(custom.newMatchEffect(league.getId(), email, early)).isEqualTo(new MatchChangeEffect(true, false));
+        assertThat(custom.newMatchEffect(league.getId(), email, new CustomMatchRequest(three, four,
+                java.time.LocalDateTime.ofInstant(late.plus(2, ChronoUnit.DAYS), AppTime.ZONE), null)))
+                .isEqualTo(MatchChangeEffect.NONE);
+        assertThat(custom.resultEffect(league.getId(), match, email)).isEqualTo(new MatchChangeEffect(true, false));
+
+        assertThat(custom.matches(league.getId(), email)).hasSize(1);
+        assertThat(matches.findById(match).orElseThrow().getFinished()).isNotEqualTo(true);
+        predict(member, league, match, "2");
+        assertThatThrownBy(() -> custom.newMatchEffect(league.getId(), member.getGoogleEmail(), early))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    @DisplayName("Con «Primer partido», añadir uno ya empezado avisa de que cierra todo el cuadro y no lo cierra")
+    void addingAStartedMatchTellsItClosesTheBracket() {
+        League league = customLeague(PoolFormat.FULL_BRACKET);
+        String email = admin.getGoogleEmail();
+        custom.setLockConfig(league.getId(), email, PredictionLockMode.FIRST_MATCH, 0, null);
+        Long one = custom.addTeam(league.getId(), email, "Uno", "A").getId();
+        Long two = custom.addTeam(league.getId(), email, "Dos", "A").getId();
+        custom.addMatch(league.getId(), email, new CustomMatchRequest(one, two,
+                java.time.LocalDateTime.ofInstant(tomorrow, AppTime.ZONE), "group"));
+        PredictionDataDTO groups = new PredictionDataDTO();
+        groups.setGroups(Map.of("A", List.of("Uno", "Dos")));
+        groups.setCustomRounds(List.of());
+        predictionService.createPrediction(member.getGoogleEmail(), "Grupos", groups, league.getId());
+
+        assertThat(custom.newMatchEffect(league.getId(), email, new CustomMatchRequest(two, one,
+                java.time.LocalDateTime.ofInstant(tomorrow.minus(2, ChronoUnit.DAYS), AppTime.ZONE), "group")))
+                .isEqualTo(new MatchChangeEffect(true, false));
+        assertThat(custom.lockState(league.getId(), email).anyLocked()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Al que movió un partido ya cerrado no se le cuenta como pendiente ni se le recuerda")
+    void theMoverIsNotAskedForThatMatch() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        Long match = customMatch(league, "Uno", "Dos", "Jornada 1");
+        UserAccount other = user();
+        membershipService.join(league.getId(), other.getGoogleEmail());
+        predict(member, league, match, "1");
+        custom.setMatchDate(league.getId(), match, admin.getGoogleEmail(), Instant.now().minus(1, ChronoUnit.HOURS));
+        custom.setMatchDate(league.getId(), match, admin.getGoogleEmail(), tomorrow);
+
+        assertThat(pending(admin, league)).isZero();
+        assertThat(pending(other, league)).isEqualTo(1);
+        assertThat(fixture(admin, league, match).isOwnMove()).isTrue();
+        assertThat(fixture(other, league, match).isOwnMove()).isFalse();
+    }
+
+    private int pending(UserAccount user, League league) {
+        return summaries.summaries(user.getGoogleEmail()).stream()
+                .filter(one -> one.groupId().equals(league.getId())).findFirst().orElseThrow().pendingPredictions();
     }
 
     @Test

@@ -585,6 +585,42 @@ describe('CustomCompetitionEditor', () => {
     );
   });
 
+  it('pregunta antes de añadir un partido que cierra predicciones', async () => {
+    api.fetchMatchChangeEffect.mockResolvedValue({ closes: true, reopens: false });
+    vi.mocked(confirmAction).mockResolvedValue(false);
+    setup('MATCH_DAY');
+    await openTab(/Partidos/);
+    fireEvent.change(await screen.findByLabelText('Fecha y hora'), {
+      target: { value: '2026-01-02T20:00' },
+    });
+    chooseOption(getSelectMenu('Local'), '1');
+    chooseOption(getSelectMenu('Visitante'), '2');
+    const add = screen.getByRole('button', { name: 'Añadir partido' });
+    fireEvent.click(add);
+    fireEvent.click(add);
+
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledOnce());
+    expect(vi.mocked(confirmAction).mock.calls[0][0]).toMatchObject({
+      title: '¿Añadir el partido?',
+      message:
+        'Se cerrarán predicciones y tú no podrás cambiar las tuyas, aunque corrijas la fecha.',
+    });
+    expect(api.fetchMatchChangeEffect).toHaveBeenCalledExactlyOnceWith(7, null, {
+      homeTeamId: 1,
+      awayTeamId: 2,
+      matchDate: '2026-01-02T20:00',
+      round: undefined,
+    });
+    expect(api.addCustomMatch).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Fecha y hora')).toHaveValue('2026-01-02T20:00');
+
+    vi.mocked(confirmAction).mockResolvedValue(true);
+    fireEvent.click(add);
+    await waitFor(() =>
+      expect(api.addCustomMatch).toHaveBeenCalledWith(7, 1, 2, '2026-01-02T20:00', undefined),
+    );
+  });
+
   it('pide el ganador del desempate en una eliminatoria empatada', async () => {
     api.fetchCustomMatches.mockResolvedValue([
       match({ id: 20, round: 'bracket-1', groupName: null }),
@@ -629,6 +665,7 @@ describe('CustomCompetitionEditor', () => {
     api.fetchCustomMatches.mockResolvedValue([
       match({ id: 20, round: 'bracket-1', groupName: null, date: '2099-01-01T18:00:00Z' }),
     ]);
+    api.fetchMatchChangeEffect.mockResolvedValue({ closes: true, reopens: false });
     setup('KNOCKOUTS_ONLY');
     await openTab(/Resultados/);
     fireEvent.change(screen.getByLabelText('Goles de Leones'), { target: { value: '1' } });
@@ -637,6 +674,9 @@ describe('CustomCompetitionEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Guardar resultado de/ }));
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
     expect(confirm.mock.calls[0][0].title).toBe('Ese partido aún no ha empezado');
+    expect(confirm.mock.calls[0][0].message).toMatch(
+      /^Se juega el .+ Se cerrarán predicciones .+ aunque quites el resultado\.$/,
+    );
     expect(api.setCustomResult).not.toHaveBeenCalled();
   });
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CalendarClock, Plus, Trash2 } from 'lucide-react';
 import {
   addCustomMatch,
@@ -92,24 +92,52 @@ export default function CustomMatchesTab({
       setAwayId('');
   };
 
-  const saveDate = async (matchId: number) => {
-    const matchDate = editDate || null;
-    let message: string;
+  const asking = useRef(false);
+  /** Si el cambio cierra o reabre predicciones, lo pregunta antes. */
+  const confirmed = async (
+    title: string,
+    confirmLabel: string,
+    ...change: [Parameters<typeof fetchMatchChangeEffect>[1], { matchDate: string | null }]
+  ) => {
+    if (asking.current) return false;
+    asking.current = true;
     try {
-      message = changeEffectText(await fetchMatchChangeEffect(group.id, matchId, { matchDate }));
+      const message = changeEffectText(await fetchMatchChangeEffect(group.id, ...change));
+      return !message || (await confirmAction({ title, message, confirmLabel }));
     } catch (reason) {
       void save(() => Promise.reject(reason), '');
-      return;
+      return false;
+    } finally {
+      asking.current = false;
     }
+  };
+
+  const add = async () => {
+    const awayTeamId = awayId === BYE ? null : Number(awayId);
+    const match = {
+      homeTeamId: Number(homeId),
+      awayTeamId,
+      matchDate: date || null,
+      round: matchDay ? undefined : knockout ? `bracket-${round}` : 'group',
+    };
+    // Sin fecha no cierra nada.
+    if (date && !(await confirmed('¿Añadir el partido?', 'Añadir partido', null, match))) return;
     if (
-      message &&
-      !(await confirmAction({
-        title: '¿Guardar la fecha?',
-        message,
-        confirmLabel: 'Guardar fecha',
-      }))
+      !(await save(
+        () => addCustomMatch(group.id, match.homeTeamId, awayTeamId, match.matchDate, match.round),
+        'Partido añadido',
+      ))
     )
       return;
+    setHomeId('');
+    setAwayId('');
+    setAddedDate(date);
+    focusSoon('custom-admin-match-home');
+  };
+
+  const saveDate = async (matchId: number) => {
+    const matchDate = editDate || null;
+    if (!(await confirmed('¿Guardar la fecha?', 'Guardar fecha', matchId, { matchDate }))) return;
     if (
       !(await save(
         () => setCustomMatchDate(group.id, matchId, matchDate),
@@ -148,23 +176,7 @@ export default function CustomMatchesTab({
             className="custom-admin-form"
             onSubmit={(event) => {
               event.preventDefault();
-              void save(
-                () =>
-                  addCustomMatch(
-                    group.id,
-                    Number(homeId),
-                    awayId === BYE ? null : Number(awayId),
-                    date || null,
-                    matchDay ? undefined : knockout ? `bracket-${round}` : 'group',
-                  ),
-                'Partido añadido',
-              ).then((ok) => {
-                if (!ok) return;
-                setHomeId('');
-                setAwayId('');
-                setAddedDate(date);
-                focusSoon('custom-admin-match-home');
-              });
+              void add();
             }}
           >
             {withGroups && (

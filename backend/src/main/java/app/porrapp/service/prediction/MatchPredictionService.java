@@ -208,7 +208,8 @@ public class MatchPredictionService {
         boolean tennis = TennisScoring.applies(match);
         boolean lol = LolSeriesScoring.applies(match);
         String lockReason = lockReason(edition, match, fight, lockAt, now);
-        if (lockReason == null && frozen) lockReason = FROZEN;
+        boolean ownMove = lockReason == null && frozen;
+        if (ownMove) lockReason = FROZEN;
         var fixture = MatchdayFixturePredictionDTO.builder()
                 .matchId(match.getId())
                 // En el LoL, el resultado de la serie (2-1, 3-0) se elige como los sets del tenis; en
@@ -238,6 +239,7 @@ public class MatchPredictionService {
                 .fight(FightInfoDTO.of(fight, match))
                 .scorePick(scorePick)
                 .locked(lockReason != null)
+                .ownMove(ownMove)
                 .awaitingTeams(MatchdayLock.awaitingTeams(match))
                 .lockAt(lockAt)
                 .lockReason(lockReason != null ? lockReason : "Abierto");

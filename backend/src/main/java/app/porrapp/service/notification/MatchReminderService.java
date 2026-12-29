@@ -13,6 +13,7 @@ import app.porrapp.model.Team;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.MatchPredictionRepository;
+import app.porrapp.repository.MatchDateChangeRepository;
 import app.porrapp.repository.MatchReminderSentRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
@@ -58,6 +59,7 @@ public class MatchReminderService {
     private final MembershipRepository membershipRepository;
     private final MatchPredictionRepository matchPredictionRepository;
     private final MatchReminderSentRepository reminderRepository;
+    private final MatchDateChangeRepository matchDateChangeRepository;
     private final PushSubscriptionRepository subscriptionRepository;
     private final WebPushSender sender;
     private final ObjectMapper objectMapper;
@@ -197,6 +199,9 @@ public class MatchReminderService {
                 for (Object[] row : matchPredictionRepository.findPredictedUserMatchPairs(edition.getId(), dueIds)) {
                     predicted.add(row[0] + ":" + row[1]);
                 }
+                // Quien movió su partido ya cerrado no lo puede predecir: no se le recuerda.
+                matchDateChangeRepository.findByMatchIdIn(dueIds)
+                        .forEach(change -> predicted.add(change.getUserId() + ":" + change.getMatchId()));
                 Set<MatchReminderSent.Key> alreadySent = new HashSet<>(reminderRepository.findKeysByMatchIdIn(dueIds));
                 for (UserAccount user : members) {
                     for (Match match : due) {

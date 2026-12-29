@@ -73,8 +73,8 @@ export function useKnockoutInsights() {
     sentCount,
     /** Se ha cerrado y no la envió nadie. */
     nobodySent: entryClosed && sentCount === 0,
-    /** Hay grupos cerrados, que aquí no salen: solo se comparan los cruces. */
-    groupsClosed: Boolean(lock.state?.lockedGroups.length),
+    /** Los grupos ya cerrados, que aquí no salen: solo se comparan los cruces. */
+    groupsClosed: lock.state?.lockedGroups,
     nextLockAt: lock.state?.nextLockAt ?? null,
     loading: hasLeague && !error && (predictions.isPending || !lock.state || bracket.loading),
     error,

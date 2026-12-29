@@ -222,12 +222,20 @@ public class CustomCompetitionController {
                 AppTime.fromLocal(request.matchDate())));
     }
 
-    public record MatchChangeRequest(LocalDateTime matchDate, Boolean clearResult) {}
+    /** Lo que añadir ese partido haría con las predicciones, sin guardarlo: para confirmarlo antes. */
+    @PostMapping("/matches/effect")
+    public MatchChangeEffect newMatchEffect(@PathVariable Long leagueId, @Valid @RequestBody CustomMatchRequest request,
+                                            Principal principal) {
+        return service.newMatchEffect(leagueId, principal.getName(), request);
+    }
 
-    /** Lo que esa fecha, o quitar el resultado, haría con las predicciones, sin guardarlo: para confirmarlo antes. */
+    public record MatchChangeRequest(LocalDateTime matchDate, Boolean clearResult, Boolean setResult) {}
+
+    /** Lo que esa fecha, o poner o quitar el resultado, haría con las predicciones, sin guardarlo: para confirmarlo antes. */
     @PostMapping("/matches/{matchId}/effect")
     public MatchChangeEffect matchChangeEffect(@PathVariable Long leagueId, @PathVariable Long matchId,
                                                @RequestBody MatchChangeRequest request, Principal principal) {
+        if (Boolean.TRUE.equals(request.setResult())) return service.resultEffect(leagueId, matchId, principal.getName());
         return service.matchChangeEffect(leagueId, matchId, principal.getName(),
                 Boolean.TRUE.equals(request.clearResult()), AppTime.fromLocal(request.matchDate()));
     }

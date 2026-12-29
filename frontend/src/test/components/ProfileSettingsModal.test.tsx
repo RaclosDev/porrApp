@@ -150,7 +150,7 @@ it('si no se puede borrar la cuenta, acerca el motivo y el foco vuelve al botón
   await waitFor(() => expect(confirm).toBeDisabled());
   // El navegador quita el foco de un botón apagado; jsdom, no.
   confirm.blur();
-  act(() => fail());
+  await act(async () => fail());
 
   const reason = await screen.findByText('Cede antes estas ligas: Mus');
   expect(confirm).toHaveFocus();

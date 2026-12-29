@@ -151,7 +151,7 @@ describe('Aviso antes de enseñar las estadísticas de un cuadro', () => {
       logos: {},
       sentCount: 3,
       nobodySent: false,
-      groupsClosed: false,
+      groupsClosed: [],
       nextLockAt: null,
       loading: false,
       error: false,
@@ -186,9 +186,20 @@ describe('Aviso antes de enseñar las estadísticas de un cuadro', () => {
     );
     unmount();
 
-    gate({ entries: [], sentCount: 2, groupsClosed: true });
-    expect(screen.getByText('Los grupos ya están cerrados')).toBeInTheDocument();
+    gate({ entries: [], sentCount: 2, groupsClosed: ['A', 'B'] });
+    expect(screen.getByText('2 grupos cerrados')).toBeInTheDocument();
     expect(screen.queryByText('Todavía no hay predicciones cerradas')).toBeNull();
+  });
+
+  it('con un grupo cerrado y otros abiertos lo dice, y solo manda al Ranking si alguien ha enviado', () => {
+    const { unmount } = gate({ entries: [], sentCount: 2, groupsClosed: ['A'] });
+    expect(screen.getByText('Grupo A cerrado')).toBeInTheDocument();
+    expect(screen.getByText(/se ve en el Ranking/)).toBeInTheDocument();
+    unmount();
+
+    gate({ entries: [], sentCount: 0, groupsClosed: ['A'] });
+    expect(screen.getByText(/Nadie ha enviado su predicción todavía/)).toBeInTheDocument();
+    expect(screen.queryByText(/Ranking/)).toBeNull();
   });
 
   it('avisa sin liga o si falla la carga, y con algo cerrado enseña el contenido', () => {
