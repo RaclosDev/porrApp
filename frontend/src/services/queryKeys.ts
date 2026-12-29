@@ -73,8 +73,9 @@ export const queryKeys = {
   /** Ligas a las que copiar la jornada. No cuelga de los partidos: con cada gol se volvería a pedir. */
   copyTargets: (groupId: Id, user: Id, round: string) =>
     key('copyTargets', asText(groupId), user, round),
-  matchFriendPredictions: (groupId?: Id, matchId?: Id) =>
-    key('matchFriendPredictions', asText(groupId), matchId),
+  /** Con el partido cerrado es otra consulta: lo pedido antes no trae lo que puso cada uno. */
+  matchFriendPredictions: (groupId?: Id, matchId?: Id, closed?: boolean) =>
+    key('matchFriendPredictions', asText(groupId), matchId, closed),
   matchdayStats: (groupId?: Id) => key('matchdayStats', asText(groupId)),
   /** Cuelga de matchdayStats: al invalidar las estadísticas de la liga se refrescan también. */
   matchVoters: (groupId: Id, matchIds: string) =>
@@ -94,7 +95,7 @@ export const queryKeys = {
   /** Pichichi de la liga para quien consulta. */
   scorerPick: (groupId?: Id) => key('scorerPick', asText(groupId)),
   /** Cuelga de `scorerPick`: al cambiar el propio se refrescan también los de la liga. */
-  scorerPicks: (groupId: Id) => key('scorerPick', asText(groupId), 'all'),
+  scorerPicks: (groupId: Id, closed?: boolean) => key('scorerPick', asText(groupId), 'all', closed),
   predictionScore: (predictionId?: Id) => key('predictionScore', asText(predictionId)),
   /** Porra de una persona en un cuadro que no es el del Mundial. */
   predictionViewer: (predictionId?: Id) => key('predictionViewer', asText(predictionId)),

@@ -217,6 +217,37 @@ describe('MatchFriendsPredictionsModal', () => {
     expect(screen.queryByText('Empate')).not.toBeInTheDocument();
   });
 
+  it('al cerrarse se vuelve a pedir: lo de antes no dice que alguien no predijo', async () => {
+    const fran = { userId: 1, participantName: 'Fran', hasPredicted: true };
+    vi.mocked(fetchMatchdayFriendPredictions).mockResolvedValueOnce([friendPrediction(fran)]);
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: 300_000 } } });
+    const show = (locked: boolean) => (
+      <QueryClientProvider client={client}>
+        <MatchFriendsPredictionsModal groupId="1" match={{ ...match, locked }} onClose={() => {}} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(show(false));
+    expect(await screen.findByText('Oculto')).toBeInTheDocument();
+
+    vi.mocked(fetchMatchdayFriendPredictions).mockResolvedValueOnce([
+      friendPrediction({ ...fran, sign: '1' }),
+    ]);
+    rerender(show(true));
+    expect(screen.getByText('Cargando predicciones…')).toBeInTheDocument();
+    expect(screen.queryByText('Sin predicción')).not.toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: /^1 · / })).toHaveTextContent('Fran');
+    expect(screen.queryByText('Sin predicción')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['2026-10-28T08:16:00', /se ven al cerrarse el partido/],
+    ['2026-10-28T09:16:00', /se ven al empezar el partido/],
+  ])('con el cierre a las %s dice cuándo se ven', async (lockAt, text) => {
+    vi.mocked(fetchMatchdayFriendPredictions).mockResolvedValue([]);
+    renderModal({ lockAt });
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
   it('si falla, se puede reintentar', async () => {
     vi.mocked(fetchMatchdayFriendPredictions).mockRejectedValueOnce(new Error('500'));
     vi.mocked(fetchMatchdayFriendPredictions).mockResolvedValue([

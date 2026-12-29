@@ -890,7 +890,10 @@ export function useMatchdayPredictor() {
       (!online || slow || saveStatus === 'error') && unsent.includes(String(matchId)),
     discardedNotice: discarded.count > 0 ? discardedText(discarded.count, discarded.removed) : null,
     dismissDiscarded: () => setDiscarded(NOTHING_LOST),
-    selectedMatchForFriends,
+    // El de ahora, no el de cuando se abrió: puede cerrarse con la hoja a la vista.
+    selectedMatchForFriends:
+      fixtures.find((f) => f.matchId === selectedMatchForFriends?.matchId) ??
+      selectedMatchForFriends,
     setSelectedMatchForFriends,
   };
 }
