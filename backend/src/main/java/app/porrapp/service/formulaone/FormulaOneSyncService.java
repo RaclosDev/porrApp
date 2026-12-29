@@ -173,7 +173,11 @@ public class FormulaOneSyncService {
         }
 
         boolean resultsChanged = results.differFrom(weekend);
-        if (resultsChanged) results.applyTo(weekend);
+        if (resultsChanged) {
+            // Una sanción o una vuelta rápida corregida: la clasificación completa guardada es la de antes. Se vuelve a pedir.
+            if (results.raceDiffersFrom(weekend)) weekend.setClassification(null);
+            results.applyTo(weekend);
+        }
         weekendChanged |= entryListChanged || resultsChanged;
         if (weekendChanged) weekend = raceWeekendRepository.save(weekend);
 
@@ -228,10 +232,14 @@ public class FormulaOneSyncService {
                     || !Objects.equals(third, weekend.getThirdDriverId());
         }
 
-        boolean differFrom(RaceWeekend weekend) {
-            return pole != null && !pole.equals(weekend.getPoleDriverId())
-                    || finished && (podiumDiffersFrom(weekend)
+        /** Cambia el podio o la vuelta rápida. */
+        boolean raceDiffersFrom(RaceWeekend weekend) {
+            return finished && (podiumDiffersFrom(weekend)
                     || !Objects.equals(fastestLap, weekend.getFastestLapDriverId()));
+        }
+
+        boolean differFrom(RaceWeekend weekend) {
+            return pole != null && !pole.equals(weekend.getPoleDriverId()) || raceDiffersFrom(weekend);
         }
 
         void applyTo(RaceWeekend weekend) {

@@ -5,6 +5,7 @@ import app.porrapp.dto.GrandPrixBoardDTO;
 import app.porrapp.dto.GrandPrixPickRequest;
 import app.porrapp.dto.MatchdayPointsDTO;
 import app.porrapp.dto.ParticipantScoreDTO;
+import app.porrapp.dto.RaceClassificationDTO;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
@@ -25,6 +26,7 @@ import app.porrapp.scoring.ScoringRuleSet;
 import app.porrapp.service.formulaone.FormulaOneSyncService;
 import app.porrapp.service.formulaone.GrandPrixResultNotifier;
 import app.porrapp.service.formulaone.GrandPrixService;
+import app.porrapp.service.formulaone.RaceClassificationService;
 import app.porrapp.service.league.LeagueScoringService;
 import app.porrapp.service.league.LeagueSetupService;
 import app.porrapp.service.league.NewLeague;
@@ -92,6 +94,7 @@ class FormulaOneIntegrationTest {
 
     @Autowired private FormulaOneSyncService formulaOneSyncService;
     @Autowired private GrandPrixService grandPrixService;
+    @Autowired private RaceClassificationService raceClassificationService;
     @Autowired private LeagueSetupService leagueSetupService;
     @Autowired private LeagueScoringService leagueScoringService;
     @Autowired private LeaderboardService leaderboardService;
@@ -215,6 +218,39 @@ class FormulaOneIntegrationTest {
     }
 
     @Test
+    @DisplayName("Una sanción que cambia el podio vuelve a cargar la clasificación completa; sin cambios no se pide nada")
+    void penaltyReloadsTheClassification() throws Exception {
+        when(espn.fastestLapAthlete(anyString(), anyString(), anyList())).thenReturn("2");
+        when(espn.competitorStatistics(anyString(), anyString(), anyString())).thenReturn(json.readTree("[]"));
+        when(espn.competitorStatus(anyString(), anyString(), anyString()))
+                .thenReturn(json.readTree("{\"type\": {\"name\": \"STATUS_FINISHED\"}}"));
+
+        when(espn.currentEvents()).thenReturn(events("1,3,2,4"));
+        when(espn.sessionCompetitors(anyString(), anyString())).thenReturn(json.readTree(competitors("1,3,2,4")));
+        formulaOneSyncService.syncCurrent(f1);
+        Match gp = matches.findByExternalId("f1:" + eventId).orElseThrow();
+        assertThat(classifiedNames(gp)).startsWith("Lando Norris", "Kimi Antonelli");
+
+        // Otra pasada con lo mismo: ni la clasificación ni la vuelta rápida se vuelven a pedir.
+        clearInvocations(espn);
+        formulaOneSyncService.syncCurrent(f1);
+        verify(espn, never()).sessionCompetitors(anyString(), anyString());
+        verify(espn, never()).competitorStatistics(anyString(), anyString(), anyString());
+        verify(espn, never()).fastestLapAthlete(anyString(), anyString(), anyList());
+
+        // Descalifican al ganador.
+        when(espn.currentEvents()).thenReturn(events("3,2,4,1"));
+        when(espn.sessionCompetitors(anyString(), anyString())).thenReturn(json.readTree(competitors("3,2,4,1")));
+        formulaOneSyncService.syncCurrent(f1);
+        assertThat(classifiedNames(gp))
+                .containsExactly("Kimi Antonelli", "George Russell", "Charles Leclerc", "Lando Norris");
+    }
+
+    private List<String> classifiedNames(Match gp) {
+        return raceClassificationService.classification(gp).rows().stream().map(RaceClassificationDTO.Row::name).toList();
+    }
+
+    @Test
     @DisplayName("Si falla la carga de la temporada al crear la liga, la siguiente pasada trae los Grandes Premios que quedan")
     void seasonImportRetriedAfterFailedLeagueImport() throws Exception {
         JsonNode season;
@@ -300,10 +336,15 @@ class FormulaOneIntegrationTest {
 
     /** Un Gran Premio como lo da ESPN: clasificación en dos días y carrera en tres, o ya disputadas. */
     private JsonNode events(boolean raced) throws Exception {
+        return events(raced ? "1,3,2,4" : null);
+    }
+
+    /** Con el orden de la carrera, o por disputar si es null. */
+    private JsonNode events(String raceOrder) throws Exception {
+        boolean raced = raceOrder != null;
         Instant qualifying = now.plus(2, ChronoUnit.DAYS);
         Instant race = now.plus(3, ChronoUnit.DAYS);
         String qualifyingOrder = raced ? "1,2,3,4" : null;
-        String raceOrder = raced ? "1,3,2,4" : null;
         String event = """
                 {"id": "%s", "name": "MSC Cruises São Paulo Grand Prix",
                  "circuit": {"fullName": "Autodromo Jose Carlos Pace", "address": {"city": "Sao Paulo", "country": "Brazil"}},
