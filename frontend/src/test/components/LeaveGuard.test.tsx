@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import LeaveGuard from '../../components/LeaveGuard';
+import { askChoice } from '../../utils/confirmAction';
 import { useUnsavedChanges } from '../../utils/unsavedChanges';
 
 /** Pantalla de predicción de pega: un cambio la deja sin guardar y «Guardar» la limpia. */
@@ -111,6 +112,32 @@ describe('LeaveGuard', () => {
 
     await waitFor(() => expect(router.state.location.search).toBe('?ronda=2'));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('una pregunta que tapa la suya no se contesta sola: solo pulsando', async () => {
+    const router = renderApp();
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Ranking' }));
+    const under = await screen.findByRole('button', { name: 'Seguir aquí' });
+
+    const answered = vi.fn();
+    await act(async () => {
+      void askChoice({
+        title: '¿Usar tu porra guardada?',
+        message: 'Hay otra.',
+        confirmLabel: 'Usar la guardada',
+        cancelLabel: 'Seguir con la de aquí',
+      }).then(answered);
+    });
+
+    expect(screen.getByRole('alertdialog', { name: '¿Usar tu porra guardada?' })).toBeVisible();
+    expect(answered).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe('/prediction');
+    // El botón que estaba bajo el dedo ya no existe: no contesta a la pregunta nueva.
+    expect(under).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir con la de aquí' }));
+    await waitFor(() => expect(answered).toHaveBeenCalledWith(false));
   });
 
   it('si se guarda mientras pregunta, sale sin esperar respuesta', async () => {

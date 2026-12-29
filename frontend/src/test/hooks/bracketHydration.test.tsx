@@ -751,6 +751,22 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
         expect(result.current.hasUnsavedChanges).toBe(true);
       });
 
+      it('guardada con el reloj del móvil adelantado, no tapa lo que guarda otro después', async () => {
+        const { result, unmount } = await open();
+        const savedAt = NOW - 2 * MINUTE;
+        act(() => result.current.setPredictionName('Mía'));
+        vi.mocked(api.createPrediction).mockResolvedValue({ chosenAt: savedAt } as PredictionSaved);
+        await act(() => result.current.generatePredictionData());
+        expect(vi.mocked(api.createPrediction).mock.calls[0][0].chosenAt).toBe(NOW);
+        expect(readJsonDraft('bracketedited', '10', '7')).toEqual({ saves: [savedAt] });
+        unmount();
+
+        const again = renderHook(() => useBracket(), { wrapper });
+        await waitFor(() => expect(again.result.current.hydrationPending).toBe(false));
+        expect(champion(setBracketState.mock.lastCall ?? [])).toBe('C1');
+        expect(askChoice).not.toHaveBeenCalled();
+      });
+
       it('si se pierde la respuesta, el siguiente envío reconoce ese guardado como suyo', async () => {
         const { result } = await open();
         act(() => result.current.setPredictionName('Mía'));

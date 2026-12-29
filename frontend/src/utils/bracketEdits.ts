@@ -82,7 +82,10 @@ export function bracketSending(groupId: string, userId: string, saves: number[])
   /** `dirty`: ya se había tocado algo en un intento anterior del mismo envío. */
   const onSaved = (savedAt: number | undefined, dirty: boolean) => {
     const touched = dirty || isTouched();
-    const later = savesBehind(groupId, userId).filter((at) => at > (savedAt ?? 0));
+    // Con respuesta, los intentos de aquí ya no cuentan: con el reloj adelantado taparían lo de otro móvil.
+    const later = savesBehind(groupId, userId).filter(
+      (at) => savedAt === undefined || (at > savedAt && !saves.includes(at)),
+    );
     const known = savedAt === undefined ? later : [savedAt, ...later];
     if (touched) keepBracketOver(groupId, userId, known);
     else markBracketSaved(groupId, userId, known);
