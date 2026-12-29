@@ -79,6 +79,49 @@ export function pickTimes(
   return times;
 }
 
+/** Elecciones y partidos alineados con los cruces. */
+function alignedWith(
+  rounds: KnockoutRound[],
+  savedPicks?: KnockoutPicks,
+  savedGames?: SeriesGames,
+) {
+  const picks = picksFromSaved(rounds, savedPicks);
+  return { picks, games: gamesFromSaved(rounds, picks, savedGames) };
+}
+
+/**
+ * Repone lo guardado en los cruces ya cerrados y deja el resto como se ha elegido, igual que `keepClosed` en
+ * los cuadros propios. Null si no cambia nada cerrado.
+ */
+export function keepClosedTies(
+  rounds: KnockoutRound[],
+  isLocked: (round: number, tie: number) => boolean,
+  chosen: Pick<KnockoutDraft, 'picks' | 'games'>,
+  base: string,
+  saved: Pick<PredictionData, 'customRounds' | 'customSeriesGames'> | null | undefined,
+) {
+  const { picks, games } = alignedWith(rounds, chosen.picks, chosen.games);
+  const server = alignedWith(rounds, saved?.customRounds, saved?.customSeriesGames);
+  const before = alignedWith(rounds, ...(JSON.parse(base) as [KnockoutPicks, SeriesGames]));
+  let changed = false;
+  let touched = false;
+  let lost = false;
+  picks.forEach((row, i) =>
+    row.forEach((pick, j) => {
+      const differs = (other: typeof server) =>
+        pick !== other.picks[i][j] || games[i][j] !== other.games[i][j];
+      if (!isLocked(i, j) || !differs(server)) return;
+      const mine = differs(before);
+      changed = true;
+      touched ||= mine;
+      lost ||= mine && !server.picks[i][j];
+      row[j] = server.picks[i][j];
+      games[i][j] = server.games[i][j];
+    }),
+  );
+  return changed ? { picks, games, touched, lost } : null;
+}
+
 /**
  * Mezcla cruce a cruce lo elegido sin red con lo guardado: manda lo elegido, salvo donde la ronda ya se ha
  * cerrado (`discarded`) o donde se eligió más tarde desde otro dispositivo (`overridden`).
@@ -91,13 +134,10 @@ export function mergeKnockoutDraft(
   saved: Pick<PredictionData, 'customRounds' | 'customSeriesGames'> | null | undefined,
   savedAt?: number | null,
 ) {
-  const aligned = (savedPicks?: KnockoutPicks, savedGames?: SeriesGames) => {
-    const picks = picksFromSaved(rounds, savedPicks);
-    return { picks, games: gamesFromSaved(rounds, picks, savedGames) };
-  };
-  const parse = (json: string) => aligned(...(JSON.parse(json) as [KnockoutPicks, SeriesGames]));
-  const server = aligned(saved?.customRounds, saved?.customSeriesGames);
-  const mine = aligned(draft.picks, draft.games);
+  const parse = (json: string) =>
+    alignedWith(rounds, ...(JSON.parse(json) as [KnockoutPicks, SeriesGames]));
+  const server = alignedWith(rounds, saved?.customRounds, saved?.customSeriesGames);
+  const mine = alignedWith(rounds, draft.picks, draft.games);
   const base = parse(draft.base);
   const known = [base, ...(draft.sent ?? []).map(parse)];
   const picks = server.picks.map((row) => [...row]);
