@@ -19,17 +19,18 @@ export const PICK_SLOTS: { key: keyof GrandPrixPicks; label: string; optional?: 
 
 /**
  * Reparte los Grandes Premios: el que está en juego (cerrado, con la clasificación hecha y la carrera
- * por disputar), el próximo que aún se puede predecir, los siguientes y los ya disputados o cancelados,
- * del más reciente al más antiguo.
+ * por disputar), el próximo que aún se puede predecir, los siguientes (al final, los aplazados, que esperan
+ * fecha) y los ya disputados o cancelados, del más reciente al más antiguo.
  */
 export function splitGrandsPrix(list: GrandPrix[]) {
   const pending = list.filter((gp) => gp.status !== 'FINISHED' && gp.status !== 'CANCELLED');
-  const live = pending.filter((gp) => gp.locked);
-  const open = pending.filter((gp) => !gp.locked);
+  const postponed = pending.filter((gp) => gp.status === 'POSTPONED');
+  const live = pending.filter((gp) => gp.locked && gp.status !== 'POSTPONED');
+  const open = pending.filter((gp) => !gp.locked && gp.status !== 'POSTPONED');
   const done = list
     .filter((gp) => gp.status === 'FINISHED' || gp.status === 'CANCELLED')
     .sort((a, b) => (b.raceAt ?? '').localeCompare(a.raceAt ?? ''));
-  return { live, next: open[0] ?? null, upcoming: open.slice(1), done };
+  return { live, next: open[0] ?? null, upcoming: [...open.slice(1), ...postponed], done };
 }
 
 /** «Sao Paulo, Brasil» sin repetir cuando la ciudad y el país coinciden («Singapur»). */
@@ -37,6 +38,30 @@ export function placeLabel(gp: Pick<GrandPrix, 'city' | 'country'>): string {
   const parts = [gp.city, gp.country].filter((part): part is string => Boolean(part));
   return [...new Set(parts)].join(', ');
 }
+
+/** En qué punto está un Gran Premio sin acabar. */
+export const pendingLabel = (gp: Pick<GrandPrix, 'status' | 'locked' | 'lockAt'>): string => {
+  if (gp.status === 'POSTPONED') return 'Aplazado';
+  if (gp.locked) return gp.status === 'LIVE' ? 'En marcha' : 'Cerrada';
+  return `Cierra ${formatWhen(gp.lockAt)}`;
+};
+
+/** Lo elegido, sin los pilotos que ya no corren este Gran Premio: ese hueco vuelve a estar por elegir. */
+export function racingPick(pick: GrandPrixPicks, gridIds: number[]): GrandPrixPicks {
+  if (gridIds.length === 0) return pick;
+  const racing = (id: number | null) => (id != null && gridIds.includes(id) ? id : null);
+  return {
+    first: racing(pick.first),
+    second: racing(pick.second),
+    third: racing(pick.third),
+    pole: racing(pick.pole),
+    fastestLap: racing(pick.fastestLap),
+  };
+}
+
+/** La predicción guardada de un Gran Premio abierto ya no vale entera: un piloto obligatorio no corre. */
+export const isIncomplete = (gp: GrandPrix, pick: GrandPrixPicks | null = gp.pick): boolean =>
+  pick != null && !gp.locked && pickError(racingPick(pick, gp.gridIds)) !== null;
 
 /** Por qué no se puede guardar la predicción, o null si está lista. */
 export function pickError(pick: GrandPrixPicks): string | null {

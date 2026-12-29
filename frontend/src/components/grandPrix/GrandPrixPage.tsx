@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { Check, ChevronDown, ListOrdered, Lock, Users } from 'lucide-react';
 import { useActiveLeague, useSession } from '../../context/leagueData';
 import { fetchGrandPrixBoard, fetchGrandPrixMemberPicks } from '../../services/api';
+import { isApiError } from '../../services/apiError';
 import { useOnline } from '../../services/connection';
 import {
   sendPendingDrafts,
@@ -30,8 +31,11 @@ import {
   driverShortName as shortName,
   formatWhen,
   gridDrivers,
+  isIncomplete,
+  pendingLabel,
   pickError,
   placeLabel,
+  racingPick,
   samePick,
   splitGrandsPrix,
 } from './grandPrix';
@@ -98,7 +102,7 @@ export default function GrandPrixPage() {
         <p className="gp-empty">Aún no hay Grandes Premios cargados. El calendario llega solo.</p>
       )}
 
-      {board.data.grandsPrix.length > 0 && !next && live.length === 0 && (
+      {board.data.grandsPrix.length > 0 && !next && live.length + upcoming.length === 0 && (
         <p className="gp-empty">No quedan Grandes Premios por disputar esta temporada.</p>
       )}
 
@@ -195,8 +199,7 @@ function statusText(gp: GrandPrix, drivers: Drivers): string {
     const winner = gp.result?.first;
     return winner != null ? `Ganó ${shortName(drivers.get(winner))}` : 'Disputado';
   }
-  if (gp.locked) return gp.status === 'LIVE' ? 'En marcha' : 'Cerrada';
-  return `Cierra ${formatWhen(gp.lockAt)}`;
+  return pendingLabel(gp);
 }
 
 function GrandPrixCard({
@@ -258,6 +261,8 @@ function GrandPrixCard({
             </span>
           ) : unsent ? (
             <span className="gp-badge is-pending">Sin enviar</span>
+          ) : isIncomplete(gp) ? (
+            <span className="gp-badge is-pending">Incompleta</span>
           ) : gp.pick ? (
             <span className="gp-badge">
               <Check size={12} aria-hidden="true" /> Predicho
@@ -304,7 +309,9 @@ function PickForm({
   const draft = useRaceDraft(groupId, userId, gp.id);
   // Lo que ya se pidió guardar: está en el servidor o saldrá solo.
   const kept = draft.pick ?? gp.pick;
-  const [pick, setPick] = useState<GrandPrixPicks>(kept ?? EMPTY_PICK);
+  // Lo tocado aquí; sin tocar nada se ve lo último guardado, también desde otro dispositivo.
+  const [touched, setTouched] = useState<GrandPrixPicks | null>(null);
+  const pick = racingPick(touched ?? kept ?? EMPTY_PICK, gp.gridIds);
   const [error, setError] = useState<string | null>(null);
   const options = useMemo(() => gridDrivers(gp, drivers), [gp, drivers]);
   const save = useMutation({
@@ -315,12 +322,16 @@ function PickForm({
     mutationFn: (value: GrandPrixPicks) =>
       trackDraft(draftKey('race', groupId, userId), submitRace(groupId, userId, gp.id, value)),
     onSuccess: () => toast.success(`Predicción del ${gp.name} guardada`, { id: `gp-${gp.id}` }),
-    onError: (reason) => {
-      if (!wentOffline(reason)) setError(errorMessage(reason, 'No se pudo guardar la predicción'));
+    onError: (reason, value) => {
+      if (wentOffline(reason)) return;
+      // Rechazada, ya no queda pendiente: lo elegido sigue a la vista.
+      if (isApiError(reason, 400) || isApiError(reason, 409))
+        setTouched((current) => current ?? value);
+      setError(errorMessage(reason, 'No se pudo guardar la predicción'));
     },
   });
   useUnsavedChanges(
-    !samePick(kept ?? EMPTY_PICK, pick),
+    touched !== null && !samePick(kept, touched),
     `Tu predicción del ${gp.name} tiene cambios sin guardar.`,
   );
 
@@ -334,6 +345,7 @@ function PickForm({
     setError(problem);
     if (problem) return;
     writeRaceDraft(groupId, userId, gp.id, pick, gp.pick);
+    setTouched(null);
     if (online) save.mutate(pick);
   };
   const saved = kept != null && samePick(kept, pick);
@@ -382,7 +394,7 @@ function PickForm({
                   style={teamStripe(value != null ? drivers.get(value) : undefined)}
                   onChange={(next) => {
                     const chosen = { ...pick, [slot.key]: next ? Number(next) : null };
-                    setPick(chosen);
+                    setTouched(samePick(chosen, kept) ? null : chosen);
                     // El aviso de lo que falta se va al completarlo, sin esperar a guardar otra vez.
                     if (error) setError(pickError(chosen));
                   }}
@@ -482,7 +494,9 @@ function LockedView({
         </tbody>
       </table>
       {gp.details && <p className="gp-note">{gp.details.replace(`${gp.name}: `, '')}</p>}
-      {!gp.result && <p className="gp-note">Los resultados llegan solos al acabar cada sesión.</p>}
+      {!gp.result && gp.status !== 'POSTPONED' && (
+        <p className="gp-note">Los resultados llegan solos al acabar cada sesión.</p>
+      )}
       <div className="gp-actions">
         {gp.status === 'FINISHED' && (
           <button

@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -24,6 +25,8 @@ final class SurvivorStandings {
     private final MatchRepository matchRepository;
     private final MembershipRepository membershipRepository;
     private final Map<Long, List<Match>> calendars = new HashMap<>();
+    /** Cierres de cada liga: son los mismos para todos sus miembros. */
+    private final Map<Edition, Map<Long, Instant>> locks = new IdentityHashMap<>();
     /** Cuándo entró cada persona en cada liga. */
     private final Map<Long, Map<Long, Instant>> joined = new HashMap<>();
     private final Instant now = Instant.now();
@@ -38,7 +41,8 @@ final class SurvivorStandings {
             startAt = joined.computeIfAbsent(edition.getLeague().getId(), this::joinedAt)
                     .getOrDefault(userId, fallbackStart);
         }
-        return SurvivorRules.standing(picks, calendar, startAt, now, SurvivorRules.Settings.of(edition));
+        return SurvivorRules.standing(picks, calendar, startAt, now, SurvivorRules.Settings.of(edition),
+                locks.computeIfAbsent(edition, key -> SurvivorRules.locks(key, calendar)));
     }
 
     private Map<Long, Instant> joinedAt(Long leagueId) {

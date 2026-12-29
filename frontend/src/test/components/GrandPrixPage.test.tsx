@@ -7,6 +7,7 @@ import GrandPrixPage from '../../components/grandPrix/GrandPrixPage';
 import * as api from '../../services/api';
 import { ApiError } from '../../services/apiError';
 import { queryClient } from '../../services/queryClient';
+import { queryKeys } from '../../services/queryKeys';
 import { useAppStore } from '../../store/useAppStore';
 import { unsavedChangesMessage, useUnsavedChangesStore } from '../../utils/unsavedChanges';
 import { appStateWith } from '../context/fixtures';
@@ -130,6 +131,63 @@ describe('GrandPrixPage sin conexión', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(draft()).toBeNull();
+    expect(api.saveGrandPrixPick).not.toHaveBeenCalled();
+  });
+});
+
+describe('GrandPrixPage con otro dispositivo', () => {
+  const other = { ...pick, first: 4, pole: 1 };
+  const refresh = (value: unknown) =>
+    act(async () => queryClient.setQueryData(queryKeys.grandPrix('64', '3'), board(value)));
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    queryClient.clear();
+    appState.mockReturnValue(
+      appStateWith({
+        activeGroupId: '64',
+        userId: '3',
+        isAuthenticated: true,
+        leagueKind: 'grandPrix',
+      }),
+    );
+    vi.mocked(api.fetchGrandPrixBoard).mockResolvedValue(board(pick));
+  });
+
+  it('sin tocar nada se ve lo último guardado y no se pregunta al salir', async () => {
+    await open();
+    await refresh(other);
+    await waitFor(() => expect(getSelectMenu('1.º')).toHaveTextContent('Piloto 4'));
+    expect(screen.getByRole('button', { name: 'Predicción guardada' })).toBeInTheDocument();
+    expect(unsaved()).toBeNull();
+  });
+
+  it('lo tocado aquí no se pierde, tampoco si el servidor lo rechaza', async () => {
+    await open();
+    chooseOption(getSelectMenu('Pole'), '2');
+    await refresh(other);
+    // El podio sin tocar tampoco cambia bajo los dedos: se guarda lo que se ve.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(getSelectMenu('Pole')).toHaveTextContent('Piloto 2');
+    expect(getSelectMenu('1.º')).toHaveTextContent('Piloto 1');
+    expect(unsaved()).toMatch(/cambios sin guardar/);
+
+    vi.mocked(api.saveGrandPrixPick).mockRejectedValue(new ApiError(409, 'Cerrada'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar predicción' }));
+    expect(await screen.findByText('Cerrada')).toBeInTheDocument();
+    expect(getSelectMenu('Pole')).toHaveTextContent('Piloto 2');
+  });
+
+  it('si un piloto elegido ya no corre, se pide otro', async () => {
+    const without = board(pick) as unknown as { grandsPrix: { gridIds: number[] }[] };
+    without.grandsPrix[0].gridIds = [1, 3, 4];
+    vi.mocked(api.fetchGrandPrixBoard).mockResolvedValue(without as never);
+    await open();
+    expect(screen.getByText('Incompleta')).toBeInTheDocument();
+    expect(getSelectMenu('2.º')).toHaveTextContent('Elige piloto');
+    expect(unsaved()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar predicción' }));
+    expect(screen.getByText('Elige los tres pilotos del podio.')).toBeInTheDocument();
     expect(api.saveGrandPrixPick).not.toHaveBeenCalled();
   });
 });
