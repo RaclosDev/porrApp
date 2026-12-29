@@ -3,6 +3,20 @@ import { cleanup } from '@testing-library/react';
 import React from 'react';
 import { afterEach, vi } from 'vitest';
 
+// Dos hermanos con la misma clave no son un aviso cualquiera: React duplica o congela lo que se ve.
+const reportError = console.error;
+let repeatedKeys: string[] = [];
+console.error = (...args: unknown[]) => {
+  if (String(args[0]).includes('two children with the same key'))
+    repeatedKeys.push(String(args[1]));
+  reportError(...args);
+};
+afterEach(() => {
+  const keys = repeatedKeys;
+  repeatedKeys = [];
+  if (keys.length > 0) throw new Error(`Claves repetidas entre hermanos: ${keys.join(', ')}`);
+});
+
 afterEach(() => {
   // Lo que una pantalla guarda en el historial (la jornada elegida) no pasa a la prueba siguiente.
   window.history.replaceState(null, '');

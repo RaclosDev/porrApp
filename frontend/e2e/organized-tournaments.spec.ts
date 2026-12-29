@@ -217,7 +217,7 @@ test('draft link does not reveal the tournament', async ({ page }) => {
   await expect(page.getByText(state.name, { exact: true })).toHaveCount(0);
 });
 
-test('stale edits show the conflict and reload the latest participants', async ({ page }) => {
+test('adding a participant while another organizer adds one keeps both', async ({ page }) => {
   const state = tournament();
   await mockTournament(page, state);
   await page.goto('/torneos/42');
@@ -226,12 +226,9 @@ test('stale edits show the conflict and reload the latest participants', async (
   state.participants.push({ id: 'external', name: 'Equipo añadido desde otro móvil' });
   await page.getByLabel('Nombre del participante', { exact: true }).fill('Mi equipo');
   await page.getByRole('button', { name: 'Añadir', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('El torneo ha cambiado');
-  await page.getByRole('button', { name: 'Actualizar datos' }).click();
   await expect(
     page.getByRole('button', { name: /Guardar nombre de Equipo añadido/ }),
   ).toBeVisible();
-  await expect(page.getByLabel('Nombre del participante', { exact: true })).toHaveValue(
-    'Mi equipo',
-  );
+  await expect(page.getByRole('button', { name: 'Guardar nombre de Mi equipo' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });

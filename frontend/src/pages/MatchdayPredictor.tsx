@@ -330,7 +330,7 @@ function MatchdayLeague() {
 
       {md.canCopy && md.activeRound && !focus && (
         <CopyPredictions
-          key={md.activeRound}
+          key={`copiar-${md.activeRound}`}
           groupId={activeGroupId}
           round={md.activeRound}
           user={userId || userName}

@@ -86,7 +86,7 @@ export default function TournamentSetup({
   async function remove(index: number) {
     const removed = participants[index];
     if (!removed) return;
-    const saved = await update(`participants/${removed.id}?revision=${t.revision}`, 'DELETE');
+    const saved = await update(`participants/${removed.id}`, 'DELETE');
     if (!saved) return;
     undoToast(
       `Se ha quitado a ${removed.name}`,
@@ -285,7 +285,7 @@ export default function TournamentSetup({
                       'Se borrarán los cruces y horarios actuales. Los participantes se conservarán.',
                     confirmLabel: 'Borrar calendario',
                   }).then((confirmed) => {
-                    if (confirmed) void update(`schedule?revision=${t.revision}`, 'DELETE');
+                    if (confirmed) void update('schedule', 'DELETE');
                   })
                 }
               >

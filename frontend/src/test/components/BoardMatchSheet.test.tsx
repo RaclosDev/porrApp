@@ -249,7 +249,7 @@ describe('hoja de una partida', () => {
               ...before.entries,
               ...Array.from({ length: hands }, (_, index) => ({
                 ...before.entries[0],
-                id: 900 + index,
+                id: 950 + index,
               })),
             ],
           }}
@@ -271,7 +271,7 @@ describe('hoja de una partida', () => {
     const undo = await screen.findByRole('button', { name: 'Deshacer' });
     expect(screen.getByRole('status')).toHaveTextContent(/Juego para /);
     fireEvent.click(undo);
-    expect(sheet.remove).toHaveBeenCalledExactlyOnceWith(900);
+    expect(sheet.remove).toHaveBeenCalledExactlyOnceWith(950);
     expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument();
   });
 
