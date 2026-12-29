@@ -4,7 +4,8 @@ import { solveThirdPlaceMatrix, thirdPlaceRules } from './matrix';
 import { r32SlotIndex, topologyVersion } from './bracketTopology';
 import { teamName, type GroupSelection } from './bracketDraft';
 import { firstRoundIndex, firstRoundMatches, firstRoundOf } from './bracketTransitions';
-import { BRACKET_ROUNDS, WORLD_CUP_2026_FORMAT } from './firstKnockoutRound';
+import { BRACKET_ROUNDS, WORLD_CUP_2026_FORMAT, firstRoundLabels } from './firstKnockoutRound';
+import { buildBracketData, slotName } from './bracketBuilder';
 import {
   defaultBracketState,
   type BracketMatch,
@@ -14,6 +15,7 @@ import {
 import type {
   GroupOdds,
   GroupStandings,
+  Match,
   PredictionData,
   TeamPair,
   TournamentFormat,
@@ -79,14 +81,37 @@ export function hasAnyRealTeam(state: BracketState): boolean {
   return firstRoundMatches(state).some((m) => real(m.home?.name) || real(m.away?.name));
 }
 
+/** Terceros que ya tienen cruce en el cuadro oficial (el de Resultados), por el texto de su hueco. */
+export function knownThirds(
+  officialPoints: GroupStandings,
+  groupOdds: GroupOdds,
+  games: Match[],
+  format: TournamentFormat,
+): Record<string, string> {
+  const official = buildBracketData(officialPoints, groupOdds, games, format)[
+    format.firstRound as 'r32'
+  ];
+  const teams = new Set(Object.values(groupOdds ?? {}).flatMap((g) => g.map((t) => t.name)));
+  const thirds: Record<string, string> = {};
+  firstRoundLabels(format.firstKnockoutRound).forEach((pair, index) =>
+    pair.forEach((label, side) => {
+      const name = slotName(official?.[index]?.[side]);
+      if (label.startsWith('3º ') && name && teams.has(name)) thirds[label] = name;
+    }),
+  );
+  return thirds;
+}
+
 /**
- * En «solo eliminatorias», pone en los huecos «1º/2º Grupo X» los equipos que ya son primeros o
- * segundos matemáticamente. Devuelve el cuadro nuevo, o null si no cambia nada.
+ * En «solo eliminatorias», pone en los huecos los equipos que ya son primeros o segundos
+ * matemáticamente y los terceros con cruce (`knownThirds`), salvo que ya estén en otro hueco.
+ * Devuelve el cuadro nuevo, o null si no cambia nada.
  */
 export function fillKnownQualifiers(
   state: BracketState,
   officialPoints: GroupStandings,
   groupOdds: GroupOdds | null | undefined,
+  thirds: Record<string, string> = {},
 ): BracketState | null {
   if (!officialPoints || Object.keys(officialPoints).length === 0) return null;
   const hasAnyPlaceholder = r32Slots(state).some(
@@ -109,24 +134,20 @@ export function fillKnownQualifiers(
       if (original) places[g] = original.name;
     });
   }
-  if (!Object.keys(firstPlace).length && !Object.keys(secondPlace).length) return null;
-
   const next = cloneBracket(state);
   let changed = false;
+  const placed = new Set(firstRoundTeams(state));
   const updateSlot = (slot: BracketTeam | null) => {
-    if (slot?.name?.startsWith('1º Grupo ')) {
-      const g = slot.name.replace('1º Grupo ', '');
-      if (firstPlace[g]) {
-        slot.name = firstPlace[g];
-        changed = true;
-      }
-    } else if (slot?.name?.startsWith('2º Grupo ')) {
-      const g = slot.name.replace('2º Grupo ', '');
-      if (secondPlace[g]) {
-        slot.name = secondPlace[g];
-        changed = true;
-      }
-    }
+    if (!slot?.name) return;
+    const group = slot.name.replace(/^[12]º Grupo /, '');
+    const known = slot.name.startsWith('1º Grupo ')
+      ? firstPlace[group]
+      : slot.name.startsWith('2º Grupo ')
+        ? secondPlace[group]
+        : thirds[slot.name];
+    if (!known || placed.has(known)) return;
+    slot.name = known;
+    changed = true;
   };
   r32Slots(next).forEach((m) => {
     updateSlot(m.home);

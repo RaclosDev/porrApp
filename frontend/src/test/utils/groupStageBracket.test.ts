@@ -285,6 +285,21 @@ const bracket = (fields: Partial<PredictionData>): PredictionData => ({
 });
 
 describe('toGroupStageEntries', () => {
+  it('en «Solo eliminatorias», de quien no puso al equipo no se dice dónde cae', () => {
+    const drawn = (key: string, rival: string) =>
+      summary(key, {
+        r32: [['España', rival]],
+        r16: [['España', null]],
+      });
+    const entries = toGroupStageEntries([drawn('1', 'Haití'), drawn('2', 'Chile')], true);
+    const { field } = groupStageTournament(bracket({}), null, true);
+    const { no } = roundPickers(entries, field, 'Haití', 0);
+    expect(no.map(({ entry, note }) => [entry.id, note])).toEqual([
+      ['1', 'Cae en dieciseisavos'],
+      ['2', ''],
+    ]);
+  });
+
   it('descarta las ocultas y las vacías; con solo grupos o pichichi, cuentan', () => {
     const result = toGroupStageEntries(
       [

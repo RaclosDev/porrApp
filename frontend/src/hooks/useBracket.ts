@@ -4,13 +4,19 @@ import { useNavigate } from 'react-router-dom';
 import { useBracketDraft } from '../context/AppContext';
 import {
   useActiveLeague,
+  useLeagueMatches,
   useLeagueRanking,
   useRefreshLeague,
   useSession,
   useTournamentData,
 } from '../context/leagueData';
 import { createPrediction } from '../services/api';
-import { advanceBracketWinner, firstRoundOf, replaceR32Team } from '../utils/bracketTransitions';
+import {
+  advanceBracketWinner,
+  firstRoundMatches,
+  firstRoundOf,
+  replaceR32Team,
+} from '../utils/bracketTransitions';
 import {
   getDefaultBracketState,
   useAppStore,
@@ -52,6 +58,7 @@ import {
   isEmptyBracket,
   hasIncompleteR32,
   hasPlaceholderSlots,
+  knownThirds,
   repeatedInFirstRound,
   officialGroupStatus,
 } from '../utils/bracketEditor';
@@ -107,6 +114,11 @@ export function useBracket(latestSaved?: PredictionSummary) {
   const navigate = useNavigate();
 
   const isKnockoutsOnly = activeGroupPoolFormat === 'KNOCKOUTS_ONLY';
+  const { allGames } = useLeagueMatches();
+  const thirds = useMemo(
+    () => (isKnockoutsOnly ? knownThirds(officialPoints, groupOdds, allGames, format) : {}),
+    [isKnockoutsOnly, officialPoints, groupOdds, allGames, format],
+  );
   const allTeams = groupOdds
     ? Object.values(groupOdds)
         .flat()
@@ -156,13 +168,14 @@ export function useBracket(latestSaved?: PredictionSummary) {
   // Después de saber qué hay guardado: los clasificados que se ponen solos no son cambios del usuario.
   useEffect(() => {
     if (!isKnockoutsOnly || bracketPending) return;
-    const filled = fillKnownQualifiers(bracketState, officialPoints, groupOdds);
+    const filled = fillKnownQualifiers(bracketState, officialPoints, groupOdds, thirds);
     if (!filled) return;
     if (isEmptyBracket(bracketState)) markBracketSaved(activeGroupId, userId, savesRef.current);
     setBracketState(filled);
   }, [
     officialPoints,
     groupOdds,
+    thirds,
     bracketState,
     setBracketState,
     isKnockoutsOnly,
@@ -204,7 +217,9 @@ export function useBracket(latestSaved?: PredictionSummary) {
   }, [bracketState, savedGroupsDraft, storeGroupsFromBracket]);
 
   const setR32Team = (teamName: string, side: Side, matchIndex: number, isHome: boolean) => {
-    setBracketState(replaceR32Team(bracketState, teamName, side, matchIndex, isHome));
+    const next = replaceR32Team(bracketState, teamName, side, matchIndex, isHome);
+    // Al quitar uno, el hueco pasa directamente al que se sabe que va en él.
+    setBracketState(fillKnownQualifiers(next, officialPoints, groupOdds, thirds) ?? next);
     markEdited();
     if (bracketState.champion) setCrowned(true);
   };
@@ -334,7 +349,7 @@ export function useBracket(latestSaved?: PredictionSummary) {
   // Primera ronda sin nada elegido, con y sin los clasificados que ya son seguros.
   const emptyFirstRound = getDefaultBracketState(bracketState.topologyVersion, format);
   const officialFirstRound = isKnockoutsOnly
-    ? (fillKnownQualifiers(emptyFirstRound, officialPoints, groupOdds) ?? emptyFirstRound)
+    ? (fillKnownQualifiers(emptyFirstRound, officialPoints, groupOdds, thirds) ?? emptyFirstRound)
     : emptyFirstRound;
   /** Hueco de la primera ronda: su texto y el equipo que ya es seguro que va en él. */
   const firstRoundSlot = (side: Side, matchIndex: number, isHome: boolean) => {
@@ -342,6 +357,18 @@ export function useBracket(latestSaved?: PredictionSummary) {
     const nameIn = (state: BracketState) => firstRoundOf(state)[side][matchIndex]?.[slot]?.name;
     return { label: nameIn(emptyFirstRound) ?? '', official: nameIn(officialFirstRound) };
   };
+
+  /** Equipos puestos en un cruce de la primera ronda que ya se sabe que no juegan. */
+  const officialSlots = firstRoundMatches(officialFirstRound).flatMap((m) => [m.home, m.away]);
+  const misplaced = isKnockoutsOnly
+    ? firstRoundMatches(bracketState)
+        .flatMap((m) => [m.home, m.away])
+        .flatMap((team, index) => {
+          const official = officialSlots[index]?.name ?? 'º';
+          const name = team?.name ?? 'º';
+          return name.includes('º') || official.includes('º') || name === official ? [] : [name];
+        })
+    : [];
 
   const getTeamStatus = (team: string | null | undefined) =>
     officialGroupStatus(team, officialPoints, groupOdds);
@@ -426,6 +453,7 @@ export function useBracket(latestSaved?: PredictionSummary) {
     activeGroupLockDate,
     setR32Team,
     firstRoundSlot,
+    misplaced,
     advanceTeam,
     markEdited: () => markEdited(),
     handleGroupStageComplete,
