@@ -21,10 +21,10 @@ public record UserDataExport(
         List<PokerSong> pokerSongs,
         List<PokerTournamentEntry> pokerTournaments,
         List<LeftLeague> leftLeagues,
-        List<SurvivorSpentRound> survivorSpentRounds) {
+        List<SurvivorLeftRound> survivorLeftRounds) {
 
-    /** Jornada sin ganar de una liga superviviente de la que la cuenta salió: si vuelve a entrar, sigue contando. */
-    public record SurvivorSpentRound(Long leagueId, String round, Instant lostAt, boolean missed) {
+    /** Jornada empezada de una liga superviviente de la que la cuenta salió, con lo elegido: si vuelve, sigue contando. */
+    public record SurvivorLeftRound(Long leagueId, String round, Long matchId, String sign) {
     }
 
     /**

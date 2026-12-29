@@ -10,27 +10,25 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import java.time.Instant;
-
-/** Jornada que no ganó quien salió de una liga superviviente: si vuelve a entrar, sigue contando. */
+/**
+ * Lo que llevaba en una jornada ya empezada quien salió de una liga superviviente: si vuelve a entrar, sigue
+ * contando, con el resultado que tenga su partido.
+ */
 @Entity
-@Table(name = "survivor_spent_lives")
+@Table(name = "survivor_left_picks")
 @Getter @NoArgsConstructor @AllArgsConstructor
-public class SurvivorSpentLife {
+public class SurvivorLeftPick {
 
     @EmbeddedId
     private Key id;
 
-    @Column(name = "lost_at")
-    private Instant lostAt;
+    /** Partido elegido; null si aún no había elegido. */
+    @Column(name = "match_id")
+    private Long matchId;
 
-    /** No eligió equipo en esa jornada. */
-    @Column(nullable = false)
-    private boolean missed;
-
-    /** Su equipo empató: gasta la vida o no según la regla que tenga la liga en cada momento. */
-    @Column(nullable = false)
-    private boolean draw;
+    /** «1» o «2», el equipo elegido; null si aún no había elegido. */
+    @Column(length = 1)
+    private String sign;
 
     @Embeddable
     @Getter @NoArgsConstructor @AllArgsConstructor @EqualsAndHashCode

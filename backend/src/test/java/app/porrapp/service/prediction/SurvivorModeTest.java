@@ -305,26 +305,6 @@ class SurvivorModeTest {
         }
 
         @Test
-        void aRoundSpentBeforeLeavingCostsOneLifeEvenIfPickedAgain() {
-            Match j1 = played(1, "Jornada 1", MADRID, BETIS, 0, 2, day);
-            Match j2 = played(2, "Jornada 2", BARCA, SEVILLA, 2, 0, day.plus(7, ChronoUnit.DAYS));
-            var spent = List.of(new app.porrapp.model.SurvivorSpentLife(
-                    new app.porrapp.model.SurvivorSpentLife.Key(10L, 1L, "Jornada 1"), day, false, false));
-            List<MatchPrediction> picks = List.of(pick(null, j1, "1"), pick(null, j2, "1"));
-
-            SurvivorRules.Standing two = SurvivorRules.standing(picks, List.of(j1, j2), day.minusSeconds(60),
-                    day.plus(8, ChronoUnit.DAYS), new SurvivorRules.Settings(1, 2, false), null, spent);
-            assertEquals(1, two.livesLeft());
-            assertEquals(1, two.survived());
-
-            SurvivorRules.Standing one = SurvivorRules.standing(picks, List.of(j1, j2), day.minusSeconds(60),
-                    day.plus(8, ChronoUnit.DAYS), SurvivorRules.Settings.DEFAULT, null, spent);
-            assertTrue(one.eliminated());
-            assertEquals("Jornada 1", one.eliminatedRound());
-            assertEquals(0, one.survived());
-        }
-
-        @Test
         void roundsThatStartedBeforeJoiningDoNotCount() {
             Match j1 = played(1, "Jornada 1", MADRID, BETIS, 2, 0, day);
             Match j2 = match(2, "Jornada 2", BARCA, SEVILLA, day.plus(7, ChronoUnit.DAYS));
@@ -350,7 +330,7 @@ class SurvivorModeTest {
         @Mock MatchScoringCalculator matchScoringCalculator;
         @Mock ScoreInvalidationService scoreInvalidationService;
         @Mock ReopeningGuard reopeningGuard;
-        @Mock app.porrapp.repository.SurvivorSpentLifeRepository spentLifeRepository;
+        @Mock app.porrapp.repository.SurvivorLeftPickRepository leftPickRepository;
         @InjectMocks MatchPredictionService service;
 
         private final Instant soon = Instant.now().plus(2, ChronoUnit.DAYS);
@@ -586,7 +566,7 @@ class SurvivorModeTest {
         @Mock MembershipRepository membershipRepository;
         @Mock EditionRepository editionRepository;
         @Spy DefaultScoringStrategy scoringStrategy = new DefaultScoringStrategy();
-        @Mock app.porrapp.repository.SurvivorSpentLifeRepository spentLifeRepository;
+        @Mock app.porrapp.repository.SurvivorLeftPickRepository leftPickRepository;
         LeaderboardService leaderboardService;
 
         @BeforeEach
@@ -594,7 +574,7 @@ class SurvivorModeTest {
             leaderboardService = new LeaderboardService(predictionRepository, matchRepository, matchPredictionRepository,
                     membershipRepository, editionRepository, new PredictionScorer(topScorerService, matchRepository,
                     officialResultsService, scoringStrategy, membershipRepository, null, null, null, null,
-                    spentLifeRepository), spentLifeRepository);
+                    leftPickRepository), leftPickRepository);
         }
 
         @Test
@@ -724,7 +704,7 @@ class SurvivorModeTest {
             when(matchRepository.findByCompetitionId(2L)).thenReturn(List.of(
                     played(1, "Jornada 1", MADRID, BETIS, 2, 0, now.minus(7, ChronoUnit.DAYS))));
             SurvivorStandings standings = new SurvivorStandings(matchRepository, membershipRepository,
-                    org.mockito.Mockito.mock(app.porrapp.repository.SurvivorSpentLifeRepository.class));
+                    org.mockito.Mockito.mock(app.porrapp.repository.SurvivorLeftPickRepository.class));
 
             assertTrue(standings.of(edition, 1L, null, List.of()).eliminated());
             assertFalse(standings.of(edition, 2L, null, List.of()).eliminated());

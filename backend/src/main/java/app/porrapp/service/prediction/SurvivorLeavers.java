@@ -11,7 +11,7 @@ import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
-import app.porrapp.repository.SurvivorSpentLifeRepository;
+import app.porrapp.repository.SurvivorLeftPickRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 
-/** Salir de una liga superviviente (o ser expulsado) y volver a entrar no devuelve las vidas gastadas. */
+/** Salir de una liga superviviente (o ser expulsado) y volver a entrar no libra de las jornadas ya empezadas. */
 @Service
 @RequiredArgsConstructor
 public class SurvivorLeavers {
@@ -29,9 +29,9 @@ public class SurvivorLeavers {
     private final MatchPredictionRepository matchPredictionRepository;
     private final MatchRepository matchRepository;
     private final MembershipRepository membershipRepository;
-    private final SurvivorSpentLifeRepository spentLifeRepository;
+    private final SurvivorLeftPickRepository leftPickRepository;
 
-    /** Guarda las jornadas que no ha ganado hasta ahora. Hay que llamarlo antes de borrar su porra y su alta. */
+    /** Guarda lo que lleva en las jornadas ya empezadas. Hay que llamarlo antes de borrar su porra y su alta. */
     @Transactional
     public void remember(Long leagueId, Long userId) {
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE").orElse(null);
@@ -44,8 +44,7 @@ public class SurvivorLeavers {
                 .map(Membership::getJoinedAt)
                 .orElse(prediction != null ? prediction.getCreatedAt() : null);
         List<Match> calendar = matchRepository.findByCompetitionId(edition.getCompetition().getId());
-        spentLifeRepository.saveAll(SurvivorRules.notWon(leagueId, userId, picks, calendar, startAt, Instant.now(),
-                SurvivorRules.Settings.of(edition), SurvivorRules.locks(edition, calendar),
-                spentLifeRepository.findByIdLeagueIdAndIdUserId(leagueId, userId)));
+        leftPickRepository.saveAll(SurvivorRules.leaving(edition, userId, picks, calendar, startAt, Instant.now(),
+                leftPickRepository.findByIdLeagueIdAndIdUserId(leagueId, userId)));
     }
 }

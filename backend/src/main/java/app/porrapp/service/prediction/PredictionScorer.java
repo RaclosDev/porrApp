@@ -15,7 +15,7 @@ import app.porrapp.model.SeasonStanding;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.ScorerPickRepository;
-import app.porrapp.repository.SurvivorSpentLifeRepository;
+import app.porrapp.repository.SurvivorLeftPickRepository;
 import app.porrapp.scoring.CalculationContext;
 import app.porrapp.scoring.ScorerChoice;
 import app.porrapp.scoring.ScoringRuleSet;
@@ -51,7 +51,7 @@ public class PredictionScorer {
     private final ScorerPickRepository scorerPickRepository;
     private final LeagueClosure leagueClosure;
     private final SeasonStandingsService seasonStandingsService;
-    private final SurvivorSpentLifeRepository spentLifeRepository;
+    private final SurvivorLeftPickRepository leftPickRepository;
 
     /** Empieza un cálculo; todas sus porras comparten lo que se lee de la base de datos. */
     Run start() {
@@ -93,7 +93,7 @@ public class PredictionScorer {
         private final Map<Long, Boolean> finished = new HashMap<>();
         private final Map<Long, Integer> scorerPoints = new HashMap<>();
         private final Map<String, ScoringStrategy> strategies = new HashMap<>();
-        private final SurvivorStandings survivors = new SurvivorStandings(matchRepository, membershipRepository, spentLifeRepository);
+        private final SurvivorStandings survivors = new SurvivorStandings(matchRepository, membershipRepository, leftPickRepository);
 
         /** {@link SurvivorStandings#nextLock} */
         Instant nextSurvivorLock() {

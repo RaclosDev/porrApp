@@ -3,7 +3,8 @@ package app.porrapp.service.prediction;
 import app.porrapp.model.Match;
 import app.porrapp.model.MatchPrediction;
 import app.porrapp.model.MatchStatusNormalized;
-import app.porrapp.model.SurvivorSpentLife;
+import app.porrapp.model.Prediction;
+import app.porrapp.model.SurvivorLeftPick;
 import app.porrapp.model.Team;
 import app.porrapp.model.Edition;
 import app.porrapp.scoring.MatchScoreResult;
@@ -13,9 +14,9 @@ import app.porrapp.util.MatchRound;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -157,13 +158,46 @@ public final class SurvivorRules {
     /**
      * Como {@link #standing(List, List, Instant, Instant, Settings, Map)}, para quien salió de la liga y ha vuelto.
      *
-     * @param spent lo que se guardó de él al salir: esas jornadas gastan la misma vida, y ninguna la gasta dos veces
+     * @param left lo que se guardó de él al salir ({@link #leaving}): esas jornadas le siguen contando, salvo para
+     *             sumar las que ganó
      */
     public static Standing standing(List<MatchPrediction> picks, List<Match> calendar, Instant startAt, Instant now,
-                                    Settings settings, Map<Long, Instant> locks, List<SurvivorSpentLife> spent) {
+                                    Settings settings, Map<Long, Instant> locks, List<SurvivorLeftPick> left) {
+        Map<String, List<Match>> rounds = rounds(calendar);
+        Map<String, MatchPrediction> pickByRound = byRound(picks);
+        Map<String, MatchPrediction> before = left.isEmpty() ? Map.of()
+                : byRound(leftPicks(null, picks, left, calendar));
+        Set<String> joinedRounds = left.stream().filter(pick -> pick.getMatchId() == null)
+                .map(pick -> pick.getId().getRound()).collect(Collectors.toSet());
+        pickByRound.putAll(before);
+        pickByRound.forEach((round, pick) ->
+                rounds.computeIfAbsent(round, key -> new ArrayList<>(List.of(pick.getMatch()))));
+
+        List<Outcome> outcomes = new ArrayList<>();
+        rounds.forEach((round, matches) -> {
+            MatchPrediction pick = pickByRound.get(round);
+            if (pick != null) {
+                boolean survives = survives(pick, settings);
+                if (isDecided(pick.getMatch()) && !(survives && before.containsKey(round))) {
+                    outcomes.add(new Outcome(round, pick.getMatch().getMatchDate(), survives, false));
+                }
+                return;
+            }
+            if (matches.stream().noneMatch(SurvivorRules::goesAhead)) return;
+            Instant first = locks == null ? firstStart(matches) : firstLock(matches, locks);
+            boolean countsForPlayer = joinedRounds.contains(round)
+                    || startAt != null && first != null && !first.isBefore(startAt);
+            if (!countsForPlayer || now == null) return;
+            Instant missedAt = locks == null ? lastStart(matches) : closedAt(matches, locks, now);
+            if (missedAt != null && (locks != null || !missedAt.isAfter(now))) {
+                outcomes.add(new Outcome(round, missedAt, false, true));
+            }
+        });
+        outcomes.sort(Outcome.BY_DATE);
+
         int survived = 0;
         int lives = settings.lives();
-        for (Outcome outcome : outcomes(picks, calendar, startAt, now, settings, locks, spent)) {
+        for (Outcome outcome : outcomes) {
             if (outcome.survived()) {
                 survived++;
             } else if (--lives <= 0) {
@@ -173,30 +207,8 @@ public final class SurvivorRules {
         return Standing.alive(survived, lives);
     }
 
-    /** Jornadas en las que quien salió de la liga ya gastó una vida, con las reglas de ahora. */
-    static Set<String> spentRounds(List<SurvivorSpentLife> spent, Settings settings) {
-        return spent.stream().filter(life -> !life.isDraw() || !settings.drawSurvives())
-                .map(life -> life.getId().getRound()).collect(Collectors.toSet());
-    }
-
-    /**
-     * Lo que se guarda de quien sale: todas las jornadas que no ha ganado. Los empates también, aunque hoy salven,
-     * porque el administrador puede cambiar esa regla.
-     */
-    static List<SurvivorSpentLife> notWon(Long leagueId, Long userId, List<MatchPrediction> picks, List<Match> calendar,
-                                          Instant startAt, Instant now, Settings settings, Map<Long, Instant> locks,
-                                          List<SurvivorSpentLife> spent) {
-        return outcomes(picks, calendar, startAt, now, settings, locks, spent).stream()
-                .filter(outcome -> !outcome.survived() || outcome.draw())
-                .map(outcome -> new SurvivorSpentLife(new SurvivorSpentLife.Key(leagueId, userId, outcome.round()),
-                        outcome.at(), outcome.missed(), outcome.draw()))
-                .toList();
-    }
-
-    /** Las jornadas decididas de un participante, en el orden en que se supieron. */
-    private static List<Outcome> outcomes(List<MatchPrediction> picks, List<Match> calendar, Instant startAt, Instant now,
-                                          Settings settings, Map<Long, Instant> locks, List<SurvivorSpentLife> spent) {
-        Map<String, MatchPrediction> pickByRound = new HashMap<>();
+    /** Partidos de cada jornada, sin los que aún no tienen ningún equipo. */
+    private static Map<String, List<Match>> rounds(List<Match> calendar) {
         Map<String, List<Match>> rounds = new LinkedHashMap<>();
         for (Match match : calendar) {
             if (match == null || (Team.isPlaceholder(match.getHomeTeam()) && Team.isPlaceholder(match.getAwayTeam()))) {
@@ -204,50 +216,67 @@ public final class SurvivorRules {
             }
             rounds.computeIfAbsent(MatchRound.label(match), key -> new ArrayList<>()).add(match);
         }
-        for (MatchPrediction pick : picks) {
-            if (pick == null || pick.getMatch() == null) continue;
-            String round = MatchRound.label(pick.getMatch());
-            pickByRound.merge(round, pick, (a, b) -> a);
-            rounds.computeIfAbsent(round, key -> new ArrayList<>(List.of(pick.getMatch())));
-        }
+        return rounds;
+    }
 
-        Set<String> spentRounds = spentRounds(spent, settings);
-        List<Outcome> outcomes = new ArrayList<>();
-        Set<String> playedBefore = new HashSet<>();
-        for (SurvivorSpentLife life : spent) {
-            String round = life.getId().getRound();
-            playedBefore.add(round);
-            if (spentRounds.contains(round)) {
-                outcomes.add(new Outcome(round, life.getLostAt(), false, life.isMissed(), life.isDraw()));
-            }
+    private static Map<String, MatchPrediction> byRound(List<MatchPrediction> picks) {
+        Map<String, MatchPrediction> byRound = new HashMap<>();
+        for (MatchPrediction pick : picks) {
+            if (pick != null && pick.getMatch() != null) byRound.putIfAbsent(MatchRound.label(pick.getMatch()), pick);
         }
-        rounds.forEach((round, matches) -> {
-            if (spentRounds.contains(round)) return;
+        return byRound;
+    }
+
+    /**
+     * Lo elegido antes de salir de la liga, como elecciones sin guardar. No sale una jornada que ya tenga una nueva:
+     * solo se puede si su partido se volvió a abrir.
+     *
+     * @param matches donde buscar sus partidos
+     */
+    static List<MatchPrediction> leftPicks(Edition edition, Collection<MatchPrediction> picks,
+                                           List<SurvivorLeftPick> left, Collection<Match> matches) {
+        if (left.isEmpty()) return List.of();
+        Set<String> picked = byRound(List.copyOf(picks)).keySet();
+        Map<Long, String> signs = left.stream().filter(pick -> pick.getMatchId() != null)
+                .collect(Collectors.toMap(SurvivorLeftPick::getMatchId, SurvivorLeftPick::getSign, (a, b) -> a));
+        Prediction gone = Prediction.builder().edition(edition).build();
+        return matches.stream()
+                .filter(match -> match != null && signs.containsKey(match.getId()))
+                .filter(match -> !picked.contains(MatchRound.label(match)))
+                .map(match -> MatchPrediction.builder().prediction(gone).match(match)
+                        .predictionSign(signs.get(match.getId())).build())
+                .toList();
+    }
+
+    /**
+     * Lo que se guarda de quien sale: cada elección ya cerrada, y sin elección las jornadas que le cuentan y ya han
+     * empezado a cerrarse. Lo que traía de una salida anterior se queda, salvo que haya elegido después.
+     */
+    static Collection<SurvivorLeftPick> leaving(Edition edition, Long userId, List<MatchPrediction> picks,
+                                                List<Match> calendar, Instant startAt, Instant now,
+                                                List<SurvivorLeftPick> left) {
+        Map<Long, Instant> locks = locks(edition, calendar);
+        Map<String, MatchPrediction> pickByRound = byRound(picks);
+        Map<String, SurvivorLeftPick> kept = new LinkedHashMap<>();
+        left.forEach(pick -> kept.put(pick.getId().getRound(), pick));
+        rounds(calendar).forEach((round, matches) -> {
+            SurvivorLeftPick.Key key = new SurvivorLeftPick.Key(edition.getLeague().getId(), userId, round);
             MatchPrediction pick = pickByRound.get(round);
-            if (pick != null) {
-                Match match = pick.getMatch();
-                if (isDecided(match)) {
-                    outcomes.add(new Outcome(round, match.getMatchDate(), survives(pick, settings), false,
-                            match.getHomeScore().equals(match.getAwayScore())));
-                }
+            if (pick != null && MatchdayLock.closure(edition, pick.getMatch(), locks.get(pick.getMatch().getId()), now)
+                    .isClosed()) {
+                kept.put(round, new SurvivorLeftPick(key, pick.getMatch().getId(), pick.getPredictionSign()));
                 return;
             }
-            // En la que empató y hoy se salvaría sí eligió: tampoco es una jornada sin elegir.
-            if (playedBefore.contains(round) || matches.stream().noneMatch(SurvivorRules::goesAhead)) return;
-            Instant first = locks == null ? firstStart(matches) : firstLock(matches, locks);
-            boolean countsForPlayer = startAt != null && first != null && !first.isBefore(startAt);
-            if (!countsForPlayer || now == null) return;
-            Instant missedAt = locks == null ? lastStart(matches) : closedAt(matches, locks, now);
-            if (missedAt != null && (locks != null || !missedAt.isAfter(now))) {
-                outcomes.add(new Outcome(round, missedAt, false, true, false));
+            Instant first = firstLock(matches, locks);
+            if (startAt != null && first != null && !first.isBefore(startAt) && !first.isAfter(now)) {
+                kept.putIfAbsent(round, new SurvivorLeftPick(key, null, null));
             }
         });
-        outcomes.sort(Outcome.BY_DATE);
-        return outcomes;
+        return kept.values();
     }
 
     /** Cómo acabó una jornada para un participante, y cuándo se supo. */
-    private record Outcome(String round, Instant at, boolean survived, boolean missed, boolean draw) {
+    private record Outcome(String round, Instant at, boolean survived, boolean missed) {
         /** A la misma hora, antes lo superado: es lo que cuenta el desglose por jornada. */
         static final Comparator<Outcome> BY_DATE = Comparator
                 .comparing(Outcome::at, Comparator.nullsLast(Comparator.<Instant>naturalOrder()))

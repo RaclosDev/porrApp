@@ -32,7 +32,7 @@ import app.porrapp.repository.BoardNightRepository;
 import app.porrapp.repository.PokerSessionRepository;
 import app.porrapp.repository.BoardSidePlayerRepository;
 import app.porrapp.repository.ScorerPickRepository;
-import app.porrapp.repository.SurvivorSpentLifeRepository;
+import app.porrapp.repository.SurvivorLeftPickRepository;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.service.league.PokerResults;
 import lombok.RequiredArgsConstructor;
@@ -70,7 +70,7 @@ public class UserDataExportService {
     private final BoardNightRepository boardNightRepository;
     private final BoardNightPlayerRepository boardNightPlayerRepository;
     private final LeaguePrizeLeaverRepository leaguePrizeLeaverRepository;
-    private final SurvivorSpentLifeRepository spentLifeRepository;
+    private final SurvivorLeftPickRepository leftPickRepository;
 
     @Transactional(readOnly = true)
     public UserDataExport export(String email) {
@@ -202,13 +202,13 @@ public class UserDataExportService {
                         l.getPointsJson()))
                 .toList();
 
-        var spentRounds = spentLifeRepository.findByIdUserId(user.getId()).stream()
-                .map(life -> new UserDataExport.SurvivorSpentRound(life.getId().getLeagueId(), life.getId().getRound(),
-                        life.getLostAt(), life.isMissed()))
+        var leftRounds = leftPickRepository.findByIdUserId(user.getId()).stream()
+                .map(pick -> new UserDataExport.SurvivorLeftRound(pick.getId().getLeagueId(), pick.getId().getRound(),
+                        pick.getMatchId(), pick.getSign()))
                 .toList();
 
         return new UserDataExport(Instant.now(), profile, leagues, predictionExports, devices, notifications, passkeys,
-                boardGames, pokerSongs, pokerTournaments, leftLeagues, spentRounds);
+                boardGames, pokerSongs, pokerTournaments, leftLeagues, leftRounds);
     }
 
     /** La entrada de {@code playerId} en el torneo, o null si no está apuntado. */

@@ -9,7 +9,7 @@ import app.porrapp.model.PoolFormat;
 import app.porrapp.model.MatchPrediction;
 import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.PredictionRepository;
-import app.porrapp.repository.SurvivorSpentLifeRepository;
+import app.porrapp.repository.SurvivorLeftPickRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MembershipRepository;
@@ -39,7 +39,7 @@ public class LeaderboardService {
     private final MembershipRepository membershipRepository;
     private final EditionRepository editionRepository;
     private final PredictionScorer predictionScorer;
-    private final SurvivorSpentLifeRepository spentLifeRepository;
+    private final SurvivorLeftPickRepository leftPickRepository;
 
     /** Clasificación: más puntos, quien sigue vivo en superviviente, más puntos por partido, nombre. */
     private static final Comparator<ParticipantScoreDTO> LEADERBOARD_ORDER = Comparator
@@ -213,7 +213,7 @@ public class LeaderboardService {
         Edition survivorEdition = editionRepository.findByLeagueIdAndStatus(groupId, "ACTIVE")
                 .filter(edition -> edition.getPoolFormat() == PoolFormat.SURVIVOR)
                 .orElse(null);
-        SurvivorStandings survivors = new SurvivorStandings(matchRepository, membershipRepository, spentLifeRepository);
+        SurvivorStandings survivors = new SurvivorStandings(matchRepository, membershipRepository, leftPickRepository);
 
         Set<Long> representedUserIds = new HashSet<>();
         for (ParticipantScoreDTO score : leaderboard) {

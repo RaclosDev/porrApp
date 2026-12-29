@@ -4,10 +4,10 @@ import app.porrapp.model.Edition;
 import app.porrapp.model.Match;
 import app.porrapp.model.MatchPrediction;
 import app.porrapp.model.Membership;
-import app.porrapp.model.SurvivorSpentLife;
+import app.porrapp.model.SurvivorLeftPick;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
-import app.porrapp.repository.SurvivorSpentLifeRepository;
+import app.porrapp.repository.SurvivorLeftPickRepository;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Instant;
@@ -27,14 +27,14 @@ final class SurvivorStandings {
 
     private final MatchRepository matchRepository;
     private final MembershipRepository membershipRepository;
-    private final SurvivorSpentLifeRepository spentLifeRepository;
+    private final SurvivorLeftPickRepository leftPickRepository;
     private final Map<Long, List<Match>> calendars = new HashMap<>();
     /** Cierres de cada liga: son los mismos para todos sus miembros. */
     private final Map<Edition, Map<Long, Instant>> locks = new IdentityHashMap<>();
     /** Cuándo entró cada persona en cada liga. */
     private final Map<Long, Map<Long, Instant>> joined = new HashMap<>();
-    /** Lo que ya gastó en cada liga quien salió y ha vuelto. */
-    private final Map<Long, Map<Long, List<SurvivorSpentLife>>> spent = new HashMap<>();
+    /** Lo que llevaba en cada liga quien salió y ha vuelto. */
+    private final Map<Long, Map<Long, List<SurvivorLeftPick>>> left = new HashMap<>();
     private final Instant now = Instant.now();
 
     /** @param fallbackStart desde cuándo cuenta si no consta cuándo entró en la liga */
@@ -43,15 +43,15 @@ final class SurvivorStandings {
         List<Match> calendar = competitionId == null ? List.of()
                 : calendars.computeIfAbsent(competitionId, matchRepository::findByCompetitionId);
         Instant startAt = fallbackStart;
-        List<SurvivorSpentLife> spentLives = List.of();
+        List<SurvivorLeftPick> leftPicks = List.of();
         if (userId != null && edition.getLeague() != null && edition.getLeague().getId() != null) {
             startAt = joined.computeIfAbsent(edition.getLeague().getId(), this::joinedAt)
                     .getOrDefault(userId, fallbackStart);
-            spentLives = spent.computeIfAbsent(edition.getLeague().getId(), this::spentLives)
+            leftPicks = left.computeIfAbsent(edition.getLeague().getId(), this::leftPicks)
                     .getOrDefault(userId, List.of());
         }
         return SurvivorRules.standing(picks, calendar, startAt, now, SurvivorRules.Settings.of(edition),
-                locks.computeIfAbsent(edition, key -> SurvivorRules.locks(key, calendar)), spentLives);
+                locks.computeIfAbsent(edition, key -> SurvivorRules.locks(key, calendar)), leftPicks);
     }
 
     /** El siguiente cierre de las ligas miradas: hasta entonces nadie más cae por no elegir. Null si no queda ninguno. */
@@ -60,9 +60,9 @@ final class SurvivorStandings {
                 .min(Comparator.naturalOrder()).orElse(null);
     }
 
-    private Map<Long, List<SurvivorSpentLife>> spentLives(Long leagueId) {
-        return spentLifeRepository.findByIdLeagueId(leagueId).stream()
-                .collect(Collectors.groupingBy(life -> life.getId().getUserId()));
+    private Map<Long, List<SurvivorLeftPick>> leftPicks(Long leagueId) {
+        return leftPickRepository.findByIdLeagueId(leagueId).stream()
+                .collect(Collectors.groupingBy(pick -> pick.getId().getUserId()));
     }
 
     private Map<Long, Instant> joinedAt(Long leagueId) {

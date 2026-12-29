@@ -61,10 +61,10 @@ class SurvivorReminderServiceTest {
     private final WebPushSender sender = mock(WebPushSender.class);
     private final ObjectMapper json = JsonMapper.builder().build();
     private final PushNotificationLogService notificationLog = mock(PushNotificationLogService.class);
-    private final app.porrapp.repository.SurvivorSpentLifeRepository spentLives =
-            mock(app.porrapp.repository.SurvivorSpentLifeRepository.class);
+    private final app.porrapp.repository.SurvivorLeftPickRepository leftPicks =
+            mock(app.porrapp.repository.SurvivorLeftPickRepository.class);
     private final SurvivorReminderService service = new SurvivorReminderService(editions, matches, memberships,
-            predictions, reminders, subscriptions, sender, json, notificationLog, spentLives);
+            predictions, reminders, subscriptions, sender, json, notificationLog, leftPicks);
 
     private final League league = League.builder().id(5L).name("Los del barrio").joinCode("BARRIO").build();
     private final Competition competition = Competition.builder().id(9L).build();
@@ -124,10 +124,35 @@ class SurvivorReminderServiceTest {
 
     @Test
     void skipsWhoCameBackAfterBeingEliminated() {
-        when(spentLives.findByIdLeagueId(5L)).thenReturn(List.of(new app.porrapp.model.SurvivorSpentLife(
-                new app.porrapp.model.SurvivorSpentLife.Key(5L, 1L, "Jornada 12"), NOW.minus(7, ChronoUnit.DAYS), false, false)));
+        when(leftPicks.findByIdLeagueId(5L)).thenReturn(List.of(new app.porrapp.model.SurvivorLeftPick(
+                new app.porrapp.model.SurvivorLeftPick.Key(5L, 1L, "Jornada 12"), 90L, "1")));
+        Match lost = match(90L, NOW.minus(7, ChronoUnit.DAYS), "Jornada 12");
+        lost.setFinished(true);
+        lost.setHomeScore(0);
+        lost.setAwayScore(2);
+        calendar.add(lost);
+        // Luis no estaba entonces: a él no le cuenta.
+        Membership joinedLater = member(luis);
+        joinedLater.setJoinedAt(NOW.minus(1, ChronoUnit.DAYS));
+        when(memberships.findByLeagueId(5L)).thenReturn(List.of(member(ana), joinedLater));
 
         assertThat(service.findPending(NOW)).extracting(SurvivorReminderService.Pending::userId).containsExactly(2L);
+    }
+
+    @Test
+    void whoCameBackToAStartedRoundIsRemindedOnlyIfTheyHadNotPicked() {
+        friday.setMatchDate(NOW.minus(2, ChronoUnit.HOURS));
+        Membership backAgain = member(ana);
+        backAgain.setJoinedAt(NOW.minus(1, ChronoUnit.HOURS));
+        when(memberships.findByLeagueId(5L)).thenReturn(List.of(backAgain));
+        assertThat(service.findPending(NOW)).isEmpty();
+
+        var round = new app.porrapp.model.SurvivorLeftPick.Key(5L, 1L, "Jornada 13");
+        when(leftPicks.findByIdLeagueId(5L)).thenReturn(List.of(new app.porrapp.model.SurvivorLeftPick(round, null, null)));
+        assertThat(service.findPending(NOW)).hasSize(1);
+
+        when(leftPicks.findByIdLeagueId(5L)).thenReturn(List.of(new app.porrapp.model.SurvivorLeftPick(round, 100L, "1")));
+        assertThat(service.findPending(NOW)).isEmpty();
     }
 
     @Test

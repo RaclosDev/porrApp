@@ -52,6 +52,7 @@ class LeagueSummaryServiceTest {
     @Mock private app.porrapp.service.prediction.SeasonStandingsService seasonStandingsService;
 
     @Mock private app.porrapp.repository.PokerSessionRepository pokerSessionRepository;
+    @Mock private app.porrapp.repository.SurvivorLeftPickRepository leftPickRepository;
 
     @Mock private org.springframework.transaction.PlatformTransactionManager transactions;
 
