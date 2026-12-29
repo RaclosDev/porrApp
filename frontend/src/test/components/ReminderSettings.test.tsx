@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
+import toast from 'react-hot-toast';
 import ReminderSettings from '../../components/ReminderSettings';
 import { fetchPushConfig, setPushPreferences } from '../../services/api';
 import { enablePush, needsIosInstall, notificationPermission, testPush } from '../../services/push';
@@ -110,6 +111,61 @@ it('en la app guarda la casilla antes de ir a dar el permiso, que recarga la pá
 
   await waitFor(() => expect(setPushPreferences).toHaveBeenCalledWith({ pokerEnabled: true }));
   expect(enablePush).toHaveBeenCalledWith('KEY');
+});
+
+it('apagar un aviso mientras se registra el dispositivo lo deja apagado', async () => {
+  let registered = (_ok: boolean) => {};
+  vi.mocked(enablePush).mockReturnValueOnce(new Promise((resolve) => (registered = resolve)));
+  vi.mocked(fetchPushConfig).mockResolvedValue({ ...allOn, pokerEnabled: false });
+  show();
+  const poker = await screen.findByRole('checkbox', { name: /póker/ });
+
+  fireEvent.click(poker);
+  fireEvent.click(poker);
+  await waitFor(() => expect(setPushPreferences).toHaveBeenCalledTimes(1));
+  await act(async () => registered(true));
+
+  await waitFor(() => expect(setPushPreferences).toHaveBeenCalledTimes(2));
+  expect(setPushPreferences).toHaveBeenLastCalledWith({ pokerEnabled: false });
+  expect(poker).not.toBeChecked();
+});
+
+it('encender y apagar seguido se guarda en orden, sin dos peticiones de la misma casilla a la vez', async () => {
+  vi.mocked(notificationPermission).mockReturnValue('denied');
+  let saved = () => {};
+  vi.mocked(setPushPreferences).mockReturnValueOnce(new Promise((resolve) => (saved = resolve)));
+  vi.mocked(fetchPushConfig).mockResolvedValue({ ...allOn, remindersEnabled: false });
+  show();
+  const reminder = await screen.findByRole('checkbox', { name: /^Recordarme/ });
+
+  fireEvent.click(reminder);
+  fireEvent.click(reminder);
+  expect(setPushPreferences).toHaveBeenCalledTimes(1);
+  await act(async () => saved());
+
+  expect(setPushPreferences).toHaveBeenCalledTimes(2);
+  expect(setPushPreferences).toHaveBeenLastCalledWith({ remindersEnabled: false });
+  expect(reminder).not.toBeChecked();
+});
+
+it('quitar y volver a poner una casilla sin que se guarde ninguna de las dos la deja como estaba', async () => {
+  vi.mocked(setPushPreferences)
+    .mockRejectedValueOnce(new Error('caído'))
+    .mockRejectedValueOnce(new Error('caído'));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReminderSettings />
+    </QueryClientProvider>,
+  );
+  const checkbox = await screen.findByRole('checkbox', {
+    name: 'Avisarme de los torneos y del reloj de mis ligas de póker',
+  });
+  const failed = vi.spyOn(toast, 'error');
+  fireEvent.click(checkbox);
+  fireEvent.click(checkbox);
+  await waitFor(() => expect(setPushPreferences).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(failed).toHaveBeenCalledTimes(2));
+  expect(checkbox).toBeChecked();
 });
 
 it('in the Android app with notifications off, opens the phone settings', async () => {

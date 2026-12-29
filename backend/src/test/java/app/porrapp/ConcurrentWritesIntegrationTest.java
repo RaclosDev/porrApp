@@ -3,6 +3,7 @@ package app.porrapp;
 import app.porrapp.config.DataInitializer;
 import app.porrapp.dto.MatchPredictionItemDTO;
 import app.porrapp.dto.ParticipantScoreDTO;
+import app.porrapp.dto.PushPreferencesRequest;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
@@ -23,11 +24,13 @@ import app.porrapp.repository.PredictionRepository;
 import app.porrapp.repository.TeamRepository;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.service.account.AccountDeletionService;
+import app.porrapp.service.account.ProfileImageService;
 import app.porrapp.service.board.BoardLeagueService;
 import app.porrapp.service.league.LeagueFactory;
 import app.porrapp.service.league.LeagueMembershipService;
 import app.porrapp.service.league.LeaguePaymentService;
 import app.porrapp.service.league.LeagueService;
+import app.porrapp.service.notification.PushSubscriptionService;
 import app.porrapp.service.prediction.LeaderboardService;
 import app.porrapp.service.prediction.MatchPointsService;
 import app.porrapp.service.prediction.MatchPredictionService;
@@ -85,6 +88,8 @@ class ConcurrentWritesIntegrationTest {
     @Autowired private LeagueMembershipService membershipService;
     @Autowired private LeagueService leagueService;
     @Autowired private AccountDeletionService accountDeletion;
+    @Autowired private PushSubscriptionService pushSubscriptions;
+    @Autowired private ProfileImageService profiles;
     @Autowired private BoardLeagueService boardLeagues;
     @Autowired private LeagueFactory leagueFactory;
     @Autowired private LeagueRepository leagues;
@@ -386,6 +391,30 @@ class ConcurrentWritesIntegrationTest {
             });
             assertThat(paying.get(30, TimeUnit.SECONDS)).isEqualTo("Membresía no encontrada");
         }
+    }
+
+    @Test
+    @DisplayName("Avisos, nombre y foto cambiados a la vez se guardan todos")
+    void accountChangesAtOnceKeepEachOther() {
+        String email = admin.getGoogleEmail();
+        String name = "N" + UUID.randomUUID().toString().substring(0, 8);
+
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            // Quien apaga un aviso ya tenía leída la cuenta; entretanto se guardan otras tres cosas.
+            assertThat(users.findByGoogleEmail(email)).isPresent();
+            inAnotherThread(() -> pushSubscriptions.setPreferences(email,
+                    new PushPreferencesRequest(false, null, null, null, null)));
+            inAnotherThread(() -> profiles.updateParticipantName(email, name));
+            inAnotherThread(() -> jdbc.update("UPDATE app_users SET avatar_key = 'clave' WHERE id = ?", admin.getId()));
+            pushSubscriptions.setPreferences(email, new PushPreferencesRequest(null, null, null, false, null));
+        });
+
+        UserAccount after = users.findById(admin.getId()).orElseThrow();
+        assertThat(after.isMatchRemindersEnabled()).as("recordatorio").isFalse();
+        assertThat(after.isPokerAlertsEnabled()).as("póker").isFalse();
+        assertThat(after.isMemberJoinedAlertsEnabled()).as("lo que nadie toca").isTrue();
+        assertThat(after.getParticipantName()).isEqualTo(name);
+        assertThat(after.getAvatarKey()).isEqualTo("clave");
     }
 
     @RepeatedTest(3)
