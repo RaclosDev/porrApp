@@ -380,8 +380,6 @@
   }
 
   .mb-match-card {
-    background: var(--panel-bg);
-    border: 1px solid rgb(var(--ink-rgb) / 0.14);
     border-radius: 8px;
     overflow: hidden;
   }
@@ -394,7 +392,6 @@
     font-size: 0.8125rem !important;
     border: 0 !important;
     border-radius: 0 !important;
-    background: transparent;
   }
 
   .mb-match-card .team-slot + .team-slot {
@@ -543,8 +540,6 @@
       bottom: 4px;
       left: 4px;
       width: calc((100% - 8px) / var(--nav-count));
-      border-radius: 999px;
-      background: rgba(243, 236, 220, 0.14);
       pointer-events: none;
       transform: translateX(calc(var(--nav-active) * 100%));
       transition:

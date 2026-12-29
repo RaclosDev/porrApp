@@ -260,7 +260,6 @@ section[id] {
   justify-self: center;
   width: 100%;
   max-width: 480px;
-  scroll-margin-top: 24px;
 }
 
 /* Footer: brand on the left, links on the right. */

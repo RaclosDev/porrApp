@@ -89,7 +89,6 @@
     position: relative;
     isolation: isolate;
     color: var(--ink);
-    border-radius: 4px;
   }
 
   .landing-link {
@@ -250,12 +249,6 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    border-radius: inherit;
-    background: var(--paper);
-    box-shadow:
-      4px 5px 0 #d8cfb9,
-      5px 6px 0 rgba(17, 24, 39, 0.25),
-      0 10px 24px rgba(0, 0, 0, 0.35);
     pointer-events: none;
   }
 
@@ -303,7 +296,6 @@
      esquinas de unos 55 puntos. La app va dentro a su tamaño real de 402 × 874 y se escala para caber. */
   .landing-live {
     --screen-w: min(calc(100vw - 48px), 320px);
-    --bezel: 7px;
     width: fit-content;
     padding: var(--bezel);
     border-radius: calc(var(--screen-w) * 55 / 402 + var(--bezel));
@@ -350,7 +342,6 @@
        mm de CSS (96 ppp): el navegador no sabe cuánto mide el monitor, así que en uno más denso sale más pequeño. */
     .landing-live {
       --screen-w: 66.6mm;
-      --bezel: 2.45mm;
     }
   }
 
