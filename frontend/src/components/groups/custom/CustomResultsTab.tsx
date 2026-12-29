@@ -77,13 +77,15 @@ export default function CustomResultsTab({
   const beforeSaving = (match: Match, home: number, away: number) => {
     const ask = (title: string, message: string) =>
       confirmAction({ title, message, confirmLabel: 'Guardar resultado', tone: 'neutral' });
-    if (isKnockout(match))
-      return stillOpen
-        ? ask(
-            'Las predicciones siguen abiertas',
-            `Cierran el ${formatMatchDate(lockDate)}. Quien prediga después sabrá este resultado.`,
-          )
-        : null;
+    if (isKnockout(match) && stillOpen)
+      return ask(
+        'Las predicciones siguen abiertas',
+        `Cierran el ${formatMatchDate(lockDate)}. Quien prediga después sabrá este resultado.`,
+      );
+    // Suele ser el partido equivocado, y el resultado puede cerrar predicciones.
+    if (!match.finished && match.date && new Date(match.date) > new Date())
+      return ask('Ese partido aún no ha empezado', `Se juega el ${formatMatchDate(match.date)}.`);
+    if (isKnockout(match)) return null;
     const changed = qualifierChanges(teams, matches, match, home, away);
     return changed
       ? ask(

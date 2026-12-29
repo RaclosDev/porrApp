@@ -625,6 +625,21 @@ describe('CustomCompetitionEditor', () => {
     await waitFor(() => expect(api.setCustomResult).toHaveBeenCalledTimes(1));
   });
 
+  it('pregunta antes de poner resultado a un partido que aún no ha empezado', async () => {
+    api.fetchCustomMatches.mockResolvedValue([
+      match({ id: 20, round: 'bracket-1', groupName: null, date: '2099-01-01T18:00:00Z' }),
+    ]);
+    setup('KNOCKOUTS_ONLY');
+    await openTab(/Resultados/);
+    fireEvent.change(screen.getByLabelText('Goles de Leones'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Goles de Tigres'), { target: { value: '0' } });
+    const confirm = vi.mocked(confirmAction).mockReset().mockResolvedValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar resultado de/ }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(confirm.mock.calls[0][0].title).toBe('Ese partido aún no ha empezado');
+    expect(api.setCustomResult).not.toHaveBeenCalled();
+  });
+
   it('separa los resultados pendientes de los ya metidos', async () => {
     api.fetchCustomMatches.mockResolvedValue([
       match({ id: 30 }),
