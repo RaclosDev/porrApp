@@ -89,6 +89,14 @@ export default function ProfileSettingsModal({
   const askDelete = useRef<HTMLButtonElement>(null);
   useSwapFocus(confirmingDelete, cancelDelete, askDelete);
   const [deleteError, setDeleteError] = useState('');
+  // Si no se puede borrar, el foco vuelve al botón (se apaga mientras borra) y el motivo, que en un
+  // móvil bajo queda fuera, se acerca.
+  const confirmDelete = useRef<HTMLButtonElement>(null);
+  const deleteReason = useRef<HTMLDivElement>(null);
+  useSwapFocus(deleting, confirmDelete, confirmDelete);
+  useEffect(() => {
+    if (deleteError) deleteReason.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [deleteError]);
   const deletion = useQuery({
     queryKey: ['accountDeletion'],
     queryFn: () => fetchAccountDeletion(),
@@ -405,6 +413,7 @@ export default function ProfileSettingsModal({
                       Cancelar
                     </button>
                     <button
+                      ref={confirmDelete}
                       type="button"
                       className="glass-btn text-[0.8125rem] font-bold text-[var(--miss)]"
                       disabled={deleting || deletion.isPending}
@@ -424,7 +433,11 @@ export default function ProfileSettingsModal({
                   Borrar mi cuenta
                 </button>
               )}
-              {deleteError && <FormError className="panel-in">{deleteError}</FormError>}
+              {deleteError && (
+                <div ref={deleteReason}>
+                  <FormError className="panel-in">{deleteError}</FormError>
+                </div>
+              )}
             </section>
           )}
         </div>

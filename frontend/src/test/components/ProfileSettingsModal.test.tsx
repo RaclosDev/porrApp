@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
@@ -104,6 +104,35 @@ it.each([
   );
   fireEvent.click(screen.getByRole('button', { name: 'Borrar mi cuenta' }));
   expect(await screen.findByText(text)).toBeInTheDocument();
+});
+
+it('si no se puede borrar la cuenta, acerca el motivo y el foco vuelve al botón', async () => {
+  let fail!: () => void;
+  vi.mocked(deleteMyAccount).mockReturnValueOnce(
+    new Promise((_, reject) => (fail = () => reject(new Error('Cede antes estas ligas: Mus')))),
+  );
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <ProfileSettingsModal onClose={vi.fn()} section="account" />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Borrar mi cuenta' }));
+  const confirm = screen.getByRole('button', { name: 'Sí, borrar mi cuenta' });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  confirm.focus();
+  fireEvent.click(confirm);
+  await waitFor(() => expect(confirm).toBeDisabled());
+  // El navegador quita el foco de un botón apagado; jsdom, no.
+  confirm.blur();
+  act(() => fail());
+
+  const reason = await screen.findByText('Cede antes estas ligas: Mus');
+  expect(confirm).toHaveFocus();
+  expect(scrollIntoView.mock.contexts.at(-1)).toContainElement(reason);
 });
 
 it('descarga una copia de los datos propios en JSON', async () => {

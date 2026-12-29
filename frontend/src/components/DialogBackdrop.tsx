@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 
 interface DialogBackdropProps {
   id?: string;
   /** Clase del fondo (`paper-dialog-overlay`, `league-admin-overlay`…). */
   className: string;
   /** Se llama al pulsar el fondo, fuera del panel. */
-  onDismiss: () => void;
+  onDismiss: (event: MouseEvent) => void;
   /** El panel, que lleva `role="dialog"`, `aria-modal` y el foco (useDialogFocus). */
   children: ReactNode;
 }
@@ -76,7 +76,7 @@ export default function DialogBackdrop({
       className={className}
       role="presentation"
       onClick={(event) => {
-        if (event.target === event.currentTarget) onDismiss();
+        if (event.target === event.currentTarget) onDismiss(event);
       }}
     >
       {children}

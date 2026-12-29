@@ -102,6 +102,18 @@ describe('LeagueLockSection', () => {
     expect(amount).toHaveValue(5);
   });
 
+  it('si se cierra mientras cuenta lo que cerraría, no lo envía ni pregunta', async () => {
+    const { unmount } = setup('lol.worlds');
+    fireEvent.click(await screen.findByRole('radio', { name: 'Por partidos' }));
+    let arrive!: (closing: object) => void;
+    api.fetchLockClosing.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cierre' }));
+    unmount();
+    await act(async () => arrive({ matches: 0, ties: 0, groups: 0, standings: false }));
+
+    expect(api.setCustomLockConfig).not.toHaveBeenCalled();
+  });
+
   it('una liga oficial con cuadro propio puede cerrar por partidos', async () => {
     setup('lol.worlds');
 

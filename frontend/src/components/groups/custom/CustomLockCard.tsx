@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchLockClosing, setCustomLockConfig, type CustomLockMode } from '../../../services/api';
@@ -83,10 +83,13 @@ export default function CustomLockCard({
   group,
   save,
   allowProgressive = true,
+  discarded,
 }: {
   group: Group;
   save: SaveAction;
   allowProgressive?: boolean;
+  /** Si el panel se ha cerrado descartando lo escrito: entonces ya no se pregunta ni se envía. */
+  discarded?: RefObject<boolean>;
 }) {
   const queryClient = useQueryClient();
   // Superviviente también se pronostica partido a partido.
@@ -209,6 +212,7 @@ export default function CustomLockCard({
               void save(() => Promise.reject(reason), '');
               return;
             }
+            if (discarded?.current) return;
             const confirmed =
               !message ||
               (await confirmAction({
