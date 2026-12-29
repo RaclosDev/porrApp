@@ -8,6 +8,7 @@ import {
   useTournamentData,
 } from '../context/leagueData';
 import { leaguePredictionsQuery, tournamentOfficialBracketQuery } from '../services/queries';
+import { closedSince, untilNextLook } from './useCustomLock';
 import { groupStageTournament, toGroupStageEntries } from '../utils/groupStageBracket';
 
 /**
@@ -30,7 +31,15 @@ export function useGroupStageInsights() {
   const hasLeague = Boolean(activeGroupId);
   const knockoutsOnly = activeGroupPoolFormat === 'KNOCKOUTS_ONLY';
 
-  const predictions = useQuery(leaguePredictionsQuery(activeGroupId));
+  // Al llegar el cierre se vuelven a pedir: hasta entonces no traen lo de los demás.
+  const predictions = useQuery({
+    ...leaguePredictionsQuery(activeGroupId),
+    staleTime: ({ state }) => (closedSince(activeGroupLockDate, state.dataUpdatedAt) ? 0 : 300_000),
+    refetchInterval: ({ state }) =>
+      activeGroupLockDate && state.data?.some((prediction) => prediction.data == null)
+        ? untilNextLook(activeGroupLockDate)
+        : false,
+  });
   const official = useQuery(tournamentOfficialBracketQuery(tournamentId));
 
   // Antes del cierre solo llega entera la predicción propia: con eso no hay nada que comparar.

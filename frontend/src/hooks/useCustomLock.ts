@@ -7,8 +7,20 @@ import { useActiveLeague, useSession } from '../context/leagueData';
 
 const REFRESH_MS = 60_000;
 
+/** Cuánto hay cerrado: solo cambia cuando algo se cierra o se reabre. */
+const closedParts = (state: CustomLockState) =>
+  [state.lockedGroups, state.lockedPicks.flat().filter(Boolean)].map((parts) => parts.length) +
+  `${state.fullyLocked}${state.standingsLocked}`;
+
+/** Ha pasado la hora de un cierre desde que se pidió: lo guardado es de antes. */
+export const closedSince = (lockAt: string | null | undefined, askedAt: number) => {
+  const at = lockAt ? Date.parse(lockAt) : NaN;
+  const now = serverNow() ?? Date.now();
+  return at <= now && now - (Date.now() - askedAt) <= at + 1000;
+};
+
 /** Cada minuto y, si algo se cierra antes, un segundo después de su hora. */
-function untilNextLook(nextLockAt: string | null | undefined): number {
+export function untilNextLook(nextLockAt: string | null | undefined): number {
   const left = nextLockAt ? Date.parse(nextLockAt) - (serverNow() ?? Date.now()) : 0;
   return left > 0 ? Math.min(left + 1000, REFRESH_MS) : REFRESH_MS;
 }
@@ -20,7 +32,19 @@ function untilNextLook(nextLockAt: string | null | undefined): number {
 export function useCustomLock(groupId: string | null | undefined) {
   const { data, isError, refetch } = useQuery({
     queryKey: queryKeys.customLockState(groupId ?? undefined),
-    queryFn: () => fetchCustomLockState(Number(groupId)),
+    queryFn: async ({ client, queryKey }) => {
+      const before = client.getQueryData<CustomLockState>(queryKey);
+      const state = await fetchCustomLockState(Number(groupId));
+      // Las predicciones ajenas pedidas antes del cierre no traen lo que ahora se ve: con el cierre nuevo
+      // parecería que nadie eligió. Se vacían, y lo que está en pantalla se vuelve a pedir.
+      if (before && closedParts(before) !== closedParts(state)) {
+        void client.resetQueries({ queryKey: queryKeys.predictions(groupId ?? undefined) });
+        void client.resetQueries({ queryKey: queryKeys.predictionViewer() });
+      }
+      return state;
+    },
+    staleTime: ({ state }) =>
+      closedSince(state.data?.nextLockAt, state.dataUpdatedAt) ? 0 : 300_000,
     enabled: Boolean(groupId),
     refetchInterval: ({ state }) =>
       state.data?.fullyLocked ? false : untilNextLook(state.data?.nextLockAt),
