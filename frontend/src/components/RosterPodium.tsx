@@ -4,6 +4,13 @@ import { RosterAvatar, useRosterProfile } from './RosterFaces';
 import { TIE_FACES, tieNames, useNarrow } from './MatchdayPodium';
 import { usePodiumSwap } from '../hooks/usePodiumSwap';
 
+interface Tied {
+  playerId: number;
+  name: string;
+  /** Si es una pareja o un equipo, las caras de todos los suyos. */
+  faces?: { playerId: number; name: string }[];
+}
+
 interface Place {
   playerId: number;
   place?: number;
@@ -15,13 +22,16 @@ interface Place {
   /** Una pareja o un equipo: sus caras, una junto a otra, en vez de un solo avatar. */
   faces?: { playerId: number; name: string }[];
   /** Quienes comparten el puesto: si son varios, un solo cromo con todos, como en las porras. */
-  tied?: { playerId: number; name: string }[];
+  tied?: Tied[];
 }
 
 /** Las caras del empate, un poco pisadas, con el «+N» de quien no cabe. */
-function TiedFaces({ tied, size }: { tied: NonNullable<Place['tied']>; size: number }) {
-  const hidden = tied.length > TIE_FACES ? tied.length - TIE_FACES + 1 : 0;
-  const faces = tied.slice(0, tied.length - hidden);
+function TiedFaces({ tied, size }: { tied: Tied[]; size: number }) {
+  const everyone = tied.flatMap(({ faces, ...own }) => (faces?.length ? faces : [own]));
+  // Dos parejas caben enteras: cortar una dejaría a uno sin su pareja.
+  const room = everyone.length > tied.length ? 4 : TIE_FACES;
+  const hidden = everyone.length > room ? everyone.length - room + 1 : 0;
+  const faces = everyone.slice(0, everyone.length - hidden);
   return (
     <div className="matchday-podium-faces" title={tied.map(({ name }) => name).join(', ')}>
       {faces.map(({ playerId, name }, face) => (

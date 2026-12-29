@@ -48,7 +48,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(fetchPushConfig).mockResolvedValue(config);
   vi.mocked(setPushPreferences).mockResolvedValue(undefined);
-  vi.mocked(syncThisDevice).mockResolvedValue(undefined);
+  vi.mocked(syncThisDevice).mockResolvedValue(true);
   vi.mocked(isAndroidApp).mockReturnValue(true);
   vi.mocked(notificationPermission).mockReturnValue('default');
 });
@@ -124,6 +124,19 @@ it('con los avisos ya activados solo registra el móvil y lo dice', async () => 
   expect(screen.queryByRole('button', { name: 'Activar avisos' })).not.toBeInTheDocument();
   await waitFor(() => expect(syncThisDevice).toHaveBeenCalled());
   expect(setPushPreferences).not.toHaveBeenCalled();
+});
+
+it('si el móvil no queda registrado no dice que los avisos están activados', async () => {
+  vi.mocked(fetchPushConfig).mockResolvedValue({
+    ...config,
+    remindersEnabled: true,
+    matchdayFinishedEnabled: true,
+  });
+  vi.mocked(notificationPermission).mockReturnValue('granted');
+  vi.mocked(syncThisDevice).mockResolvedValue(false);
+  show();
+  expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Avisos activados' })).not.toBeInTheDocument();
 });
 
 it('con solo algunos avisos encendidos ofrece encender los que faltan', async () => {

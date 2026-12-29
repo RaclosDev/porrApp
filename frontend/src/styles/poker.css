@@ -2429,6 +2429,8 @@
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     column-gap: clamp(0.75rem, 2vw, 1.5rem);
+    /* Centrado con `left`, sin esto solo dispondría de media pantalla. */
+    width: max-content;
     max-width: min(64rem, 94vw);
     padding: clamp(0.6rem, 1.8vmin, 1.2rem) clamp(1.25rem, 4vmin, 2.75rem)
       clamp(0.6rem, 1.8vmin, 1.2rem) clamp(0.6rem, 1.8vmin, 1.2rem);

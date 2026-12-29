@@ -1,5 +1,6 @@
 import SelectMenu from '../components/SelectMenu';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import { Link, useNavigate } from 'react-router-dom';
 import PaperLoading from '../components/PaperLoading';
 import { Pencil } from 'lucide-react';
@@ -326,6 +327,11 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
   const [removing, setRemoving] = useState<number | null>(null);
   const removeSent = useRef(false);
   const game = league.games.find((item) => item.id === editing);
+  // Otro ha borrado el juego con el editor abierto: se dice, porque lo escrito se va con él.
+  const gone = editing !== null && !game;
+  useEffect(() => {
+    if (gone) toast.error('Este juego ya no existe: lo han borrado');
+  }, [gone]);
 
   return (
     <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-games-title">

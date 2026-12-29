@@ -30,7 +30,7 @@ vi.mock('../../services/push', () => ({
   enablePush: vi.fn(),
   needsIosInstall: vi.fn(() => false),
   notificationPermission: vi.fn(() => 'default'),
-  syncThisDevice: vi.fn(() => Promise.resolve()),
+  syncThisDevice: vi.fn(() => Promise.resolve(true)),
 }));
 
 const renderPrompt = (canPrompt = true, userId = '1') =>
@@ -294,8 +294,8 @@ it('does not start another registration while one is pending', async () => {
   vi.mocked(push.notificationPermission).mockReturnValue('granted');
   let finish: () => void = () => {};
   vi.mocked(push.syncThisDevice).mockReturnValueOnce(
-    new Promise<void>((resolve) => {
-      finish = resolve;
+    new Promise<boolean>((resolve) => {
+      finish = () => resolve(true);
     }),
   );
   renderPrompt();
