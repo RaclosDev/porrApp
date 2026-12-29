@@ -661,7 +661,7 @@ describe('cuadros', () => {
     },
   };
   type Row = [
-    sent: 'confirmado' | 'sin intentar' | 'sin respuesta',
+    sent: 'confirmado' | 'sin intentar' | 'sin respuesta' | 'ida y vuelta sin respuesta',
     server: 'X' | 'M' | 'XO',
     date: number | undefined,
     result: 'envía' | 'nada' | 'avisa',
@@ -677,6 +677,8 @@ describe('cuadros', () => {
     ['sin respuesta', 'X', 300, 'avisa'],
     ['sin respuesta', 'X', 150, 'envía'],
     ['sin respuesta', 'X', undefined, 'envía'],
+    // La vuelta a lo de antes también salió de aquí: no hay otro dispositivo.
+    ['ida y vuelta sin respuesta', 'X', 300, 'envía'],
   ];
   describe.each(['knockout', 'custom', 'zones'] as const)(
     '%s: quién manda al volver la red',
@@ -686,10 +688,10 @@ describe('cuadros', () => {
       const start = Date.now() - 1_000_000;
       const at = (seconds: number) => start + seconds * 1000;
       const data = { user: 'Ana', prediction: 'Ana', r16: [], ...M };
-      const draft = (sent: boolean) => ({
+      const draft = (...sent: object[]) => ({
         base: baseOf(kind, X),
         baseAt: at(100),
-        sent: sent ? [baseOf(kind, M)] : undefined,
+        sent: sent.length ? sent.map((one) => baseOf(kind, one)) : undefined,
         at: at(200),
         times: { '0.0': { at: at(200) } },
         picks: 'customRounds' in M ? M.customRounds : [],
@@ -720,7 +722,7 @@ describe('cuadros', () => {
           server(X, 100);
           await queryClient.fetchQuery(myPredictionsQuery(true));
           const stop = new QueryObserver(queryClient, myPredictionsQuery(true)).subscribe(() => {});
-          put(key, draft(false));
+          put(key, draft());
           vi.mocked(api.createPrediction).mockResolvedValueOnce({ chosenAt: at(205) } as never);
           vi.mocked(api.fetchMyPredictions)
             .mockClear()
@@ -736,7 +738,8 @@ describe('cuadros', () => {
           stop();
           vi.mocked(api.createPrediction).mockClear();
           onlineManager.setOnline(true);
-        } else put(key, draft(sent === 'sin respuesta'));
+        } else if (sent === 'sin intentar') put(key, draft());
+        else put(key, sent === 'sin respuesta' ? draft(M) : draft(M, X));
         server(kinds[kind][stored], date);
 
         await sendPendingDrafts();

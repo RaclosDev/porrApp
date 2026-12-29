@@ -46,7 +46,9 @@ export const undoneElsewhere = (
   baseAt !== undefined &&
   (saved ?? 0) > baseAt &&
   server === base &&
-  Boolean(sent?.some((one) => one !== base));
+  Boolean(sent?.length) &&
+  // Si la vuelta a lo de antes también salió de aquí, no hubo otro dispositivo.
+  !sent?.includes(base);
 
 /** Se eligió antes de lo guardado; si no se sabe la hora, no cuenta. */
 export const chosenBefore = (choice: Choice | undefined, saved: number | null | undefined) =>
