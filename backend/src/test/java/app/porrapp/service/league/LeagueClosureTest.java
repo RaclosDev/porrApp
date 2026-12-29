@@ -14,12 +14,15 @@ import app.porrapp.service.prediction.MatchSelectionService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -161,6 +164,52 @@ class LeagueClosureTest {
         // La final con un solo equipo no es un descanso: le falta el rival.
         assertThat(LeagueClosure.isFinished(edition(custom),
                 List.of(semi, bye, tie(custom, "bracket-2", false, false)), NOW)).isFalse();
+    }
+
+    /** Cuadro jugado entero, con los pases directos de la segunda ronda en adelante creados o no. */
+    private static List<Match> bracket(Competition custom, int firstRound, boolean withRests) {
+        List<Match> ties = new ArrayList<>();
+        int arriving = firstRound * 2;
+        for (int round = 1; arriving > 1; round++) {
+            for (int index = 0; index < arriving / 2; index++) ties.add(tie(custom, "bracket-" + round, true, true));
+            if (arriving % 2 == 1 && withRests) ties.add(tie(custom, "bracket-" + round, false, false));
+            arriving = (arriving + 1) / 2;
+        }
+        return ties;
+    }
+
+    @ParameterizedTest(name = "{0} cruces en la primera ronda")
+    @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 9, 12})
+    @DisplayName("Un cuadro personalizado termina con su final, aunque no se hayan creado los pases directos")
+    void aRestNobodyCreatedDoesNotKeepACustomBracketOpen(int firstRound) {
+        Competition custom = Competition.builder().id(9L).formatType("TOURNAMENT")
+                .ownerLeague(League.builder().id(1L).build()).build();
+        List<Match> played = bracket(custom, firstRound, false);
+
+        assertThat(LeagueClosure.isFinished(edition(custom), played, NOW)).isTrue();
+        assertThat(LeagueClosure.isFinished(edition(custom), bracket(custom, firstRound, true), NOW)).isTrue();
+        // Sin la final creada, o creada y sin jugar, sigue abierto.
+        List<Match> beforeFinal = played.subList(0, played.size() - 1);
+        assertThat(LeagueClosure.isFinished(edition(custom), beforeFinal, NOW)).isFalse();
+        List<Match> finalPending = new ArrayList<>(beforeFinal);
+        finalPending.add(tie(custom, played.getLast().getRound(), false, true));
+        assertThat(LeagueClosure.isFinished(edition(custom), finalPending, NOW)).isFalse();
+    }
+
+    @ParameterizedTest(name = "{0} cruces en la primera ronda")
+    @ValueSource(ints = {3, 4, 5, 6, 7, 9, 12})
+    @DisplayName("Con un cruce de verdad por crear, un cuadro personalizado sigue abierto aunque se juegue la final")
+    void aMissingTieKeepsACustomBracketOpen(int firstRound) {
+        Competition custom = Competition.builder().id(9L).formatType("TOURNAMENT")
+                .ownerLeague(League.builder().id(1L).build()).build();
+        for (boolean withRests : new boolean[]{true, false}) {
+            List<Match> ties = bracket(custom, firstRound, withRests);
+            for (Match missing : ties) {
+                if ("bracket-1".equals(missing.getRound()) || missing.getAwayTeam() == null) continue;
+                assertThat(LeagueClosure.isFinished(edition(custom),
+                        ties.stream().filter(match -> match != missing).toList(), NOW)).isFalse();
+            }
+        }
     }
 
     @Test
