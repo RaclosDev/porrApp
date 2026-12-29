@@ -306,7 +306,7 @@ export default function FixtureCard({
           </strong>
         </p>
       )}
-      {fixture.ownMove && <p className="md-match-note">Cerrado para ti: moviste este partido.</p>}
+      {fixture.ownMove && <p className="md-match-note">{fixture.lockReason}.</p>}
       {fixture.awaitingTeams && !fixture.finished && (
         <p className="md-match-note">
           {fixture.lockReason ?? 'Se abre cuando se conozcan los dos equipos'}

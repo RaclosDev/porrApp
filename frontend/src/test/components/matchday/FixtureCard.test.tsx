@@ -99,8 +99,14 @@ describe('FixtureCard', () => {
   });
 
   it('dice a la vista por qué está cerrado solo para quien movió el partido', () => {
-    renderCard({ locked: true, ownMove: true, lockReason: 'Moviste la fecha' });
-    expect(screen.getByText('Cerrado para ti: moviste este partido.')).toBeInTheDocument();
+    renderCard({
+      locked: true,
+      ownMove: true,
+      lockReason: 'Cerrado para ti: cambiaste un partido de este día',
+    });
+    expect(
+      screen.getByText('Cerrado para ti: cambiaste un partido de este día.'),
+    ).toBeInTheDocument();
   });
 
   it('deja cerrado hasta conocer los dos equipos un partido con un rival por definir', () => {
