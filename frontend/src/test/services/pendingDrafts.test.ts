@@ -17,7 +17,7 @@ import { useAppStore } from '../../store/useAppStore';
 
 vi.mock('../../services/api');
 vi.mock('react-hot-toast', () => ({
-  default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
+  default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }),
 }));
 
 const sign = (value: string) => ({ homeScore: '', awayScore: '', sign: value });
@@ -175,6 +175,7 @@ describe('envío de lo pendiente al abrir la app', () => {
     expect(sent.map(([, items]) => items.map((item) => item.matchId))).toEqual([[2, 3], [3]]);
     expect(get('draft_matchday_u2_g60')).toBeNull();
     expect(vi.mocked(toast.error).mock.calls).toEqual([[text]]);
+    expect(toast.dismiss).toHaveBeenCalledWith('survivor-undo');
   });
 
   it('superviviente ya eliminado: lo pendiente se quita y se dice', async () => {
