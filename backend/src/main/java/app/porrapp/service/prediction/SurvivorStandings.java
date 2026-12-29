@@ -9,6 +9,7 @@ import app.porrapp.repository.MembershipRepository;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -43,6 +44,12 @@ final class SurvivorStandings {
         }
         return SurvivorRules.standing(picks, calendar, startAt, now, SurvivorRules.Settings.of(edition),
                 locks.computeIfAbsent(edition, key -> SurvivorRules.locks(key, calendar)));
+    }
+
+    /** El siguiente cierre de las ligas miradas: hasta entonces nadie más cae por no elegir. Null si no queda ninguno. */
+    Instant nextLock() {
+        return locks.values().stream().flatMap(times -> times.values().stream()).filter(lock -> lock.isAfter(now))
+                .min(Comparator.naturalOrder()).orElse(null);
     }
 
     private Map<Long, Instant> joinedAt(Long leagueId) {

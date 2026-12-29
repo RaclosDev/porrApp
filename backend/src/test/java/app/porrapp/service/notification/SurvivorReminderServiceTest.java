@@ -22,6 +22,8 @@ import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.util.AppTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -152,9 +154,10 @@ class SurvivorReminderServiceTest {
         assertThat(service.findPending(NOW)).isEmpty();
     }
 
-    @Test
-    void doesNotRemindAboutARoundThatBeganClosingBeforeJoining() {
-        edition.setLockMode(PredictionLockMode.PER_DAY);
+    @ParameterizedTest
+    @EnumSource(value = PredictionLockMode.class, names = {"PER_DAY", "PER_MATCH"})
+    void doesNotRemindAboutARoundThatBeganClosingBeforeJoining(PredictionLockMode mode) {
+        edition.setLockMode(mode);
         edition.setLockOffsetMinutes((int) Duration.between(NOW, FRIDAY_NIGHT).toMinutes() + 60);
         Membership late = member(ana);
         late.setJoinedAt(NOW.minus(10, ChronoUnit.MINUTES));

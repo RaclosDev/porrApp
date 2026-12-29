@@ -1,4 +1,5 @@
 import { longDay, parseIsoDay } from '../../utils/format';
+import { toMadridLocal } from '../../utils/madridTime';
 import type {
   BoardEntry,
   BoardMatch,
@@ -256,6 +257,9 @@ export function leaguePointsSummary(rules: BoardRules, sheet: BoardSheet): strin
   if (rules.attendancePoint) parts.push('+1 por jugar');
   return parts.join(' · ');
 }
+
+/** El día de juego de ahora, como en el servidor: hasta las 6:00 de Madrid sigue siendo la noche anterior. */
+export const boardToday = () => toMadridLocal(Date.now() - 6 * 3_600_000).slice(0, 10);
 
 /** «viernes, 5 de diciembre» a partir de «2026-12-05»; con su año si es de uno anterior. */
 export function formatDay(day: string | null | undefined): string {

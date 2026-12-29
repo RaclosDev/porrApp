@@ -49,6 +49,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -166,6 +167,9 @@ class EndpointQueryCountTest {
         assertThat(recalculated).as("clasificación recalculada").isLessThanOrEqualTo(8 + MEMBERS);
         assertThat(stored).as("clasificación con puntos guardados").isLessThanOrEqualTo(7);
         assertThat(byMatchday).as("puntos por jornada").isLessThanOrEqualTo(7);
+        // Cada clasificación con su propia caducidad: la de superviviente acaba en el siguiente cierre.
+        assertThat(((CaffeineCache) cacheManager.getCache("leaderboard")).getNativeCache().policy().expireVariably())
+                .isPresent();
     }
 
     @Test

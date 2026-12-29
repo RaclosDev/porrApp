@@ -411,6 +411,17 @@ describe('hoja de una partida', () => {
     expect(sheet.deleteMatch).toHaveBeenCalled();
   });
 
+  it('«Compartir» con doble toque comparte una sola vez', () => {
+    const sheet = actions();
+    render(<MatchSheet match={finished(match('ROUND_POINTS'))} names={names} actions={sheet} />);
+    const share = screen.getByRole('button', { name: 'Compartir' });
+    for (let i = 0; i < 2; i++) {
+      fireEvent.pointerDown(share);
+      fireEvent.click(share, { detail: i + 1 });
+    }
+    expect(sheet.share).toHaveBeenCalledTimes(1);
+  });
+
   it('sin acciones es de solo lectura (quien mira sin cuenta)', () => {
     render(<MatchSheet match={match('ROUND_POINTS')} names={names} />);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

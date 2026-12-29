@@ -1,5 +1,6 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
+  boardToday,
   leadersText,
   nameMap,
   podiumSteps,
@@ -72,4 +73,17 @@ it('el verbo va con cuántos ganan', () => {
       names,
     ),
   ).toBe('Ganan Ana y Jokin');
+});
+
+it('hasta las 6:00 de Madrid sigue siendo el día de la noche anterior, como en el servidor', () => {
+  vi.useFakeTimers();
+  const at = (utc: string) => {
+    vi.setSystemTime(new Date(utc));
+    return boardToday();
+  };
+  expect(at('2026-12-29T04:59:00Z')).toBe('2026-12-28');
+  expect(at('2026-12-29T05:00:00Z')).toBe('2026-12-29');
+  expect(at('2026-07-01T03:59:00Z')).toBe('2026-06-30');
+  expect(at('2026-07-01T04:00:00Z')).toBe('2026-07-01');
+  vi.useRealTimers();
 });

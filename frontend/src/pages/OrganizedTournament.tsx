@@ -24,6 +24,7 @@ import { useSlideDirection } from '../hooks/useSlideDirection';
 import { useFlip } from '../hooks/useFlip';
 import { useCopiedFlag } from '../hooks/useCopiedFlag';
 import { celebrate } from '../utils/celebrate';
+import { ignoreDoubleTap } from '../utils/ignoreDoubleTap';
 import '../styles/organized-tournament.css';
 import Field from '../components/Field';
 
@@ -34,6 +35,16 @@ function knockoutWinner(t: OrganizedTournamentData) {
   const lastRound = Math.max(...t.matches.map((m) => m.round));
   const final = t.matches.find((m) => m.round === lastRound);
   return final?.outcome === 'HOME' ? final.homeId : final?.outcome === 'AWAY' ? final.awayId : null;
+}
+
+/** Cabecera de la tabla: corta en el móvil, para que quepa el nombre de cada participante. */
+function ShortHead({ full, short }: { full: string; short: string }) {
+  return (
+    <th scope="col" aria-label={full}>
+      <span className="tournament-head-full">{full}</span>
+      <span className="tournament-head-short">{short}</span>
+    </th>
+  );
 }
 
 export default function OrganizedTournament({ publicView = false }: { publicView?: boolean }) {
@@ -230,7 +241,11 @@ export default function OrganizedTournament({ publicView = false }: { publicView
             <button
               className="glass-btn"
               disabled={busy}
-              onClick={() => void update('publication', 'PUT', { published: !t.published })}
+              onClick={(event) => {
+                // El segundo toque la dejaría como estaba.
+                ignoreDoubleTap(event);
+                void update('publication', 'PUT', { published: !t.published });
+              }}
             >
               {t.published ? 'Retirar publicación' : 'Publicar torneo'}
             </button>
@@ -412,15 +427,15 @@ export default function OrganizedTournament({ publicView = false }: { publicView
                 <table>
                   <thead>
                     <tr>
-                      <th scope="col">Pos.</th>
+                      <ShortHead full="Pos." short="#" />
                       <th scope="col">Participante</th>
                       <th scope="col">PJ</th>
                       <th scope="col">G</th>
                       <th scope="col">E</th>
                       <th scope="col">P</th>
-                      <th scope="col">Favor</th>
-                      <th scope="col">Contra</th>
-                      <th scope="col">Puntos</th>
+                      <ShortHead full="Favor" short="Fav" />
+                      <ShortHead full="Contra" short="Con" />
+                      <ShortHead full="Puntos" short="Pts" />
                     </tr>
                   </thead>
                   <tbody ref={standingsRef}>
