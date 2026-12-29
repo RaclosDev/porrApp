@@ -278,6 +278,8 @@ interface RequestOptions {
   fallbackError?: string | ((status: number) => string | false);
   /** Cabeceras adicionales (p. ej. `Idempotency-Key`). */
   headers?: Record<string, string>;
+  /** La petición sigue aunque se cierre la app. */
+  keepalive?: boolean;
 }
 
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -305,6 +307,7 @@ async function send(
     json,
     form,
     signal,
+    keepalive,
     timeoutMs = form ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS,
   } = options;
   const headers: Record<string, string> = { ...options.headers };
@@ -317,6 +320,7 @@ async function send(
       headers,
       body: form ?? (json !== undefined ? JSON.stringify(json) : undefined),
       signal: requestSignal(signal, timeoutMs),
+      keepalive,
     });
     noteServerDate(res.headers?.get('date'));
     return res;

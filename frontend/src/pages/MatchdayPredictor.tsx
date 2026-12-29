@@ -27,7 +27,6 @@ import { useSlideDirection } from '../hooks/useSlideDirection';
 import { useRequestedGroup } from '../hooks/useRequestedGroup';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
 import type { LeagueKind } from '../context/leagueKind';
-import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
 import { useScrollToPending } from '../hooks/useScrollToPending';
 import { matchDayLabel, survivorUsedTeams, type StatusFilter } from '../utils/matchday';
 
@@ -167,6 +166,7 @@ function MatchdayLeague() {
         eliminated={md.survivor?.eliminated}
         unavailable={md.isError && md.fixtures.length === 0}
         unsent={md.unsent}
+        paused={md.paused}
         discardedNotice={md.discardedNotice}
         onDismissDiscarded={md.dismissDiscarded}
         saveStatus={md.saveStatus}
@@ -179,9 +179,7 @@ function MatchdayLeague() {
           status={survivorStatus}
           loading={focus ? focusSurvivor.isLoading : md.survivorLoading}
           name={focus?.name}
-          weeks={
-            activeCompetitionExternalId === 'nfl' || isNbaRegularSeason(activeCompetitionExternalId)
-          }
+          weeks={md.weeks}
         />
       )}
 

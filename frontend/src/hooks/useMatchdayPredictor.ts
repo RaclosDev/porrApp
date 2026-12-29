@@ -14,6 +14,7 @@ import { useOnline } from '../services/connection';
 import { draftInFlight, ownDraft, trackDraft } from '../services/pendingDrafts';
 import { leaderboardMatchdaysQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
+import { serverNow } from '../services/serverClock';
 import type {
   MatchdayFixture,
   MatchdayPredictionInput,
@@ -62,6 +63,7 @@ import {
 } from '../utils/unsentMatchday';
 import { keepRound, keptRound } from '../utils/keptRound';
 import { wantsPending } from '../utils/toPending';
+import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
 import { MATCH_KINDS } from '../context/leagueKind';
 import { safeLocal } from '../services/safeStorage';
 
@@ -76,8 +78,39 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 /** El servidor no admite lo enviado tal cual: repetirlo no sirve. */
 const REJECTED = new Set([400, 404, 409]);
 
+/** Los toques seguidos se envían juntos: al parar esto… */
+const SAVE_PAUSE_MS = 700;
+/** …y, si no se para, cada tanto. Es también lo que se espera sin toques para volver a pedir la jornada y el ranking. */
+const SAVE_EVERY_MS = 3_000;
+/** Si el partido se cierra antes de esto, se envía ya. */
+const CLOSING_MS = 10_000;
+/** Con «demasiadas peticiones», lo que se espera para volver a probar. */
+const LIMITED_MS = 20_000;
+
 /** Cuántas jornadas se miran por delante al llegar desde «Predecir». */
 const MAX_SEEK = 3;
+
+/** Toques a la espera de enviarse juntos. */
+interface Pause {
+  timer: ReturnType<typeof setTimeout> | undefined;
+  /** El primero que espera, o 0. */
+  since: number;
+  /** El último envío. */
+  sentAt: number;
+  /** El servidor ha contestado «demasiadas peticiones». */
+  limited: boolean;
+}
+
+/** Cuánto espera un toque: a que se pare un momento, sin enviar más de una vez cada {@link SAVE_EVERY_MS}. */
+function nextWait(pause: Pause): number {
+  const now = Date.now();
+  pause.since ||= now;
+  if (pause.limited) return pause.sentAt + LIMITED_MS - now;
+  return Math.min(
+    Math.max(SAVE_PAUSE_MS, pause.sentAt + SAVE_EVERY_MS - now),
+    pause.since + SAVE_EVERY_MS - now,
+  );
+}
 
 const NOTHING_LOST = { count: 0, removed: 0 };
 const EMPTY_FIXTURES: MatchdayFixture[] = [];
@@ -100,7 +133,11 @@ const requestedRoundIn = (state: unknown): string | null =>
  */
 export function useMatchdayPredictor() {
   const { activeGroupId, userId, userName, isAuthenticated } = useSession();
-  const { activeGroupIsLocked, activeGroupPoolFormat, leagueKind } = useActiveLeague();
+  const { activeGroupIsLocked, activeGroupPoolFormat, activeCompetitionExternalId, leagueKind } =
+    useActiveLeague();
+  // NFL y NBA se juegan por semanas («Semana 9»), no por jornadas.
+  const weeks =
+    activeCompetitionExternalId === 'nfl' || isNbaRegularSeason(activeCompetitionExternalId);
 
   const isMatchDay = MATCH_KINDS[leagueKind];
 
@@ -151,15 +188,30 @@ export function useMatchdayPredictor() {
   const mountedRef = useRef(true);
   /** El `resume` del último pintado, para quien espera a que acabe otro envío. */
   const resendRef = useRef(() => {});
+  const reloadRef = useRef(() => {});
+  const sendNowRef = useRef(() => {});
   const online = useOnline();
   // El borrador es de cada usuario: en un dispositivo compartido no se ve el de otro.
   const draftUser = userId || userName;
   const storageKey = draftKey('matchday', activeGroupId, draftUser);
 
+  const pause = useRef<Pause>({ timer: undefined, since: 0, sentAt: 0, limited: false });
+  const [paused, setPaused] = useState(false);
+  /** Lo guardado cambia la jornada, el ranking y los resúmenes, que aún no se han vuelto a pedir. */
+  const reload = useRef({
+    timer: undefined as ReturnType<typeof setTimeout> | undefined,
+    due: false,
+  });
+
   useEffect(() => {
     mountedRef.current = true;
+    const [saving, reloading] = [pause.current, reload.current];
     return () => {
       mountedRef.current = false;
+      // Lo que estaba a la espera lo envía ahora `pendingDrafts`, al soltar el borrador.
+      clearTimeout(saving.timer);
+      saving.timer = undefined;
+      if (reloading.due) reloadRef.current();
     };
   }, []);
 
@@ -328,20 +380,21 @@ export function useMatchdayPredictor() {
       const rest = withoutSaved(readStored(), items);
       // Superviviente: los huecos que dejó cambiar de partido ya están en el servidor.
       persistDraft(isSurvivor && unsentCount(rest) === 0 ? {} : rest);
+      pause.current.limited = false;
       setSaveErrorMsg('');
-      setSaveStatus('saved');
+      setSaveStatus(unsentCount(rest) === 0 ? 'saved' : 'idle');
       // Más de las que caben en un envío: el resto sale al acabar este.
       if (items.length === MAX_PER_REQUEST && unsentCount(rest) > 0) queuedRef.current = true;
+      reload.current.due = true;
       // Una petición de antes de guardar llegaría sin esta predicción: se corta y se pide otra.
+      const cut = queryClient.isFetching({ queryKey: queryKeys.matchdayFixtures(groupId) }) > 0;
       await queryClient.cancelQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
       queryClient.setQueriesData(
         { queryKey: queryKeys.matchdayFixtures(groupId) },
         withSent(items),
       );
-      queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
-      // Lo que falta, en Inicio y en Mis ligas.
-      queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() });
+      // En superviviente, qué elección ha sustituido lo dice el servidor.
+      if (cut || isSurvivor) void refreshFixtures();
     },
     onError: async (err) => {
       if (isApiError(err) && REJECTED.has(err.status) && (await dropClosed())) {
@@ -349,6 +402,7 @@ export function useMatchdayPredictor() {
         queuedRef.current = true;
         return;
       }
+      if (waitForQuota(err)) return;
       showSaveError(err);
       // Sin respuesta no se sabe si llegó a guardarse: lo dirán los partidos.
       if (isApiError(err, 0)) void refreshFixtures();
@@ -358,9 +412,80 @@ export function useMatchdayPredictor() {
       if (queuedRef.current) {
         queuedRef.current = false;
         saveDraft();
-      }
+      } else scheduleReload();
     },
   });
+
+  /** Vuelve a pedir lo que cambia al guardar. */
+  function reloadSaved() {
+    clearTimeout(reload.current.timer);
+    reload.current.due = false;
+    void refreshFixtures();
+    queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(activeGroupId) });
+    // Lo que falta, en Inicio y en Mis ligas.
+    queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() });
+  }
+
+  /** Una sola vez, cuando se deja de tocar; fuera de la pantalla, ya. */
+  function scheduleReload() {
+    if (!reload.current.due) return;
+    clearTimeout(reload.current.timer);
+    if (mountedRef.current)
+      reload.current.timer = setTimeout(() => reloadRef.current(), SAVE_EVERY_MS);
+    else reloadSaved();
+  }
+
+  /** Lo que falta para enviar sin que se cierre antes ninguno de los partidos pendientes. */
+  function untilClosing(): number {
+    const now = serverNow() ?? Date.now();
+    const waiting = new Set(unsentIds(readStored()));
+    const closings = fixtures
+      .filter((f) => !f.locked && f.lockAt && waiting.has(String(f.matchId)))
+      .map((f) => Date.parse(f.lockAt as string) - now - CLOSING_MS);
+    return Math.min(...closings);
+  }
+
+  function sendAfter(ms: number) {
+    clearTimeout(pause.current.timer);
+    pause.current.timer = setTimeout(() => sendNowRef.current(), ms);
+    // Esperando a que pase el límite ya no es una pausa: sale «Sin enviar».
+    setPaused(ms <= SAVE_EVERY_MS);
+  }
+
+  /** Envía ya lo que esperaba a que se dejara de tocar. */
+  function sendNow() {
+    clearTimeout(pause.current.timer);
+    pause.current.timer = undefined;
+    pause.current.since = 0;
+    setPaused(false);
+    // Tras una espera larga se mira antes qué ha cambiado en otro dispositivo.
+    if (pause.current.limited) void resume();
+    else saveDraft();
+  }
+
+  /** Guarda lo que se acaba de tocar, junto con los toques que le sigan. */
+  function queueSave() {
+    clearTimeout(reload.current.timer);
+    const ms = Math.min(nextWait(pause.current), untilClosing());
+    if (ms <= 0 || !onlineManager.isOnline()) {
+      sendNow();
+      return;
+    }
+    setSaveStatus((status) => (status === 'saved' ? 'idle' : status));
+    sendAfter(ms);
+  }
+
+  /** «Demasiadas peticiones»: no hay nada que corregir ni que pulsar, se vuelve a probar solo. */
+  function waitForQuota(error: unknown): boolean {
+    if (!isApiError(error, 429)) return false;
+    pause.current.limited = true;
+    pause.current.sentAt = Date.now();
+    setSaveErrorMsg('');
+    setSaveStatus('idle');
+    if (mountedRef.current)
+      sendAfter(Math.max(SAVE_EVERY_MS + 1, Math.min(LIMITED_MS, untilClosing())));
+    return true;
+  }
 
   /**
    * El servidor rechaza el envío entero por un solo partido cerrado (o que ya no está en la liga), y
@@ -423,12 +548,10 @@ export function useMatchdayPredictor() {
     queuedRef.current = false;
     if (!mountedRef.current) return;
     if (!failure) saveDraft();
-    else {
-      showSaveError(failure);
-    }
+    else if (!waitForQuota(failure)) showSaveError(failure);
   }
 
-  const slow = useSlow(unsent.length > 0);
+  const slow = useSlow(unsent.length > 0 && !paused);
 
   // «Guardado» se queda 3 s y vuelve a desaparecer.
   useEffect(() => {
@@ -487,22 +610,38 @@ export function useMatchdayPredictor() {
       setSaveStatus((status) => (status === 'saved' ? status : 'idle'));
       // Con una respuesta en camino, repintar con la anterior quitaría lo que se acaba de guardar.
       syncDraft(queryClient.isFetching({ queryKey: fixturesKey, exact: true }) === 0);
+      scheduleReload();
       return;
     }
     inFlightRef.current = true;
+    pause.current.sentAt = Date.now();
     setSaveStatus('saving');
     saveMutation.mutate({ groupId: activeGroupId, items });
   }
 
   // Lo que quedó sin guardar (sin conexión, o se cerró la app a medias) se envía al llegar los
   // partidos y al volver la red. Va después del efecto que mezcla el borrador, así que ya lo tiene al día.
-  const resumeSave = useEffectEvent(() => void resume());
+  const resumeSave = useEffectEvent(() => {
+    // Con toques a la espera, lo pendiente ya sale con ellos.
+    if (pause.current.timer === undefined) void resume();
+  });
   useEffect(() => {
+    reloadRef.current = reloadSaved;
+    sendNowRef.current = sendNow;
     resendRef.current = () => (unsentCount(readStored()) > 0 ? void resume() : saveDraft());
   });
   useEffect(() => {
     if (online && !provisional && serverFixtures.length > 0) resumeSave();
   }, [serverFixtures, provisional, online]);
+
+  // Al ocultar o cerrar la app no se espera a que se deje de tocar.
+  useEffect(() => {
+    const onHidden = () => {
+      if (document.hidden && pause.current.timer !== undefined) sendNowRef.current();
+    };
+    document.addEventListener('visibilitychange', onHidden);
+    return () => document.removeEventListener('visibilitychange', onHidden);
+  }, []);
 
   /** Tenis (ganador y sets) o marcador de fútbol: se guarda al momento, como un signo. */
   const handleScorePick = (matchId: number, prediction: DraftPrediction) => {
@@ -511,17 +650,17 @@ export function useMatchdayPredictor() {
       return;
     }
     updatePrediction(matchId, prediction);
-    saveDraft();
+    queueSave();
   };
 
-  /** Elegir un signo lo guarda al momento: no hay botón de guardar. */
+  /** Elegir un signo lo guarda: no hay botón de guardar. */
   const handleQuickSign = (matchId: number, sign: MatchSign) => {
     if (!isAuthenticated) {
       toast.error('Inicia sesión para guardar tus predicciones.');
       return;
     }
     updatePrediction(matchId, withSign(sign));
-    saveDraft();
+    queueSave();
   };
 
   /** Pelea de la UFC: ganador, método y asalto se guardan al momento, como un signo. */
@@ -531,7 +670,7 @@ export function useMatchdayPredictor() {
       return;
     }
     updatePrediction(matchId, pick);
-    saveDraft();
+    queueSave();
   };
 
   /**
@@ -564,16 +703,16 @@ export function useMatchdayPredictor() {
     keepShown(matchId);
     persistDraft(editDraft(stored, fixtures, { ...cleared, [matchId]: picked }));
     setLocalPredictions((previous) => ({ ...previous, ...cleared, [matchId]: picked }));
-    saveDraft();
+    queueSave();
     if (Object.keys(before).length === 0) return;
     const previousPick = current(matchId);
     undoToast(
-      'Solo vale una elección por jornada: se ha quitado la anterior.',
+      `Solo vale una elección por ${weeks ? 'semana' : 'jornada'}: se ha quitado la anterior.`,
       () => {
         const restored: Draft = { ...before, [matchId]: previousPick };
         persistDraft(editDraft(readStored(), fixtures, restored));
         setLocalPredictions((previous) => ({ ...previous, ...restored }));
-        saveDraft();
+        queueSave();
       },
       { id: SURVIVOR_UNDO, undoneMessage: 'Vuelve tu elección anterior' },
     );
@@ -731,10 +870,13 @@ export function useMatchdayPredictor() {
     handleQuickSign,
     handleFightPick,
     handleScorePick,
-    retrySave: saveDraft,
+    retrySave: sendNow,
     saveStatus,
     saveErrorMsg,
     unsent: unsent.length,
+    weeks,
+    /** Lo elegido espera a que se deje de tocar para enviarse. */
+    paused,
     /** Lo elegido aún no lo ha confirmado el servidor. */
     pending: (matchId: number) => unsent.includes(String(matchId)),
     /** Y no por ir de camino: no hay red, el guardado ha fallado o tarda demasiado. */

@@ -3,6 +3,7 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  LEAGUE_RELOAD_EVERY_MS,
   INVALIDATION_JITTER_MS,
   reconnectDelay,
   RESUME_CHECK_MS,
@@ -212,6 +213,29 @@ describe('useWebSocket', () => {
     expect(invalidated).not.toContainEqual(['matches']);
     expect(invalidated).not.toContainEqual(['tournamentStandings']);
     expect(invalidated).not.toContainEqual(['tournamentOfficialBracket']);
+  });
+
+  it('muchos LEAGUE_UPDATED seguidos recargan la liga una vez cada diez segundos', () => {
+    renderHook(() => useWebSocket(client));
+    const reloads = () => invalidated.filter((key) => key[0] === 'leaderboard').length;
+    send({ type: 'LEAGUE_UPDATED', leagueId: 10 });
+    act(() => vi.advanceTimersByTime(FLUSH_MS));
+    expect(reloads()).toBe(1);
+
+    for (let i = 0; i < 20; i++) {
+      send({ type: 'LEAGUE_UPDATED', leagueId: 10 });
+      act(() => vi.advanceTimersByTime(2_000));
+    }
+    act(() => vi.advanceTimersByTime(LEAGUE_RELOAD_EVERY_MS));
+    expect(reloads()).toBeLessThanOrEqual(6);
+    // El último aviso también cuenta, y los resultados no esperan.
+    const before = reloads();
+    send({ type: 'LEAGUE_UPDATED', leagueId: 10 });
+    send({ type: 'DATA_UPDATED' });
+    act(() => vi.advanceTimersByTime(FLUSH_MS));
+    expect(invalidated).toContainEqual(['matches']);
+    act(() => vi.advanceTimersByTime(LEAGUE_RELOAD_EVERY_MS));
+    expect(reloads()).toBeGreaterThan(before);
   });
 
   it('LEAGUE_UPDATED de una competición propia refresca también sus equipos y su tabla', () => {
