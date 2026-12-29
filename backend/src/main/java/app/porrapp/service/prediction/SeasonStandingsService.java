@@ -109,12 +109,15 @@ public class SeasonStandingsService {
             throw BusinessException.notFound("Esta liga no predice la clasificación");
         }
         Instant lockAt = lockAt(edition);
+        Map<Long, String> finalZones = new HashMap<>();
+        frozen(edition.getCompetition().getId()).forEach(row -> finalZones.put(row.getId().getTeamId(), row.getZoneKey()));
         List<SeasonStandingsPickerDTO.Table> tables = tables(edition.getCompetition()).entrySet().stream()
                 .map(table -> {
                     int size = table.getValue().size();
                     List<SeasonStandingsPickerDTO.Team> teams = table.getValue().stream()
                             .map(row -> new SeasonStandingsPickerDTO.Team(row.getTeamId(), row.getTeamName(),
-                                    row.getTeamShortName(), row.getTeamLogo(), row.getRank()))
+                                    row.getTeamShortName(), row.getTeamLogo(), row.getRank(),
+                                    finalZones.get(row.getTeamId())))
                             .toList();
                     List<SeasonStandingsPickerDTO.Zone> zones = format.pickedZones().stream()
                             .map(zone -> zone(zone, size)).toList();

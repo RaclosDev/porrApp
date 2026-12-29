@@ -155,6 +155,20 @@ class SeasonStandingsServiceTest {
     }
 
     @Test
+    @DisplayName("Terminada la fase regular, la pantalla dice en qué zona acabó cada equipo; antes, no")
+    void pickerTellsWhereEachTeamFinished() {
+        SeasonStandingRepository frozen = mock(SeasonStandingRepository.class);
+        var closed = new SeasonStandingsService(competitionService, frozen, matchRepository);
+        assertNull(closed.picker(edition, FIRST_MATCH).tables().get(0).teams().get(0).finalZone());
+
+        when(frozen.findByIdCompetitionId(COMPETITION_ID)).thenReturn(frozen(6));
+        var teams = closed.picker(edition, FIRST_MATCH).tables().get(0).teams();
+        assertEquals(List.of("direct", "direct", "playoff", "playoff", "out", "out"),
+                teams.subList(0, 6).stream().map(team -> team.finalZone()).toList());
+        assertNull(teams.get(6).finalZone());
+    }
+
+    @Test
     @DisplayName("Puntúa cada equipo en su zona y la zona deducida solo con la tabla completa")
     void scoresTeamsInTheirZone() {
         List<SeasonStanding> frozen = frozen(6);

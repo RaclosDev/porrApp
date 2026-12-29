@@ -321,6 +321,16 @@ class SurvivorModeTest {
         }
 
         @Test
+        void aTeamWhoseMatchWasCancelledCanBePickedAgain() {
+            Match cancelled = match(401, "Jornada 4", BETIS, MADRID, Instant.now().minus(5, ChronoUnit.DAYS));
+            cancelled.setStatus(MatchStatusNormalized.CANCELLED);
+            existing(pick(prediction, cancelled, "2"));
+
+            assertEquals(1, save(501, "1"));
+            assertTrue(service.getSurvivorStatus("p@test.com", 10L).picks().get(0).cancelled());
+        }
+
+        @Test
         void inTheNflTheRepeatedTeamMessageSpeaksOfWeeks() {
             Match week4 = played(401, "Semana 4", BETIS, MADRID, 0, 2, Instant.now().minus(5, ChronoUnit.DAYS));
             existing(pick(prediction, week4, "2"));

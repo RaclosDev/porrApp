@@ -50,6 +50,7 @@ public class DefaultScoringStrategy implements ScoringStrategy {
             List<String> pTeams = ctx.part().getGroups().get(g);
             List<String> oTeams = (ctx.off() != null && ctx.off().getGroups() != null) ? ctx.off().getGroups().get(g) : null;
             List<String> vTeams = ctx.orderedTeamsPerGroup() != null ? ctx.orderedTeamsPerGroup().get(g) : null;
+            boolean started = started(g, ctx.officialPoints());
 
             String p1 = getSafeTeam(pTeams, 0);
             String p2 = getSafeTeam(pTeams, 1);
@@ -63,19 +64,16 @@ public class DefaultScoringStrategy implements ScoringStrategy {
             String v2 = getSafeTeam(vTeams, 1);
             String v3 = getSafeTeam(vTeams, 2);
 
-            String actualO1 = (o1 != null && !o1.contains("º")) ? o1 : v1;
-            String actualO2 = (o2 != null && !o2.contains("º")) ? o2 : v2;
-            String actualO3 = (o3 != null && !o3.contains("º")) ? o3 : v3;
+            // Antes del primer partido del grupo su orden es el de salida: ni clasifica ni da puestos.
+            String actualO1 = !started ? null : (o1 != null && !o1.contains("º")) ? o1 : v1;
+            String actualO2 = !started ? null : (o2 != null && !o2.contains("º")) ? o2 : v2;
+            String actualO3 = !started ? null : (o3 != null && !o3.contains("º")) ? o3 : v3;
 
-            boolean p1Played = hasPlayed(p1, ctx.officialPoints(), g);
-            boolean p2Played = hasPlayed(p2, ctx.officialPoints(), g);
-            boolean p3Played = hasPlayed(p3, ctx.officialPoints(), g);
-
-            boolean p1Passed = isPassed(p1, actualO1, actualO2, ctx.off(), ctx.bestVirtualThirds(), p1Played);
-            boolean p2Passed = isPassed(p2, actualO1, actualO2, ctx.off(), ctx.bestVirtualThirds(), p2Played);
+            boolean p1Passed = started && isPassed(p1, actualO1, actualO2, ctx.off(), ctx.bestVirtualThirds());
+            boolean p2Passed = started && isPassed(p2, actualO1, actualO2, ctx.off(), ctx.bestVirtualThirds());
 
             boolean p3Selected = ctx.part().getThirds() != null && ctx.part().getThirds().contains(p3);
-            boolean p3ActuallyPassed = isPassed(p3, actualO1, actualO2, ctx.off(), ctx.bestVirtualThirds(), p3Played);
+            boolean p3ActuallyPassed = started && isPassed(p3, actualO1, actualO2, ctx.off(), ctx.bestVirtualThirds());
             boolean p3Passed = p3Selected && p3ActuallyPassed;
 
             boolean p1Exact = actualO1 != null && actualO1.equals(p1);
@@ -186,7 +184,7 @@ public class DefaultScoringStrategy implements ScoringStrategy {
         score.getLog().add(ParticipantScoreDTO.LogEntry.builder().stage(stage).amount(amount).msg(msg).build());
     }
 
-    private boolean isPassed(String team, String actualO1, String actualO2, PredictionDataDTO off, List<String> bestVirtualThirds, boolean hasPlayed) {
+    private boolean isPassed(String team, String actualO1, String actualO2, PredictionDataDTO off, List<String> bestVirtualThirds) {
         if (team == null) return false;
         if (actualO1 != null && actualO1.equals(team)) return true;
         if (actualO2 != null && actualO2.equals(team)) return true;
@@ -202,12 +200,10 @@ public class DefaultScoringStrategy implements ScoringStrategy {
         return false;
     }
 
-    private boolean hasPlayed(String team, Map<String, Map<String, Map<String, Integer>>> officialPoints, String group) {
-        if (team == null || officialPoints == null) return false;
-        String safeName = team.replaceAll("[.#$\\[\\]]", "");
-        if (officialPoints.containsKey(group) && officialPoints.get(group).containsKey(safeName)) {
-            return officialPoints.get(group).get(safeName).getOrDefault("mp", 0) > 0;
-        }
-        return false;
+    /** Algún equipo del grupo ha jugado ya; sin datos de partidos jugados se da por empezado. */
+    private static boolean started(String group, Map<String, Map<String, Map<String, Integer>>> officialPoints) {
+        Map<String, Map<String, Integer>> teams = officialPoints != null ? officialPoints.get(group) : null;
+        return teams == null || teams.isEmpty()
+                || teams.values().stream().anyMatch(stats -> stats.getOrDefault("mp", 1) > 0);
     }
 }

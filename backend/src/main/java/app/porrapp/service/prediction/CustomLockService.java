@@ -158,7 +158,9 @@ public class CustomLockService {
         for (String group : groupNames) {
             List<Match> fixtures = all.stream()
                     .filter(match -> "group".equals(match.getRound()) && group.equals(match.getGroupName())).toList();
-            groupLocks.put(group, anyStarted(edition, fixtures, offset, now, upcoming) || anyFrozen(fixtures, frozen));
+            // Si se aplaza el partido que cerró el grupo, el grupo sigue cerrado: ya se vio.
+            boolean seen = LockHistory.anyMoved(fixtures) && !closed(fixtures, edition, now).isEmpty();
+            groupLocks.put(group, seen || anyStarted(edition, fixtures, offset, now, upcoming) || anyFrozen(fixtures, frozen));
         }
         List<String> lockedGroups = groupLocks.entrySet().stream().filter(Map.Entry::getValue)
                 .map(Map.Entry::getKey).sorted().toList();
