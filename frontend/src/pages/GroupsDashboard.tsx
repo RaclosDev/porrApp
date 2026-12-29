@@ -1,12 +1,12 @@
 import PaperLoading from '../components/PaperLoading';
 import { useOnline } from '../services/connection';
 import LoadError from '../components/LoadError';
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import GroupMembersModal from '../components/GroupMembersModal';
 import LeagueRulesModal from '../components/LeagueRulesModal';
+import toast from 'react-hot-toast';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import type { CredentialResponse } from '@react-oauth/google';
 import AuthPanel from '../components/AuthPanel';
 import AccountUnavailable from '../components/AccountUnavailable';
 import { useAppleSignIn, useGoogleSignIn } from '../hooks/useGoogleSignIn';
@@ -23,6 +23,7 @@ import type { Group, LeagueSummary } from '../types/api';
 import { sortGroupsByRecent } from '../utils/groupOrder';
 import EmptyIllustration from '../components/EmptyIllustration';
 import { useFlip } from '../hooks/useFlip';
+import { plural } from '../utils/format';
 import { safeLocal } from '../services/safeStorage';
 
 const pokerDay = new Intl.DateTimeFormat('es-ES', {
@@ -51,6 +52,17 @@ export default function GroupsDashboard() {
   // Desde el selector de liga, «Unirse con código» llega abierto (?unirse); desde crear liga, tras
   // crear una con competición personalizada, su gestión (?gestionar=<id>).
   const [searchParams, setSearchParams] = useSearchParams();
+  const dropParams = useCallback(
+    (...names: string[]) =>
+      setSearchParams(
+        (params) => {
+          names.forEach((name) => params.delete(name));
+          return params;
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  );
   const [showJoinModal, setShowJoinModal] = useState(() => searchParams.has('unirse'));
 
   const {
@@ -92,11 +104,11 @@ export default function GroupsDashboard() {
   const trackerDetail = (groupId: Group['id']) => {
     const tracker = trackerList.find((item) => String(item.id) === String(groupId));
     if (!tracker) return undefined;
-    const players = `${tracker.players} ${tracker.players === 1 ? 'jugador' : 'jugadores'}`;
+    const players = plural(tracker.players, 'jugador', 'jugadores');
     const rounds =
       tracker.playing > 0
         ? `${tracker.playing} en juego`
-        : `${tracker.matches} ${tracker.matches === 1 ? 'partida' : 'partidas'}`;
+        : plural(tracker.matches, 'partida', 'partidas');
     return `${players} · ${rounds}`;
   };
   // Al cambiar de liga activa o llegar actividad, las tarjetas se deslizan a su sitio (T10).
@@ -111,14 +123,14 @@ export default function GroupsDashboard() {
   useEffect(() => {
     if (!searchParams.has('unirse')) return;
     setShowJoinModal(true);
-    setSearchParams(
-      (params) => {
-        params.delete('unirse');
-        return params;
-      },
-      { replace: true },
+    dropParams('unirse');
+  }, [searchParams, dropParams]);
+
+  /** Un cambio hecho en el panel abierto, salvo que entre tanto se haya abierto el de otra liga. */
+  const patchOpenGroup = (changes: Partial<Group>) =>
+    setSelectedGroupForMembers((prev) =>
+      prev?.id === selectedGroupForMembers?.id && prev ? { ...prev, ...changes } : prev,
     );
-  }, [searchParams, setSearchParams]);
 
   /** El nombre público puede repetirse; la administración pertenece al id de usuario. */
   const isGroupAdmin = (group: Group) =>
@@ -144,15 +156,8 @@ export default function GroupsDashboard() {
     if (!groupToAdminister) return;
     setSelectedGroupForMembers(groupToAdminister);
     setOpenedFromHome(searchParams.get('desde') === 'inicio' ? groupToAdminister.id : null);
-    setSearchParams(
-      (current) => {
-        current.delete('administrar');
-        current.delete('desde');
-        return current;
-      },
-      { replace: true },
-    );
-  }, [groupToAdminister, searchParams, setSearchParams]);
+    dropParams('administrar', 'desde');
+  }, [groupToAdminister, searchParams, dropParams]);
 
   // Lo que cambie otro administrador (cuota, competiciones, permisos) llega al panel abierto. El nombre y
   // las normas no: el panel los compara con lo escrito y daría por cambiado lo que nadie ha tocado.
@@ -189,10 +194,22 @@ export default function GroupsDashboard() {
   // Al volver a la portada, la gestión se cierra antes de navegar.
   const [leaving, setLeaving] = useState(false);
   const manageId = leaving ? null : searchParams.get('gestionar');
-  const competitionToManage =
-    selectedCustomCompetition ??
-    groups.find((group) => group.customCompetition && String(group.id) === manageId) ??
-    null;
+  const managedId = selectedCustomCompetition ? String(selectedCustomCompetition.id) : manageId;
+  const competitionToManage = groups.find(
+    (group) => group.customCompetition && String(group.id) === managedId,
+  );
+  const managing = Boolean(competitionToManage && isGroupAdmin(competitionToManage));
+  const wasManaging = useRef(false);
+  const managedName = competitionToManage?.name;
+  useEffect(() => {
+    // Otro administrador le ha quitado el permiso: la gestión se cierra sola y hay que decirlo.
+    if (wasManaging.current && !managing && managedName && userId) {
+      toast(`Ya no administras ${managedName}`, { id: 'league-removed' });
+      setSelectedCustomCompetition(null);
+      dropParams('gestionar', 'desde');
+    }
+    wasManaging.current = managing;
+  }, [managing, managedName, userId, dropParams]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -207,10 +224,6 @@ export default function GroupsDashboard() {
   }, []);
 
   const signInWithGoogle = useGoogleSignIn();
-  const handleDirectGoogleLogin = async (credentialResponse: CredentialResponse) => {
-    await signInWithGoogle(credentialResponse);
-  };
-
   const appleSignIn = useAppleSignIn();
   const pendingCode = safeLocal.getItem('pendingJoinCode');
   usePasskeyAutoSignIn(!userName && !pendingCode);
@@ -224,7 +237,7 @@ export default function GroupsDashboard() {
         <AuthPanel
           intent="login"
           lede="Para crear una liga o unirte a la de tus amigos."
-          onGoogleSuccess={handleDirectGoogleLogin}
+          onGoogleSuccess={signInWithGoogle}
           onApple={appleSignIn}
           shape="rectangular"
         />
@@ -292,7 +305,7 @@ export default function GroupsDashboard() {
         </div>
       )}
 
-      {competitionToManage && isGroupAdmin(competitionToManage) && (
+      {competitionToManage && managing && (
         <CustomCompetitionEditor
           group={competitionToManage}
           onClose={() => {
@@ -301,7 +314,7 @@ export default function GroupsDashboard() {
             if (searchParams.get('desde') === 'inicio') {
               setLeaving(true);
               leaveToPrevious();
-            } else setSearchParams({}, { replace: true });
+            } else dropParams('gestionar', 'desde');
           }}
         />
       )}
@@ -405,23 +418,16 @@ export default function GroupsDashboard() {
           groupName={selectedGroupForMembers.name}
           isTournament={selectedGroupForMembers.kind === 'TOURNAMENT'}
           // Expulsar a alguien cambia el código: manda el de la lista, que se vuelve a pedir.
-          currentJoinCode={
-            groups.find((group) => group.id === selectedGroupForMembers.id)?.joinCode ??
-            selectedGroupForMembers.joinCode
-          }
+          currentJoinCode={listedGroup?.joinCode ?? selectedGroupForMembers.joinCode}
           initialRules={selectedGroupForMembers.rules || ''}
           imageUrl={selectedGroupForMembers.imageUrl || null}
           onUploadImage={async (blob) => {
             const url = await handleUploadGroupImage(selectedGroupForMembers.id, blob);
-            setSelectedGroupForMembers((prev) =>
-              prev?.id === selectedGroupForMembers.id ? { ...prev, imageUrl: url } : prev,
-            );
+            patchOpenGroup({ imageUrl: url });
           }}
           onRemoveImage={async () => {
             await handleRemoveGroupImage(selectedGroupForMembers.id);
-            setSelectedGroupForMembers((prev) =>
-              prev?.id === selectedGroupForMembers.id ? { ...prev, imageUrl: null } : prev,
-            );
+            patchOpenGroup({ imageUrl: null });
           }}
           isAdmin={isGroupAdmin(selectedGroupForMembers)}
           leagueKind={selectedGroupForMembers.kind}
@@ -443,9 +449,7 @@ export default function GroupsDashboard() {
             if (openedFromHome === selectedGroupForMembers.id) leaveToPrevious();
           }}
           onCodeRegenerated={(newCode) => {
-            setSelectedGroupForMembers((prev) =>
-              prev?.id === selectedGroupForMembers.id ? { ...prev, joinCode: newCode } : prev,
-            );
+            patchOpenGroup({ joinCode: newCode });
           }}
           entryFee={
             selectedGroupForMembers.publicLeague || selectedGroupForMembers.kind === 'TOURNAMENT'
@@ -454,14 +458,10 @@ export default function GroupsDashboard() {
           }
           entryFeeNote={selectedGroupForMembers.entryFeeNote ?? ''}
           onEntryFeeNoteChanged={(entryFeeNote) => {
-            setSelectedGroupForMembers((prev) =>
-              prev?.id === selectedGroupForMembers.id ? { ...prev, entryFeeNote } : prev,
-            );
+            patchOpenGroup({ entryFeeNote });
           }}
           onEntryFeeChanged={(entryFee) => {
-            setSelectedGroupForMembers((prev) =>
-              prev?.id === selectedGroupForMembers.id ? { ...prev, entryFee } : prev,
-            );
+            patchOpenGroup({ entryFee });
           }}
           onSaveSettings={async (changes) => {
             const ok = await handleSaveGroupConfig(
@@ -470,9 +470,7 @@ export default function GroupsDashboard() {
               changes.rules,
             );
             if (ok) {
-              setSelectedGroupForMembers((prev) =>
-                prev?.id === selectedGroupForMembers.id ? { ...prev, ...changes } : prev,
-              );
+              patchOpenGroup(changes);
             }
             return ok;
           }}

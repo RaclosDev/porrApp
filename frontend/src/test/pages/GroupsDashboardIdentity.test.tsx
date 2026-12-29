@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
+import { Toaster } from 'react-hot-toast';
 import GroupsDashboard from '../../pages/GroupsDashboard';
 import { fetchMyGroups, fetchCompetitions } from '../../services/api';
 import { appStateWith, group } from '../context/fixtures';
@@ -135,6 +136,26 @@ it('si te expulsan con el panel abierto, se cierra en vez de fallar al cargar lo
   expect(screen.getByRole('dialog', { name: 'Ajena' })).toBeInTheDocument();
   act(() => void client.setQueryData(['myGroups', true], [other]));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ajena' })).toBeNull());
+});
+
+it('si deja de ser administrador con la gestión abierta, se cierra y se dice', async () => {
+  appState.mockReturnValue(appStateWith({ isAuthenticated: true, userId: '7', userName: 'Ana' }));
+  const own = group({ id: 5, name: 'Copa', adminUserId: 8, adminUserIds: [7, 8] });
+  const league = { ...own, customCompetition: true };
+  vi.mocked(fetchMyGroups).mockResolvedValue([league]);
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/mis-ligas?gestionar=5']}>
+        <GroupsDashboard />
+        <Toaster />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('dialog', { name: 'Copa' })).toBeInTheDocument();
+  act(() => void client.setQueryData(['myGroups', true], [{ ...league, adminUserIds: [8] }]));
+  expect(await screen.findByText('Ya no administras Copa')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'Copa' })).toBeNull();
 });
 
 it('si te expulsan del panel abierto desde la portada, cerrar el de otra liga no lleva a la portada', async () => {
