@@ -303,9 +303,11 @@ export function useGroupsDashboard() {
       !(await confirmAction({
         title: `¿Salir de «${groupName}»?`,
         message:
-          group?.kind === 'POKER' || group?.kind === 'TOURNAMENT' || group?.kind === 'SCOREBOARD'
-            ? 'Puedes volver a entrar con el enlace de invitación.'
-            : 'Perderás tus predicciones en esta liga.',
+          group?.kind === 'POKER'
+            ? 'Dejarás tu plaza en los torneos sin empezar. Puedes volver a entrar con el enlace de invitación.'
+            : group?.kind === 'TOURNAMENT' || group?.kind === 'SCOREBOARD'
+              ? 'Puedes volver a entrar con el enlace de invitación.'
+              : 'Perderás tus predicciones en esta liga.',
         confirmLabel: 'Salir de la liga',
       }))
     )

@@ -390,6 +390,7 @@ export default function GroupMembersModal({
                   isCreator={isCreator}
                   supportsOrganizers={isTournament || leagueKind === 'POKER'}
                   predicts={predicts}
+                  poker={leagueKind === 'POKER'}
                   setActionError={setActionError}
                   entryFee={predicts ? entryFee : undefined}
                   entryFeeSaving={entryFeeMutation.isPending}

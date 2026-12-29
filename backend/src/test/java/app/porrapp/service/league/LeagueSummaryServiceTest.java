@@ -111,7 +111,7 @@ class LeagueSummaryServiceTest {
 
         List<LeagueSummaryDTO> result = service.summaries(EMAIL);
 
-        assertThat(result).containsExactly(new LeagueSummaryDTO(7L, 2, 30, 3, 2, false));
+        assertThat(result).containsExactly(new LeagueSummaryDTO(7L, 2, 30, 3, 2, false, false, null, soon));
     }
 
     @Test
@@ -294,6 +294,47 @@ class LeagueSummaryServiceTest {
     }
 
     @Test
+    @DisplayName("Dice cuándo se cierra lo primero que aún se puede predecir, con el margen de la liga")
+    void saysWhenTheNextPickCloses() {
+        List<Match> calendar = closedRound(PoolFormat.MATCH_DAY, List.of());
+        assertThat(only().nextLockAt()).isEqualTo(calendar.get(1).getMatchDate());
+
+        editionRepository.findByLeagueIdInAndStatus(List.of(54L), "ACTIVE").get(0).setLockOffsetMinutes(60);
+        assertThat(only().nextLockAt()).isEqualTo(calendar.get(1).getMatchDate().minus(Duration.ofHours(1)));
+    }
+
+    @Test
+    @DisplayName("Con la jornada en curso predicha y cerrada no dice ningún cierre")
+    void saysNoClosingWhenNothingIsLeftToPick() {
+        List<Match> calendar = closedRound(PoolFormat.MATCH_DAY, List.of(Prediction.builder().id(21L).build()),
+                row(21L, 0));
+        when(matchPredictionRepository.findAnsweredMatchesSince(anyCollection(), any()))
+                .thenReturn(java.util.Collections.singletonList(new Object[]{21L, calendar.get(0)}));
+
+        assertThat(only().nextLockAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("Superviviente: con su equipo sin jugar aún puede cambiarlo; con él jugando o eliminado, no hay cierre")
+    void survivorClosingLastsWhileTheTeamCanChange() {
+        List<Match> calendar = closedRound(PoolFormat.SURVIVOR, List.of(Prediction.builder().id(21L).build()),
+                row(21L, 0));
+        calendar.get(1).setRound("Jornada 23");
+        when(matchPredictionRepository.findAnsweredPairs(anyCollection(), anyCollection()))
+                .thenReturn(java.util.Collections.singletonList(new Object[]{21L, 2L}));
+        when(matchPredictionRepository.findAnsweredMatchesSince(anyCollection(), any()))
+                .thenReturn(java.util.Collections.singletonList(new Object[]{21L, calendar.get(1)}))
+                .thenReturn(java.util.Collections.singletonList(new Object[]{21L, calendar.get(0)}));
+
+        assertThat(only().nextLockAt()).isEqualTo(calendar.get(1).getMatchDate());
+        assertThat(only().nextLockAt()).isNull();
+
+        when(leaderboardService.getLeaderboard(54L)).thenReturn(List.of(
+                ParticipantScoreDTO.builder().id(21L).total(0).eliminated(true).build()));
+        assertThat(only().nextLockAt()).isNull();
+    }
+
+    @Test
     @DisplayName("Un adelantado de otra jornada que se juega con la actual cuenta, como en Inicio")
     void countsTheEarlyMatchPlayedWithTheCurrentRound() {
         List<Match> calendar = closedRound(PoolFormat.MATCH_DAY, List.of());
@@ -343,6 +384,10 @@ class LeagueSummaryServiceTest {
 
         assertThat(service.summaries(EMAIL).get(0).pendingPredictions()).isEqualTo(1);
         assertThat(service.summaries(EMAIL).get(0).pendingPredictions()).isZero();
+
+        Instant closes = Instant.now().plus(Duration.ofDays(3));
+        when(seasonStandingsService.lockAt(edition)).thenReturn(closes);
+        assertThat(service.summaries(EMAIL).get(0).nextLockAt()).isEqualTo(closes);
     }
 
     @Test

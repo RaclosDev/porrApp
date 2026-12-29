@@ -38,12 +38,13 @@ league();
 vi.mock('../../components/ActiveLeagueDropdown', () => ({ default: () => null }));
 vi.mock('../../hooks/useMatchVoters', () => ({ useMatchVoters: () => new Map() }));
 const lock = vi.hoisted(() => ({ state: {} as object }));
+const summaries = vi.hoisted(() => ({ list: [] as object[] }));
 const mine = vi.hoisted(() => ({ list: [] as object[] }));
 const fill = vi.hoisted(() => ({ needed: true }));
 vi.mock('../../hooks/useBracketToFill', () => ({ useBracketToFill: () => fill.needed }));
 vi.mock('../../services/api', async (original) => ({
   ...(await original<object>()),
-  fetchMyLeagueSummaries: () => Promise.resolve([]),
+  fetchMyLeagueSummaries: () => Promise.resolve(summaries.list),
   fetchCustomLockState: () => Promise.resolve(lock.state),
   fetchMyPredictions: () => Promise.resolve(mine.list),
 }));
@@ -108,6 +109,7 @@ const renderDashboard = () =>
   );
 
 beforeEach(() => {
+  summaries.list = [];
   navigate.mockClear();
   league();
 });
@@ -140,6 +142,20 @@ it('un partido de la jornada actual abre la actual en ese partido', () => {
   expect(navigate).toHaveBeenCalledWith('/jornadas', {
     state: { group: '10', round: 'Jornada 15', match: 750 },
   });
+});
+
+it('por jornadas dice el próximo cierre, salvo que sea la hora de un partido a la vista', async () => {
+  const summary = { groupId: 10, rank: 1, points: 0, participants: 1, pendingPredictions: 0 };
+  league({ isAuthenticated: true, leaderboardData: [{ userId: 7, name: 'Ana', total: 0 }] });
+  summaries.list = [{ ...summary, nextLockAt: '2026-12-02T19:00:00Z' }];
+  const { unmount } = renderDashboard();
+  expect(await screen.findByText(/^Próximo cierre mié 2 dic/)).toBeInTheDocument();
+  unmount();
+
+  summaries.list = [{ ...summary, nextLockAt: '2026-12-02T20:00:00Z' }];
+  renderDashboard();
+  expect(await screen.findByText('Tu puesto')).toBeInTheDocument();
+  expect(screen.queryByText(/Próximo cierre/)).toBeNull();
 });
 
 it('una liga de cuadro sin rellenar lleva a la porra y nunca dice que está todo completado', async () => {

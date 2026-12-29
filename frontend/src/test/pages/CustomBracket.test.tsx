@@ -901,6 +901,34 @@ describe('CustomBracket', () => {
       );
     });
 
+    it('lo que se toca mientras se envía se ve ya y se guarda después, sin perder lo demás', async () => {
+      await open([[], [], []]);
+      act(() => onlineManager.setOnline(false));
+      pick('Cuatro');
+      expect(await screen.findByText('Sin enviar')).toBeInTheDocument();
+      let done = () => {};
+      void trackDraft(
+        draftKey('custom', '10', 'Tester'),
+        new Promise<void>((resolve) => (done = resolve)),
+      );
+      act(() => onlineManager.setOnline(true));
+      expect(await screen.findByText('Guardando…')).toBeInTheDocument();
+
+      pick('Ocho');
+      expect(screen.getAllByRole('button', { name: 'Pasar a Ocho' })[0]).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(api.createPrediction).not.toHaveBeenCalled();
+
+      await act(async () => done());
+      await waitFor(
+        () =>
+          expect(sent()).toEqual([['Uno', 'Cuatro', 'Cinco', 'Ocho'], ['Uno', 'Cinco'], ['Uno']]),
+        { timeout: 3000 },
+      );
+    });
+
     it('al volver la red sigue en la pestaña que se estaba viendo', async () => {
       await open([[], [], []]);
       const tab = () => screen.getByRole('tab', { name: 'Semis y final' });

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { resetAnalyticsConsent } from '../services/analytics';
 
 const CONTACT_EMAIL = 'raclosdev@gmail.com';
-const UPDATED_AT = '20 de diciembre de 2026';
+const UPDATED_AT = '30 de diciembre de 2026';
 
 interface LegalProps {
   kind: 'privacy' | 'legal';
@@ -126,9 +126,12 @@ function PrivacyContent() {
       <h2>Quién ve tus datos</h2>
       <ul>
         <li>
-          Los miembros de tus ligas ven tu nombre público, tu foto, tus predicciones (las de cada
-          partido, solo cuando empieza) y tus puntos. Nadie más ve tu email, tampoco el
-          administrador de la liga.
+          Los miembros de tus ligas ven tu nombre público, tu foto, tus predicciones (solo cuando se
+          cierran) y tus puntos. Nadie más ve tu email, tampoco el administrador de la liga.
+        </li>
+        <li>
+          Quien tenga el enlace o el código de invitación de una liga ve, antes de entrar, el nombre
+          y la foto de hasta cinco de sus miembros. Puedes ser uno de ellos.
         </li>
         <li>
           Proveedores que tratan datos por cuenta de PorrApp: Railway (alojamiento y base de datos),

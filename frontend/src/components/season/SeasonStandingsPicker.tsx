@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Check, Plus, X } from 'lucide-react';
@@ -11,6 +11,7 @@ import {
   useDraftSettled,
   useReconnections,
 } from '../../hooks/useBracketAutosave';
+import { HELD_LOST_TEXT, useHeldTaps } from '../../hooks/useHeldTaps';
 import { baseOf, isOwnBase, savedAt, type BracketDraft } from '../../services/pendingDrafts';
 import { myPredictionsQuery, seasonStandingsQuery } from '../../services/queries';
 import { readJsonDraft, removeDraft } from '../../utils/drafts';
@@ -56,12 +57,33 @@ interface ZonesView {
   onShown: (picks: ZonePicks) => void;
   zone: string | null;
   setZone: (zone: string) => void;
+  /** Toques hechos con un envío en camino: se aplican al leer lo guardado. */
+  held: ZoneTap[];
+  setHeld: Dispatch<SetStateAction<ZoneTap[]>>;
+}
+
+/** Poner un equipo en una zona o quitarlo de ella. */
+interface ZoneTap {
+  table: string;
+  teamId: number;
+  zone: string;
+  put: boolean;
+}
+
+/** Las zonas con ese toque ya hecho. */
+function placed(picks: ZonePicks, tables: SeasonStandingsTable[], tap: ZoneTap) {
+  const table = tables.find((item) => item.key === tap.table);
+  const already = (pickedZone(picks, tap.table, tap.teamId) === tap.zone) === tap.put;
+  return table && !already
+    ? assignZone(picks, table, tap.teamId, tap.zone)
+    : { picks, full: false };
 }
 
 function LeagueZones() {
   const { activeGroupId, userId, userName } = useSession();
   const [shown, setShown] = useState<ZonePicks | null>(null);
   const [zone, setZone] = useState<string | null>(null);
+  const [held, setHeld] = useState<ZoneTap[]>([]);
   return (
     <ZonesLoader
       key={useReconnections('zones', activeGroupId, userId || userName)}
@@ -69,6 +91,8 @@ function LeagueZones() {
       onShown={setShown}
       zone={zone}
       setZone={setZone}
+      held={held}
+      setHeld={setHeld}
     />
   );
 }
@@ -97,7 +121,7 @@ function ZonesLoader(view: ZonesView) {
       </p>
     );
   }
-  // Al acabar el envío en camino se abre otra vez, con lo guardado; hasta entonces no se puede tocar.
+  // Al acabar el envío en camino se abre otra vez, con lo guardado; hasta entonces los toques esperan.
   return (
     <ZonesPicker key={String(settled)} data={data} user={user} settled={settled} view={view} />
   );
@@ -121,7 +145,7 @@ function ZonesPicker({
   data,
   user,
   settled,
-  view: { shown, onShown, zone, setZone },
+  view: { shown, onShown, zone, setZone, held, setHeld },
 }: {
   data: SeasonStandingsPickerData;
   user: string;
@@ -156,11 +180,28 @@ function ZonesPicker({
   const activeZone = zone ?? zones[0]?.key ?? null;
   const editable = !data.locked;
   const clean = useMemo(() => cleanZonePicks(picks, tables), [picks, tables]);
+  // Lo que se ve, con los toques que esperan a que acabe un envío.
+  const visible = useMemo(
+    () =>
+      cleanZonePicks(
+        held.reduce((now, tap) => placed(now, tables, tap).picks, picks),
+        tables,
+      ),
+    [held, picks, tables],
+  );
 
+  const tap = useHeldTaps(held, setHeld, settled, (next) => {
+    const result = placed(picks, tables, next);
+    if (!editable || result.full) {
+      toast.error(HELD_LOST_TEXT, { id: 'held-lost' });
+      return;
+    }
+    setPicks(result.picks);
+    setRevision((value) => value + 1);
+  });
   const toggle = (table: SeasonStandingsTable, teamId: number) => {
-    if (!settled || !editable || !activeZone) return;
-    const result = assignZone(picks, table, teamId, activeZone);
-    if (result.full) {
+    if (!editable || !activeZone) return;
+    if (assignZone(visible, table, teamId, activeZone).full) {
       const label = table.zones.find((item) => item.key === activeZone)?.label ?? '';
       setNotice(
         `«${label}» está llena${tables.length > 1 && table.title ? ` (${table.title})` : ''}`,
@@ -168,8 +209,8 @@ function ZonesPicker({
       return;
     }
     setNotice('');
-    setPicks(result.picks);
-    setRevision((value) => value + 1);
+    const inZone = pickedZone(visible, table.key, teamId) === activeZone;
+    tap({ table: table.key, teamId, zone: activeZone, put: !inZone });
   };
 
   const predictionName = saved?.predictionName ?? '';
@@ -204,7 +245,7 @@ function ZonesPicker({
     keep: () => null,
   });
 
-  const progress = zoneProgress(clean, tables);
+  const progress = zoneProgress(visible, tables);
   return (
     <section className="season-zones" aria-label="Predicción de la clasificación">
       <h2 className="sr-only">Clasificación</h2>
@@ -222,7 +263,7 @@ function ZonesPicker({
             items={zones.map((item) => ({
               id: item.key,
               label: item.label,
-              count: zoneTotal(clean, tables, item.key),
+              count: zoneTotal(visible, tables, item.key),
             }))}
             value={activeZone}
             onChange={(next) => {
@@ -248,7 +289,7 @@ function ZonesPicker({
           <ZoneTable
             key={table.key}
             table={table}
-            picks={clean}
+            picks={visible}
             editable={editable}
             activeZone={activeZone}
             showTitle={tables.length > 1}

@@ -16,6 +16,7 @@ import {
   useDraftSettled,
   useReconnections,
 } from '../hooks/useBracketAutosave';
+import { HELD_LOST_TEXT, useHeldTaps } from '../hooks/useHeldTaps';
 import { readJsonDraft, removeDraft } from '../utils/drafts';
 import {
   gamesFromSaved,
@@ -56,6 +57,26 @@ export default function KnockoutDrawPredictor() {
   return <LeagueKnockoutDraw key={`${userId || userName}:${activeGroupId}`} />;
 }
 
+/** Un toque en un cruce: quién pasa (`team`) o en cuántos partidos (`games`). */
+type Tap = { round: number; tie: number } & ({ team: string | null } | { games: number | null });
+
+/** Lo que se ve con los toques que esperan a que acabe un envío. */
+function withTaps(picks: KnockoutPicks, games: SeriesGames, held: Tap[]) {
+  if (held.length === 0) return { picks, games };
+  const nextPicks = picks.map((round) => [...round]);
+  const nextGames = games.map((round) => [...round]);
+  for (const tap of held) {
+    const chosen = (nextPicks[tap.round] ??= []);
+    const lengths = (nextGames[tap.round] ??= []);
+    if ('games' in tap) lengths[tap.tie] = tap.games;
+    else {
+      if (chosen[tap.tie] !== tap.team) lengths[tap.tie] = null;
+      chosen[tap.tie] = tap.team;
+    }
+  }
+  return { picks: nextPicks, games: nextGames };
+}
+
 /** Lo que se está viendo sigue a la vista mientras el editor se abre otra vez. */
 interface View {
   picks: KnockoutPicks;
@@ -71,6 +92,7 @@ function LeagueKnockoutDraw() {
   const [picks, setPicks] = useState<KnockoutPicks>([]);
   const [games, setGames] = useState<SeriesGames>([]);
   const [round, setRound] = useState<string | null>(null);
+  const [held, setHeld] = useState<Tap[]>([]);
   return (
     <KnockoutDrawEditor
       key={`${reconnections}:${merges}`}
@@ -79,6 +101,8 @@ function LeagueKnockoutDraw() {
       setPicks={setPicks}
       setGames={setGames}
       onRound={setRound}
+      held={held}
+      setHeld={setHeld}
     />
   );
 }
@@ -89,12 +113,16 @@ function KnockoutDrawEditor({
   setPicks,
   setGames,
   onRound,
+  held,
+  setHeld,
 }: {
   onMerged: () => void;
   view: View;
   setPicks: Dispatch<SetStateAction<KnockoutPicks>>;
   setGames: Dispatch<SetStateAction<SeriesGames>>;
   onRound: (round: string) => void;
+  held: Tap[];
+  setHeld: Dispatch<SetStateAction<Tap[]>>;
 }) {
   const { activeGroupId, userId, userName } = useSession();
   const user = userId || userName;
@@ -161,8 +189,6 @@ function KnockoutDrawEditor({
   );
 
   const choose = (round: number, tie: number, team: string | null) => {
-    // Hasta tener lo guardado no se toca nada: se enviaría solo esto y lo demás se borraría.
-    if (!loaded) return;
     setBefore(saved);
     setRevision((value) => value + 1);
     setPicks((current) => {
@@ -177,7 +203,6 @@ function KnockoutDrawEditor({
   };
 
   const setSeriesGames = (round: number, tie: number, value: number | null, bump = true) => {
-    if (!loaded) return;
     if (bump) {
       setBefore(saved);
       setRevision((current) => current + 1);
@@ -190,6 +215,19 @@ function KnockoutDrawEditor({
       return next;
     });
   };
+
+  // Hasta tener lo guardado, los toques esperan: se enviaría solo eso y lo demás se borraría.
+  const tap = useHeldTaps(held, setHeld, Boolean(loaded), (next) => {
+    const { round, tie } = next;
+    const pair = rounds[round]?.ties[tie];
+    const team = 'team' in next ? next.team : picks[round]?.[tie];
+    const open = editable && pair && !lock.pickLocked(round, tie);
+    if (!open || ('team' in next ? team && team !== pair.home && team !== pair.away : !team)) {
+      toast.error(HELD_LOST_TEXT, { id: 'held-lost' });
+    } else if ('team' in next) choose(round, tie, next.team);
+    else setSeriesGames(round, tie, next.games);
+  });
+  const shown = withTaps(picks, games, held);
 
   const autosave = useBracketAutosave({
     kind: 'knockout',
@@ -304,12 +342,12 @@ function KnockoutDrawEditor({
           rounds={rounds}
           matches={allGames}
           logos={logos}
-          picks={picks}
+          picks={shown.picks}
           openRound={shownRound}
           onRound={onRound}
-          onPick={editable ? choose : undefined}
-          games={games}
-          onGames={editable ? setSeriesGames : undefined}
+          onPick={editable ? (round, tie, team) => tap({ round, tie, team }) : undefined}
+          games={shown.games}
+          onGames={editable ? (round, tie, games) => tap({ round, tie, games }) : undefined}
           isLocked={lock.pickLocked}
           nextLockAt={lock.state?.nextLockAt}
         />

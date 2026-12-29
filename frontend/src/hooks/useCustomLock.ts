@@ -81,7 +81,8 @@ export const hasPendingPicks = (saved: PredictionSummary): boolean =>
 const someTieLocked = (state: CustomLockState) =>
   state.lockedPicks.some((round) => round.some(Boolean));
 
-const closingLine = (verb: string, at: string) => `${verb} ${formatMatchDate(at).replace(',', '')}`;
+export const closingLine = (verb: string, at: string) =>
+  `${verb} ${formatMatchDate(at).replace(',', '')}`;
 
 /**
  * «Cierra mar 29 dic, 19:26», o «Próximo cierre…» con algo ya cerrado; null si no queda nada con hora o si esa

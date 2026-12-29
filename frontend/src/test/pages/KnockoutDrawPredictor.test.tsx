@@ -451,7 +451,7 @@ describe('KnockoutDrawPredictor', () => {
       });
     });
 
-    it('al volver la red sigue lo elegido en la misma ronda, y lo que se toque entre tanto no se envía solo', async () => {
+    it('al volver la red sigue lo elegido en la misma ronda, y lo que se toque entre tanto se ve ya y se envía después con lo demás', async () => {
       vi.mocked(api.fetchCustomLockState).mockResolvedValue(bothRounds());
       vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue({
         key: '7',
@@ -471,12 +471,20 @@ describe('KnockoutDrawPredictor', () => {
       expect(button(/Juventus/)).toHaveAttribute('aria-pressed', 'true');
       expect(button(/Benfica/)).toHaveAttribute('aria-pressed', 'true');
       fireEvent.click(button(/Real Madrid/));
-      expect(button(/Benfica/)).toHaveAttribute('aria-pressed', 'true');
+      expect(button(/Real Madrid/)).toHaveAttribute('aria-pressed', 'true');
+      expect(api.createPrediction).not.toHaveBeenCalled();
 
       await land();
-      await waitFor(() => expect(api.createPrediction).toHaveBeenCalled(), { timeout: 3000 });
+      await waitFor(
+        () =>
+          expect(vi.mocked(api.createPrediction).mock.lastCall?.[0].customRounds).toEqual([
+            ['Juventus', 'Real Madrid'],
+          ]),
+        { timeout: 3000 },
+      );
+      // Nunca solo: el otro cruce va siempre.
       vi.mocked(api.createPrediction).mock.calls.forEach(([data]) =>
-        expect(data.customRounds).toEqual([['Juventus', 'Benfica']]),
+        expect(data.customRounds?.[0]?.[0]).toBe('Juventus'),
       );
       expect(tab(/^Playoff/)).toHaveAttribute('aria-selected', 'true');
     });
