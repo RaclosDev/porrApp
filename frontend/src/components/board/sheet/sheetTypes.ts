@@ -5,8 +5,9 @@ import type {
   BoardValue,
 } from '../../../services/endpoints/board';
 
-/** De dónde sale lo escrito: apuntar lo siguiente, corregir uno de la lista, repartir puntos o los datos extra. */
-export type SheetForm = 'entry' | 'edit' | 'points' | 'fields';
+/** De dónde sale lo escrito: apuntar lo siguiente, corregir uno de la lista, repartir puntos, los datos extra o
+ * las rondas enviadas que no han llegado. */
+export type SheetForm = 'entry' | 'edit' | 'points' | 'fields' | 'unsent';
 
 /** Lo que había a medias en un formulario de la hoja. */
 export interface KeptForm {
@@ -32,8 +33,8 @@ export interface SheetActions {
   /** Rondas propias de camino: van en fila, así que se puede apuntar la siguiente. */
   adding?: number;
   kept?: KeptForms;
-  /** `seen`: los apuntes que tenía delante quien escribe; si ya hay más, no se guarda. */
-  add: (values: BoardValue[], seen?: number) => Promise<boolean>;
+  /** `seen`: los apuntes que tenía delante quien escribe; si ya hay más, no se guarda. `id`: la clave del envío. */
+  add: (values: BoardValue[], seen?: number, id?: string) => Promise<boolean>;
   edit: (entryId: number, values: BoardValue[]) => Promise<boolean>;
   remove: (entryId: number) => Promise<boolean>;
   /** Con los puntos de liga a mano, los que se lleva cada lado; resuelve false si no se ha podido terminar. */
@@ -55,6 +56,17 @@ export interface SheetActions {
   regroup?: () => void;
 }
 
+/** Lo que añade la hoja para apuntar rondas en fila (`useUnsentRounds`). */
+export interface RoundActions extends SheetActions {
+  /** Envía una ronda; si falla, queda a la vista salvo que `takeBack` la devuelva a las casillas. */
+  send: (
+    round: { number: number; values: BoardValue[] },
+    takeBack: () => boolean,
+  ) => Promise<boolean>;
+  /** El formulario abierto envuelve también los reintentos: lo que llegue es propio. */
+  follow: (track: (send: () => Promise<boolean>) => Promise<boolean>) => () => void;
+}
+
 /** Hay algo enviándose que no son rondas nuevas: hasta que conteste no se apunta. */
 export const othersBusy = ({ busy, adding }: SheetActions) => busy && !adding;
 
@@ -66,6 +78,7 @@ export interface SheetPartProps {
 }
 
 export interface EntryInputProps extends SheetPartProps {
+  actions: RoundActions;
   /** Si se corrige un apunte, sus valores; si no, se apunta uno nuevo. */
   editing?: BoardEntry;
   onDone?: () => void;

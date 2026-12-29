@@ -108,15 +108,19 @@ export default function PointsInput(props: EntryInputProps) {
     if (!inLine) return late.track(() => sendEntry(props, values, clearAll));
     const written = { points, setWinner, counters: counters.all };
     const back = late.mark();
-    return draft.send(
-      () => late.track(() => sendEntry(props, values)),
-      clearAll,
-      () => {
-        setPoints(written.points);
-        setSetWinner(written.setWinner);
-        counters.put(written.counters);
-        back();
-      },
+    const restore = () => {
+      setPoints(written.points);
+      setSetWinner(written.setWinner);
+      counters.put(written.counters);
+      back();
+    };
+    // En las casillas no cabe quién ha ganado el juego de golpe.
+    return late.track(() =>
+      draft.send(
+        { number: late.next, values },
+        clearAll,
+        winner === undefined ? restore : undefined,
+      ),
     );
   };
 

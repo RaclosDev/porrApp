@@ -234,12 +234,12 @@ function SheetView({
     busy: board.busy || adding > 0,
     adding,
     kept,
-    add: async (values, seen) => {
+    add: async (values, seen, sentId) => {
       // Con el apunte ya a la vista, repetirlo es otra mano y no un reintento.
       const { ahead, batch } = line.current;
       const content = JSON.stringify([current.entries.length + ahead, values]);
       const clientRequestId =
-        failedAdd.current?.content === content ? failedAdd.current.id : newRequestId();
+        sentId ?? (failedAdd.current?.content === content ? failedAdd.current.id : newRequestId());
       line.current.ahead += 1;
       setAdding((count) => count + 1);
       const added = await write(
