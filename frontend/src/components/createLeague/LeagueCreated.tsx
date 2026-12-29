@@ -63,6 +63,14 @@ export default function LeagueCreated({
           {next.label}
         </Link>
         {!inviteFirst && invite}
+        {group.entryFee && (
+          <Link
+            to={`/mis-ligas?administrar=${group.id}`}
+            className="create-league-link self-center"
+          >
+            Poner el importe de la cuota
+          </Link>
+        )}
         <Link to="/mis-ligas" className="create-league-link self-center">
           Ver mis ligas
         </Link>

@@ -46,6 +46,14 @@ it('el menú de cuenta tiene «Avisos», que abre los ajustes en esa sección', 
   expect(setShowProfileMenu).toHaveBeenCalledWith(false);
 });
 
+it('al abrir los ajustes deja el foco en el botón de la cuenta, para que vuelva a él', () => {
+  setup();
+  const entry = screen.getByRole('button', { name: 'Ajustes de cuenta' });
+  entry.focus();
+  fireEvent.click(entry);
+  expect(screen.getByRole('button', { name: 'Menú de usuario' })).toHaveFocus();
+});
+
 it('«Ajustes de cuenta» abre los ajustes por arriba y la campana, en los avisos', () => {
   const { onOpenSettings } = setup();
 

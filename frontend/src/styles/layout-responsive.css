@@ -574,7 +574,16 @@
       max-width: min(260px, 100%) !important;
     }
 
-    /* El menú de ligas se abre desde el borde izquierdo, bajo el selector, sin salirse. */
+    /* El menú de ligas se abre desde el borde izquierdo, bajo el selector, sin salirse. En la cabecera
+       el selector va tras el logo: el menú se coloca respecto a ella, no al botón. */
+    .top-bar :has(> .active-league-menu) {
+      position: static !important;
+    }
+
+    .top-bar .active-league-menu {
+      margin-left: 12px;
+    }
+
     .active-league-menu {
       left: 0 !important;
       right: auto !important;

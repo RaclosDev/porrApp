@@ -51,6 +51,15 @@ it('hides itself where the browser has no passkeys', () => {
   expect(fetchPasskeys).not.toHaveBeenCalled();
 });
 
+it('si no cargan las llaves lo dice y deja reintentar', async () => {
+  vi.mocked(fetchPasskeys).mockRejectedValueOnce(new Error('500')).mockResolvedValue([IPHONE]);
+  renderSettings();
+
+  expect(await screen.findByText('No se pudieron cargar tus llaves.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByText('iPhone')).toBeInTheDocument();
+});
+
 it('adds a key on this device, named after it', async () => {
   vi.mocked(startPasskeyRegistration).mockResolvedValue({
     requestId: 'req-1',

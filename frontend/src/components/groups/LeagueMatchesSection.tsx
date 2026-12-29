@@ -24,6 +24,7 @@ import {
 import { useSelectableCalendar } from '../matchSelection/useSelectableCalendar';
 import CalendarImportNotice from '../matchSelection/CalendarImportNotice';
 import { FormError } from '../Field';
+import LoadError from '../LoadError';
 import { useSectionDraft } from '../league/sectionDraft';
 import { useSwapFocus } from '../../hooks/useSwapFocus';
 
@@ -150,9 +151,10 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
         <span className="league-admin-card-meta">{status}</span>
       </div>
       {selection.isError && (
-        <p className="league-admin-muted">
-          {errorMessage(selection.error, 'No se pudo cargar el calendario.')}
-        </p>
+        <LoadError
+          message={errorMessage(selection.error, 'No se pudo cargar el calendario.')}
+          onRetry={selection.refetch}
+        />
       )}
       {view && saved && editing === null && (
         <button

@@ -79,7 +79,13 @@ it('empieza eligiendo el tipo de liga y solo la porra sigue a los deportes', asy
 
 it('crea una liga por jornadas paso a paso y deja el código para invitar', async () => {
   vi.mocked(createGroup).mockResolvedValue(
-    group({ id: 7, name: 'Amigos', joinCode: 'AMIGOS7', poolFormat: 'MATCH_DAY' }),
+    group({
+      id: 7,
+      name: 'Amigos',
+      joinCode: 'AMIGOS7',
+      poolFormat: 'MATCH_DAY',
+      entryFee: true,
+    }),
   );
   renderAt();
 
@@ -109,6 +115,10 @@ it('crea una liga por jornadas paso a paso y deja el código para invitar', asyn
 
   expect(await screen.findByRole('heading', { name: 'Liga creada' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Liga creada' })).toHaveFocus();
+  expect(screen.getByRole('link', { name: 'Poner el importe de la cuota' })).toHaveAttribute(
+    'href',
+    '/mis-ligas?administrar=7',
+  );
   // Invitar abre la misma hoja que la portada de la liga, con su código.
   fireEvent.click(screen.getByRole('button', { name: 'Invitar' }));
   expect(

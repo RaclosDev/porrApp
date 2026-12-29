@@ -13,6 +13,7 @@ import {
 import { errorMessage } from '../utils/errors';
 import { confirmAction } from '../utils/confirmAction';
 import { useFlip } from '../hooks/useFlip';
+import LoadError from './LoadError';
 
 const PASSKEYS_QUERY_KEY = ['passkeys'] as const;
 
@@ -30,7 +31,11 @@ export default function PasskeySettings() {
   const queryClient = useQueryClient();
   const userId = useAppStore((state) => state.userId);
   const supported = passkeysSupported();
-  const { data: passkeys } = useQuery({
+  const {
+    data: passkeys,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: PASSKEYS_QUERY_KEY,
     queryFn: fetchPasskeys,
     enabled: supported,
@@ -103,6 +108,9 @@ export default function PasskeySettings() {
       <span className="text-[0.75rem] text-muted">
         Entra con Face ID, huella o el PIN del dispositivo, sin escribir tu cuenta ni tu contraseña.
       </span>
+      {isError && !passkeys && (
+        <LoadError message="No se pudieron cargar tus llaves." onRetry={refetch} />
+      )}
       {passkeys && passkeys.length > 0 && (
         <ul ref={listRef} className="m-0 flex list-none flex-col gap-1.5 p-0">
           {passkeys.map((passkey) => (

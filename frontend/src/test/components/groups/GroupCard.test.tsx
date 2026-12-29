@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import GroupCard from '../../../components/groups/GroupCard';
 import { group } from '../../context/fixtures';
@@ -79,6 +79,38 @@ describe('GroupCard', () => {
     expect(handleRepeatGroup).toHaveBeenCalledWith(expect.objectContaining({ id: 7, ...ended }));
     // Al acabar, el botón vuelve a estar disponible.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Repetir liga' })).toBeEnabled());
+  });
+
+  it('tras repetirla, el foco pasa al botón que lleva a la liga nueva', async () => {
+    const ended = { seasonEnded: true, canRepeat: true, nextSeason: '2026/27' };
+    let finish!: () => void;
+    handleRepeatGroup.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve())));
+    const card = (fields: Partial<Group>) => (
+      <GroupCard
+        group={group({ id: 7, name: 'Amigos', ...fields })}
+        isSelected={false}
+        isCreator
+        handleEnterGroup={handleEnterGroup}
+        handleRepeatGroup={handleRepeatGroup}
+        handleLeaveGroup={vi.fn()}
+        handleCopyCode={vi.fn()}
+        handleCopyLink={vi.fn()}
+        handleShareWhatsApp={vi.fn()}
+        setSelectedGroupForMembers={vi.fn()}
+        setSelectedGroupForRules={vi.fn()}
+        setSelectedCustomCompetition={vi.fn()}
+      />
+    );
+    const { rerender } = render(card(ended));
+    const repeat = screen.getByRole('button', { name: 'Repetir liga' });
+    repeat.focus();
+    fireEvent.click(repeat);
+    rerender(card({ seasonEnded: true, nextLeagueId: 12 }));
+    await act(async () => finish());
+
+    expect(
+      screen.getByRole('button', { name: 'Ir a la liga de la temporada nueva' }),
+    ).toHaveFocus();
   });
 
   it('un miembro ve que se puede repetir, pero no el botón', () => {
