@@ -44,6 +44,19 @@ describe('CustomTournamentHome', () => {
     );
   });
 
+  it('si falla la primera carga, se reintenta desde el aviso', async () => {
+    vi.mocked(api.fetchCustomTeams).mockResolvedValue([]);
+    vi.mocked(api.fetchCustomMatches).mockRejectedValue(new Error('Servidor ocupado'));
+    renderHome();
+    const retry = await screen.findByRole('button', { name: 'Reintentar' });
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([
+      knockout({ id: 1, home: 'T1', away: 'Gen.G' }),
+    ]);
+    fireEvent.click(retry);
+    expect((await screen.findAllByText('Gen.G')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+  });
+
   it('pinta el cuadro real en el lienzo del cuadro oficial con el ganador de cada cruce', async () => {
     vi.mocked(api.fetchCustomTeams).mockResolvedValue([
       { id: 1, name: 'T1', groupName: null, logoUrl: 'https://cdn.example.com/t1.png' },

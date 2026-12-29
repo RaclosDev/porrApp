@@ -6,6 +6,7 @@ import app.porrapp.model.PredictionLockMode;
 import app.porrapp.service.prediction.CustomCompetitionService;
 import app.porrapp.service.prediction.MatchSelectionService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,8 @@ public class LeagueSetupService {
     private final MatchSelectionService matchSelectionService;
 
     @Transactional
+    // Lo que vacían los métodos de dentro es antes de confirmar: otra lectura guardaría la lista sin la liga.
+    @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
     public League create(NewLeague request, LeagueSetup setup) {
         // Repetir la creación (doble clic o reintento) devuelve la liga sin volver a configurarla.
         boolean repeated = request.creationKey() != null

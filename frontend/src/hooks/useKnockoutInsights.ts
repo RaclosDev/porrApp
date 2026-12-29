@@ -11,7 +11,7 @@ import { leaguePredictionsQuery } from '../services/queries';
 import { fieldFromDraw, fieldFromMatches, toKnockoutEntries } from '../utils/knockoutStats';
 import { logosOf } from '../utils/knockoutDraw';
 import { isNbaCompetition } from '../utils/nbaPlayoffs';
-import { useCustomBracketData } from './useCustomBracketData';
+import { retryFailed, useCustomBracketData } from './useCustomBracketData';
 import { useCustomLock } from './useCustomLock';
 
 /**
@@ -59,6 +59,9 @@ export function useKnockoutInsights() {
     return map;
   }, [leaderboardData]);
 
+  // Sin el cierre no se sabe qué se puede enseñar: si no llega, también es un fallo.
+  const error = predictions.isLoadingError || lock.failed || Boolean(bracket.error);
+
   return {
     entries,
     field,
@@ -66,8 +69,10 @@ export function useKnockoutInsights() {
     /** Predicciones enviadas, se vea ya algo de ellas o no. */
     sentCount: predictions.data?.length ?? 0,
     nextLockAt: lock.state?.nextLockAt ?? null,
-    loading: hasLeague && (predictions.isPending || !lock.state || bracket.loading),
-    error: predictions.isLoadingError || Boolean(bracket.error),
+    loading: hasLeague && !error && (predictions.isPending || !lock.state || bracket.loading),
+    error,
+    retry: () =>
+      Promise.all([retryFailed(predictions), lock.failed && lock.retry(), bracket.retry()]),
     hasLeague,
     groupId: activeGroupId,
     leagueName: activeGroupName,

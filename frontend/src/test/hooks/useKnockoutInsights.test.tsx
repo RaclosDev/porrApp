@@ -1,6 +1,6 @@
 import { appState, type AppState } from '../context/leagueDataMock';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useKnockoutInsights } from '../../hooks/useKnockoutInsights';
@@ -105,6 +105,21 @@ beforeEach(() => {
 });
 
 describe('useKnockoutInsights', () => {
+  it('si falla el cierre, es un fallo que se puede reintentar y no una carga sin fin', async () => {
+    vi.mocked(fetchCustomLockState).mockRejectedValue(new Error('Servidor ocupado'));
+    const result = render();
+    await waitFor(() => expect(result.current.error).toBe(true));
+    expect(result.current.loading).toBe(false);
+
+    vi.mocked(fetchCustomLockState).mockResolvedValue(lockState());
+    vi.mocked(fetchPredictions).mockClear();
+    await act(() => result.current.retry());
+    await waitFor(() => expect(result.current.entries).toHaveLength(1));
+    expect(result.current.error).toBe(false);
+    // Lo que ya había llegado no se vuelve a pedir.
+    expect(fetchPredictions).not.toHaveBeenCalled();
+  });
+
   it('en unas eliminatorias sorteadas compara las elecciones cerradas con el sorteo real', async () => {
     const data = await insights();
 
