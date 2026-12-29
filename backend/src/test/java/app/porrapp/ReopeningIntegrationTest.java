@@ -76,6 +76,7 @@ class ReopeningIntegrationTest {
     @Autowired private CustomCompetitionService custom;
     @Autowired private MatchPredictionService matchPredictionService;
     @Autowired private PredictionService predictionService;
+    @Autowired private app.porrapp.service.league.LeagueSummaryService summaries;
     @Autowired private LeaguePrizesService prizes;
     @Autowired private CompetitionRepository competitions;
     @Autowired private TeamRepository teams;
@@ -248,6 +249,28 @@ class ReopeningIntegrationTest {
                 java.time.LocalDateTime.ofInstant(tomorrow.minus(2, ChronoUnit.DAYS), AppTime.ZONE), "group")))
                 .isEqualTo(new MatchChangeEffect(true, false));
         assertThat(custom.lockState(league.getId(), email).anyLocked()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Al que movió un partido ya cerrado no se le cuenta como pendiente ni se le recuerda")
+    void theMoverIsNotAskedForThatMatch() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        Long match = customMatch(league, "Uno", "Dos", "Jornada 1");
+        UserAccount other = user();
+        membershipService.join(league.getId(), other.getGoogleEmail());
+        predict(member, league, match, "1");
+        custom.setMatchDate(league.getId(), match, admin.getGoogleEmail(), Instant.now().minus(1, ChronoUnit.HOURS));
+        custom.setMatchDate(league.getId(), match, admin.getGoogleEmail(), tomorrow);
+
+        assertThat(pending(admin, league)).isZero();
+        assertThat(pending(other, league)).isEqualTo(1);
+        assertThat(fixture(admin, league, match).isOwnMove()).isTrue();
+        assertThat(fixture(other, league, match).isOwnMove()).isFalse();
+    }
+
+    private int pending(UserAccount user, League league) {
+        return summaries.summaries(user.getGoogleEmail()).stream()
+                .filter(one -> one.groupId().equals(league.getId())).findFirst().orElseThrow().pendingPredictions();
     }
 
     @Test

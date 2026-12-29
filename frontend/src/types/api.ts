@@ -849,6 +849,8 @@ export interface MatchdayFixture {
   fight?: FightInfo | null;
   locked: boolean;
   lockReason: string | null;
+  /** Cerrado solo para quien pregunta: movió el partido con las predicciones ya cerradas. */
+  ownMove?: boolean;
   /** Aún falta un rival («Por definir»): cerrado hasta que se conozcan los dos. */
   awaitingTeams?: boolean;
   /** Cuándo se cierra el pronóstico; puede ser antes de que empiece el partido. */

@@ -13,6 +13,7 @@ import app.porrapp.model.PoolFormat;
 import app.porrapp.model.Prediction;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.EditionRepository;
+import app.porrapp.repository.MatchDateChangeRepository;
 import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.PokerSessionRepository;
@@ -69,6 +70,7 @@ public class LeagueSummaryService {
     private final MatchRepository matchRepository;
     private final PredictionRepository predictionRepository;
     private final MatchPredictionRepository matchPredictionRepository;
+    private final MatchDateChangeRepository matchDateChangeRepository;
     private final MatchSelectionService matchSelectionService;
     private final LeagueClosure leagueClosure;
     private final SeasonStandingsService seasonStandingsService;
@@ -151,11 +153,15 @@ public class LeagueSummaryService {
 
         // Primero lo que cada liga deja abierto, luego lo que el usuario ya ha predicho en todas a la vez.
         Map<Long, Due> dues = new HashMap<>();
+        // Lo que cerró para sí mismo quien administra una competición propia no se le pide.
+        Set<Long> frozen = leagues.stream().map(league -> editions.get(league.getId()))
+                .anyMatch(edition -> countsPending(edition) && edition.getCompetition().getOwnerLeague() != null)
+                ? matchDateChangeRepository.findMatchIdsByEmail(email) : Set.of();
         for (League league : leagues) {
             Edition edition = editions.get(league.getId());
             if (!pool(league) || !countsPending(edition)) continue;
-            dues.put(league.getId(), plain(edition) ? due(edition, now, shared::unfinishedIn, shared::calendarOf)
-                    : ownDue(edition, now));
+            Due due = plain(edition) ? due(edition, now, shared::unfinishedIn, shared::calendarOf) : ownDue(edition, now);
+            dues.put(league.getId(), frozen.isEmpty() ? due : due.without(frozen));
         }
         Set<Long> answeringPredictions = new HashSet<>();
         Set<Long> openIds = new HashSet<>();
@@ -324,7 +330,12 @@ public class LeagueSummaryService {
      * @param open    partidos abiertos de la jornada en curso, con los de otras que se juegan con ella
      * @param next    partidos abiertos de la siguiente jornada que tenga alguno
      */
-    private record Due(String current, List<Long> open, List<Long> next) {}
+    private record Due(String current, List<Long> open, List<Long> next) {
+        Due without(Set<Long> closed) {
+            return new Due(current, open.stream().filter(id -> !closed.contains(id)).toList(),
+                    next.stream().filter(id -> !closed.contains(id)).toList());
+        }
+    }
 
     /**
      * Los partidos de la jornada en curso que aún se pueden predecir, los mismos que enseña el inicio de la liga,

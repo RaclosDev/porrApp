@@ -69,6 +69,8 @@ public class MatchdayFixturePredictionDTO {
     // Estado del partido y cierre
     private boolean locked;
     private String lockReason;
+    /** Cerrado solo para quien pregunta: movió su fecha o quitó su resultado con las predicciones ya cerradas. */
+    private boolean ownMove;
     /** Aún falta un rival («Por definir»): cerrado hasta que se conozcan los dos. */
     private boolean awaitingTeams;
     /** Cuándo deja de poder cambiarse el pronóstico (puede ser antes del partido). */

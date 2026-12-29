@@ -48,6 +48,7 @@ class LeagueSummaryServiceTest {
     @Mock private MatchRepository matchRepository;
     @Mock private PredictionRepository predictionRepository;
     @Mock private MatchPredictionRepository matchPredictionRepository;
+    @Mock private app.porrapp.repository.MatchDateChangeRepository matchDateChangeRepository;
     @Mock private LeagueClosure leagueClosure;
     @Mock private app.porrapp.service.prediction.SeasonStandingsService seasonStandingsService;
 

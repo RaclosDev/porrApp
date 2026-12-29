@@ -6,6 +6,7 @@ import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
 import app.porrapp.model.League;
 import app.porrapp.model.Match;
+import app.porrapp.model.MatchDateChange;
 import app.porrapp.model.MatchReminderSent;
 import app.porrapp.model.Membership;
 import app.porrapp.model.MatchSelectionMode;
@@ -15,6 +16,7 @@ import app.porrapp.model.PushSubscription;
 import app.porrapp.model.Team;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.EditionRepository;
+import app.porrapp.repository.MatchDateChangeRepository;
 import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MatchReminderSentRepository;
 import app.porrapp.repository.MatchRepository;
@@ -55,6 +57,7 @@ class MatchReminderServiceTest {
     private final MembershipRepository memberships = mock(MembershipRepository.class);
     private final MatchPredictionRepository predictions = mock(MatchPredictionRepository.class);
     private final MatchReminderSentRepository reminders = mock(MatchReminderSentRepository.class);
+    private final MatchDateChangeRepository dateChanges = mock(MatchDateChangeRepository.class);
     private final PushSubscriptionRepository subscriptions = mock(PushSubscriptionRepository.class);
     private final WebPushSender sender = mock(WebPushSender.class);
     private final ObjectMapper json = JsonMapper.builder().build();
@@ -62,7 +65,7 @@ class MatchReminderServiceTest {
     private final MatchSelectionService selection = mock(MatchSelectionService.class);
     private final ReminderEmailChannel emails = mock(ReminderEmailChannel.class);
     private final MatchReminderService service = new MatchReminderService(editions, matches, memberships,
-            predictions, reminders, subscriptions, sender, json, notificationLog, selection, emails);
+            predictions, reminders, dateChanges, subscriptions, sender, json, notificationLog, selection, emails);
 
     private final League league = League.builder().id(5L).name("Los del barrio").joinCode("BARRIO").build();
     private final Competition competition = Competition.builder().id(9L).build();
@@ -95,6 +98,15 @@ class MatchReminderServiceTest {
 
         assertThat(pending).extracting(MatchReminderService.Pending::userId).containsExactly(1L);
         assertThat(pending).extracting(p -> p.match().getId()).containsExactly(100L);
+    }
+
+    @Test
+    void whoeverMovedAClosedMatchIsNotRemindedOfIt() {
+        when(matches.findUnfinishedStartingBetween(eq(9L), eq(NOW), any()))
+                .thenReturn(List.of(match(100L, NOW.plus(45, ChronoUnit.MINUTES))));
+        when(dateChanges.findByMatchIdIn(List.of(100L))).thenReturn(List.of(new MatchDateChange(100L, 1L, NOW)));
+
+        assertThat(service.findPending(NOW)).extracting(MatchReminderService.Pending::userId).containsExactly(2L);
     }
 
     @Test
