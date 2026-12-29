@@ -157,12 +157,13 @@ public class SurvivorReminderService {
                 Set<MatchReminderSent.Key> alreadySent = new HashSet<>(reminderRepository.findKeysByMatchIdIn(
                         rounds.stream().map(Round::markerMatchId).toList()));
                 SurvivorRules.Settings settings = SurvivorRules.Settings.of(edition);
+                Map<Long, Instant> locks = SurvivorRules.locks(edition, calendar);
 
                 for (Membership member : members) {
                     Long userId = member.getUser().getId();
                     List<MatchPrediction> picks = picksByUser.getOrDefault(userId, List.of());
                     SurvivorRules.Standing standing =
-                            SurvivorRules.standing(picks, calendar, member.getJoinedAt(), now, settings);
+                            SurvivorRules.standing(picks, calendar, member.getJoinedAt(), now, settings, locks);
                     if (standing.eliminated()) continue;
                     Set<String> pickedRounds = picks.stream()
                             .filter(pick -> pick.getMatch() != null)
@@ -170,8 +171,8 @@ public class SurvivorReminderService {
                             .collect(Collectors.toSet());
                     for (Round round : rounds) {
                         if (pickedRounds.contains(round.label())) continue;
-                        // Una jornada que empezó antes de que entrase en la liga no le cuenta: no hay nada que avisar.
-                        if (member.getJoinedAt() == null || round.firstStart().isBefore(member.getJoinedAt())) continue;
+                        // Una jornada anterior a que entrase en la liga no le cuenta: no hay nada que avisar.
+                        if (member.getJoinedAt() == null || round.countsFrom().isBefore(member.getJoinedAt())) continue;
                         if (alreadySent.contains(new MatchReminderSent.Key(userId, round.markerMatchId(), kind))) continue;
                         pending.add(new Pending(userId, league, round.label(), round.markerMatchId(), round.deadline(),
                                 standing.livesLeft()));
@@ -185,8 +186,12 @@ public class SurvivorReminderService {
         return pending;
     }
 
-    /** Jornada con partidos aún abiertos y cuyo primer cierre cae antes del horizonte. */
-    private record Round(String label, Long markerMatchId, Instant firstStart, Instant deadline) {}
+    /**
+     * Jornada con partidos aún abiertos y cuyo primer cierre cae antes del horizonte.
+     *
+     * @param countsFrom a quien entra después no le cuenta: su empiece o, por días o por jornadas, su primer cierre
+     */
+    private record Round(String label, Long markerMatchId, Instant countsFrom, Instant deadline) {}
 
     private static List<Round> dueRounds(Edition edition, List<Match> calendar, Instant now, Instant horizon) {
         Map<String, List<Match>> byRound = new LinkedHashMap<>();
@@ -211,9 +216,10 @@ public class SurvivorReminderService {
             // también recibe el aviso mientras quede algún partido abierto.
             Instant firstLock = locks.values().stream().min(Comparator.naturalOrder()).orElse(null);
             if (open.isEmpty() || firstLock == null || firstLock.isAfter(horizon)) continue;
-            Instant firstStart = matches.stream().map(Match::getMatchDate).min(Comparator.naturalOrder()).orElseThrow();
+            Instant countsFrom = MatchdayLock.needsWholeCalendar(edition) ? firstLock
+                    : matches.stream().map(Match::getMatchDate).min(Comparator.naturalOrder()).orElseThrow();
             Long marker = matches.stream().map(Match::getId).min(Comparator.naturalOrder()).orElseThrow();
-            due.add(new Round(entry.getKey(), marker, firstStart, open.get(open.size() - 1)));
+            due.add(new Round(entry.getKey(), marker, countsFrom, open.get(open.size() - 1)));
         }
         return due;
     }

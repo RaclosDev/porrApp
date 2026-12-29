@@ -153,6 +153,8 @@ describe('MatchdayHeader', () => {
     unmount();
 
     header(false, { discardedNotice: 'Una predicción no se guardó.' });
+    // A la vista aunque se haya bajado por la lista.
+    expect(screen.getByRole('alert')).toHaveClass('is-fixed');
     expect(screen.getByRole('alert')).toHaveTextContent('Una predicción no se guardó.');
     expect(screen.queryByText(/Todo completado/)).not.toBeInTheDocument();
   });

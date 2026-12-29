@@ -480,7 +480,7 @@ public class MatchPredictionService {
 
     /**
      * Situación en una liga superviviente con todo el calendario: también cuenta como caída una
-     * jornada sin elegir que empezó después de que el usuario entrase en la liga.
+     * jornada sin elegir que se cerró después de que el usuario entrase en la liga.
      */
     private SurvivorRules.Standing survivorStanding(Edition edition, Long userId, Prediction prediction,
                                                     List<MatchPrediction> picks) {
@@ -490,7 +490,8 @@ public class MatchPredictionService {
                 : membershipRepository.findById(new Membership.MembershipId(userId, edition.getLeague().getId()))
                         .map(Membership::getJoinedAt)
                         .orElse(prediction != null ? prediction.getCreatedAt() : null);
-        return SurvivorRules.standing(picks, calendar, startAt, Instant.now(), SurvivorRules.Settings.of(edition));
+        return SurvivorRules.standing(picks, calendar, startAt, Instant.now(), SurvivorRules.Settings.of(edition),
+                SurvivorRules.locks(edition, calendar));
     }
 
     /** Superviviente: cuándo cayó quien pregunta, o null si sigue vivo o no hay ningún resultado suyo que explicar. */

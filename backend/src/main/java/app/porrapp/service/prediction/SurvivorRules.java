@@ -130,6 +130,26 @@ public final class SurvivorRules {
      */
     public static Standing standing(List<MatchPrediction> picks, List<Match> calendar, Instant startAt, Instant now,
                                     Settings settings) {
+        return standing(picks, calendar, startAt, now, settings, null);
+    }
+
+    /**
+     * Cierre de cada partido si la liga cierra por días o por jornadas, el mismo que rechaza una elección; null si
+     * cierra partido a partido.
+     */
+    public static Map<Long, Instant> locks(Edition edition, List<Match> calendar) {
+        return MatchdayLock.needsWholeCalendar(edition) ? MatchdayLock.lockTimes(edition, calendar, calendar) : null;
+    }
+
+    /**
+     * Como {@link #standing(List, List, Instant, Instant, Settings)}. Con {@code locks}, una jornada sin elección gasta
+     * una vida en cuanto no queda en ella ningún partido que se pueda elegir, aunque falten por jugarse, y no cuenta si
+     * había empezado a cerrarse antes de que el participante entrase.
+     *
+     * @param locks {@link #locks}
+     */
+    public static Standing standing(List<MatchPrediction> picks, List<Match> calendar, Instant startAt, Instant now,
+                                    Settings settings, Map<Long, Instant> locks) {
         Map<String, MatchPrediction> pickByRound = new HashMap<>();
         Map<String, List<Match>> rounds = new LinkedHashMap<>();
         for (Match match : calendar) {
@@ -155,11 +175,12 @@ public final class SurvivorRules {
                 return;
             }
             if (matches.stream().noneMatch(SurvivorRules::goesAhead)) return;
-            Instant first = firstStart(matches);
-            Instant last = lastStart(matches);
+            Instant first = locks == null ? firstStart(matches) : firstLock(matches, locks);
             boolean countsForPlayer = startAt != null && first != null && !first.isBefore(startAt);
-            if (countsForPlayer && now != null && last != null && !last.isAfter(now)) {
-                outcomes.add(new Outcome(round, last, false, true));
+            if (!countsForPlayer || now == null) return;
+            Instant missedAt = locks == null ? lastStart(matches) : closedAt(matches, locks, now);
+            if (missedAt != null && (locks != null || !missedAt.isAfter(now))) {
+                outcomes.add(new Outcome(round, missedAt, false, true));
             }
         });
         outcomes.sort(Outcome.BY_DATE);
@@ -192,6 +213,26 @@ public final class SurvivorRules {
     private static Instant firstStart(List<Match> matches) {
         return matches.stream().map(Match::getMatchDate).filter(Objects::nonNull)
                 .min(Comparator.naturalOrder()).orElse(null);
+    }
+
+    private static Instant firstLock(List<Match> matches, Map<Long, Instant> locks) {
+        return matches.stream().map(match -> locks.get(match.getId())).filter(Objects::nonNull)
+                .min(Comparator.naturalOrder()).orElse(null);
+    }
+
+    /**
+     * Cuándo se perdió una jornada en la que ya no se puede elegir ningún partido; null si aún queda alguno. Nunca antes
+     * de que empiece: con mucho margen se cierra antes de jugarse la anterior, que sigue contando.
+     */
+    private static Instant closedAt(List<Match> matches, Map<Long, Instant> locks, Instant now) {
+        if (matches.stream().anyMatch(match ->
+                !MatchdayLock.closure(null, match, locks.get(match.getId()), now).isClosed())) {
+            return null;
+        }
+        Instant start = firstStart(matches);
+        return matches.stream().filter(SurvivorRules::goesAhead).map(match -> locks.get(match.getId()))
+                .filter(lock -> lock != null && (start == null || lock.isAfter(start)))
+                .max(Comparator.naturalOrder()).orElse(start);
     }
 
     /** Inicio del último partido de la jornada; null si alguno no tiene fecha (aún se podría elegir). */

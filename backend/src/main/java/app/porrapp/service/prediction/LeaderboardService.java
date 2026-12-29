@@ -57,7 +57,7 @@ public class LeaderboardService {
         List<ParticipantScoreDTO> leaderboard = new ArrayList<>(groupPredictions.size());
         List<Prediction> stale = new ArrayList<>();
         for (Prediction pred : groupPredictions) {
-            if (pred.getScoreCalculatedAt() != null) {
+            if (pred.getScoreCalculatedAt() != null && !losesLivesByTheClock(pred.getEdition())) {
                 leaderboard.add(materializedScore(pred, membershipPayment));
             } else {
                 stale.add(pred);
@@ -68,6 +68,12 @@ public class LeaderboardService {
         addLeagueMembersWithoutPredictions(groupId, leaderboard, membershipPayment);
         leaderboard.sort(LEADERBOARD_ORDER);
         return leaderboard;
+    }
+
+    /** Superviviente por días o por jornadas: quien no eligió cae al cerrarse, sin que cambie ningún partido que avise. */
+    private static boolean losesLivesByTheClock(Edition edition) {
+        return edition != null && edition.getPoolFormat() == PoolFormat.SURVIVOR
+                && MatchdayLock.needsWholeCalendar(edition);
     }
 
     /** Puntúa de nuevo esas porras, guarda sus puntos y devuelve sus filas; las que no tienen nada no salen. */

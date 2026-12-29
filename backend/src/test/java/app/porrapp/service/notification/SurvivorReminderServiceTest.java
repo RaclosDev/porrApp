@@ -26,6 +26,7 @@ import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -149,6 +150,17 @@ class SurvivorReminderServiceTest {
         when(memberships.findByLeagueId(5L)).thenReturn(List.of(late));
 
         assertThat(service.findPending(NOW)).isEmpty();
+    }
+
+    @Test
+    void doesNotRemindAboutARoundThatBeganClosingBeforeJoining() {
+        edition.setLockMode(PredictionLockMode.PER_DAY);
+        edition.setLockOffsetMinutes((int) Duration.between(NOW, FRIDAY_NIGHT).toMinutes() + 60);
+        Membership late = member(ana);
+        late.setJoinedAt(NOW.minus(10, ChronoUnit.MINUTES));
+        when(memberships.findByLeagueId(5L)).thenReturn(List.of(late, member(luis)));
+
+        assertThat(service.findPending(NOW)).extracting(SurvivorReminderService.Pending::userId).containsExactly(2L);
     }
 
     @Test
