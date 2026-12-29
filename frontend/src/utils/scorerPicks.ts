@@ -10,6 +10,8 @@ interface ScorerPick {
   /** La forma de escribirlo que más se repite. */
   name: string;
   count: number;
+  /** Predicciones con pichichi. */
+  total: number;
   percent: number;
 }
 
@@ -25,11 +27,13 @@ export function rankScorers(entries: { data: PredictionData }[]): ScorerPick[] {
     group.spellings.set(raw, (group.spellings.get(raw) ?? 0) + 1);
     groups.set(key, group);
   }
+  const total = [...groups.values()].reduce((sum, group) => sum + group.count, 0);
   return [...groups.values()]
     .map((g) => ({
       name: [...g.spellings].sort((a, b) => b[1] - a[1])[0][0],
       count: g.count,
-      percent: percent(g.count, entries.length),
+      total,
+      percent: percent(g.count, total),
     }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'es'));
 }

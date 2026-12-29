@@ -76,7 +76,7 @@ export interface GroupStageEntry extends KnockoutEntry {
   data: PredictionData;
 }
 
-/** Predicciones con cuadro visible, en el orden en que llegan. */
+/** Predicciones a la vista con algo elegido, aunque solo sean los grupos o el pichichi. */
 export function toGroupStageEntries(
   predictions: PredictionSummary[],
   knockoutsOnly: boolean,
@@ -86,7 +86,7 @@ export function toGroupStageEntries(
     const data = prediction.data;
     if (!data) return [];
     const filled =
-      isRealTeam(data.champion) || flatTeams(data.r16).length > 0 || flatTeams(data.sf).length > 0;
+      data.scorer?.trim() || STAGES.some((stage) => passing(data, stage.key, true).length > 0);
     if (!filled) return [];
     return [
       {

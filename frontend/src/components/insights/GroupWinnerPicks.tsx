@@ -21,7 +21,7 @@ export default function GroupWinnerPicks({
   return (
     <InsightCard title="Primero de grupo más elegido" className="lg:col-span-2">
       <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-        {winners.map(({ group, team, count, percent, real }) => (
+        {winners.map(({ group, team, count, total, percent, real }) => (
           <PickRow
             key={group}
             icon={<KnockoutTeamIcon team={team} logos={logos} />}
@@ -32,7 +32,7 @@ export default function GroupWinnerPicks({
               </>
             }
             count={count}
-            total={entries.length}
+            total={total}
             percent={percent}
             status={real ? (real === team ? 'yes' : 'no') : 'pending'}
             statusText={{ yes: 'Fue primero', no: 'No fue primero' }}

@@ -285,12 +285,18 @@ const bracket = (fields: Partial<PredictionData>): PredictionData => ({
 });
 
 describe('toGroupStageEntries', () => {
-  it('descarta las predicciones ocultas y las que no tienen cuadro', () => {
+  it('descarta las ocultas y las vacías; con solo grupos o pichichi, cuentan', () => {
     const result = toGroupStageEntries(
-      [summary('1', bracket({})), summary('2', null), summary('3', { groups: {} })],
+      [
+        summary('1', bracket({})),
+        summary('2', null),
+        summary('3', { groups: {} }),
+        summary('4', { groups: { A: ['España', 'Italia', 'Chile'] } }),
+        summary('5', { scorer: 'Harry Kane' }),
+      ],
       false,
     );
-    expect(result.map((entry) => entry.id)).toEqual(['1']);
+    expect(result.map((entry) => entry.id)).toEqual(['1', '4', '5']);
     expect(result[0].name).toBe('Jugador 1');
   });
 
