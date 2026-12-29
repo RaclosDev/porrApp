@@ -127,7 +127,7 @@ describe('GroupMembersModal', () => {
     expect(await screen.findByText('Bruno')).toBeInTheDocument();
     expect(screen.queryByText('Resumen de pagos')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('switch', { name: /Cuota de inscripción/ }));
-    // Activarla deja a todos pendientes de pago: se pide confirmación antes.
+    // Activarla deja sin puesto a quien no ha pagado: se pide confirmación antes.
     expect(api.updateGroupEntryFee).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(useConfirmStore.getState().request?.title).toBe('¿Activar la cuota?'),

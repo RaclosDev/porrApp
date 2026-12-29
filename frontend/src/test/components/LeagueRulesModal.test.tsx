@@ -159,7 +159,7 @@ describe('LeagueRulesModal', () => {
     expect(
       await screen.findByText('Cada partido se cierra 1 hora antes de empezar.'),
     ).toBeInTheDocument();
-    expect(screen.getByText(/10 € por Bizum\. Sin pagar no sales/)).toBeInTheDocument();
+    expect(screen.getByText(/10 € por Bizum\. Sin pagar no tienes puesto/)).toBeInTheDocument();
     expect(api.fetchGroup).not.toHaveBeenCalled();
   });
 
