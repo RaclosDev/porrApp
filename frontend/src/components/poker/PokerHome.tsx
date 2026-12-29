@@ -17,6 +17,7 @@ import PokerWhen from './PokerWhen';
 import {
   euros,
   eurosRounded,
+  lastClosedSession,
   maxEntries,
   shortDate,
   pokerStandings,
@@ -68,7 +69,7 @@ export default function PokerHome({
   const seated = current?.entries.filter((entry) => !eliminated.has(entry.playerId)) ?? [];
   // Con uno solo en pie ya hay ganador y solo falta cerrar.
   const decided = eliminated.size > 0 && seated.length <= 1;
-  const latest = sessions?.[0];
+  const latest = lastClosedSession(sessions);
   // Si hay empate en cabeza salen todos, primero quien más neto se llevó.
   const champions = (latest?.results ?? [])
     .filter((result) => result.place === 1)

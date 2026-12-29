@@ -26,7 +26,7 @@ import { RosterFaces } from '../components/RosterFaces';
 import { PokerProfiles } from '../components/poker/PokerPlayerCard';
 import { PokerHistory, PokerStatistics } from '../components/poker/PokerHistory';
 import PokerHallOfFame from '../components/poker/PokerHallOfFame';
-import { defaultSettings, maxEntries } from '../components/poker/pokerFormat';
+import { defaultSettings, lastClosedSession, maxEntries } from '../components/poker/pokerFormat';
 import { todayIso } from '../utils/format';
 import { pokerRoutes, type PokerSection } from '../components/poker/pokerRoutes';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
@@ -38,9 +38,9 @@ import {
   type Opening,
 } from '../components/poker/settings/draftStorage';
 import {
-  EditClash,
   saveOpenedResult,
   saveOpenedSession,
+  SaidInForm,
   type EditOutcome,
 } from '../components/poker/settings/saveOpenedSession';
 import { warmCrupier3d } from '../components/poker/crupier/Crupier3D';
@@ -73,10 +73,7 @@ import '../styles/poker.css';
 /** El último torneo cerrado, si sigue dentro de las 24 horas en que se puede reabrir. */
 const REOPEN_WINDOW_MS = 24 * 60 * 60 * 1000;
 function lastClosed(history: PokerSession[] | undefined, now: number): PokerSession | null {
-  const last = history?.reduce<PokerSession | undefined>(
-    (latest, session) => ((session.closedAt ?? 0) > (latest?.closedAt ?? 0) ? session : latest),
-    undefined,
-  );
+  const last = lastClosedSession(history);
   return last?.closedAt != null && now - last.closedAt <= REOPEN_WINDOW_MS ? last : null;
 }
 
@@ -193,7 +190,7 @@ export default function PokerLeague({
       }
     },
     onError: (reason, _variables, change) => {
-      if (!(reason instanceof EditClash)) {
+      if (!(reason instanceof SaidInForm)) {
         toast.error(errorMessage(reason, 'No se pudo guardar el cambio.'));
       }
       if (change) change.rollback();
@@ -475,19 +472,30 @@ export default function PokerLeague({
                             navigate(location.pathname, { replace: true });
                         }}
                         onSave={async (date, settings, place, time, opened) => {
+                          let failure = '';
+                          const saying = (request: () => Promise<PokerLeagueData>) => async () => {
+                            try {
+                              return await request();
+                            } catch (reason) {
+                              failure = errorMessage(reason, 'No se pudo guardar el cambio.');
+                              throw new SaidInForm(failure);
+                            }
+                          };
                           if (edited && opened) {
                             const outcome: EditOutcome = {};
-                            const saved = await change(() =>
-                              saveOpenedSession(client, league.id, edited.id, outcome, {
-                                opened,
-                                date,
-                                settings,
-                                place,
-                                time,
-                              }),
+                            const saved = await change(
+                              saying(() =>
+                                saveOpenedSession(client, league.id, edited.id, outcome, {
+                                  opened,
+                                  date,
+                                  settings,
+                                  place,
+                                  time,
+                                }),
+                              ),
                             );
                             if (saved && !outcome.gone) setForm(null);
-                            return outcome.clash ?? saved;
+                            return outcome.clash ?? (saved || failure);
                           }
                           const draftKey = draftKeyOf(league.id, league.myPlayerId);
                           const sent = (opening.current ??= loadOpening(draftKey, location.key) ?? {
@@ -499,24 +507,29 @@ export default function PokerLeague({
                           const content = JSON.stringify([date, settings, place, time]);
                           if (!sent.sent.includes(content)) sent.sent.push(content);
                           saveOpening(draftKey, sent);
-                          const saved = await change(() =>
-                            savePokerSession(
-                              league.id,
-                              date,
-                              settings,
-                              undefined,
-                              place,
-                              time,
-                              sent.key,
-                            ),
+                          let answer: PokerLeagueData | undefined;
+                          const saved = await change(
+                            saying(async () => {
+                              answer = await savePokerSession(
+                                league.id,
+                                date,
+                                settings,
+                                undefined,
+                                place,
+                                time,
+                                sent.key,
+                              );
+                              return answer;
+                            }),
                           );
                           if (saved) {
                             opening.current = null;
                             setForm(null);
                             // Tras programar otro, la mesa pasa a mostrar el nuevo.
-                            const created = client
-                              .getQueryData<PokerLeagueData>(key)
-                              ?.upcoming?.find((session) => !sent.before.includes(session.id));
+                            const created = openSessions(answer).find(({ id }) =>
+                              // Sin `openedId` (servidor de antes), el primero que no estaba.
+                              answer?.openedId ? id === answer.openedId : !sent.before.includes(id),
+                            );
                             // Con alguien ya apuntado, el servidor no cambia el torneo por el del reintento.
                             if (created && created.revision > 0 && sent.sent.length > 1) {
                               toast.error(
@@ -530,7 +543,7 @@ export default function PokerLeague({
                               { replace: true },
                             );
                           }
-                          return saved;
+                          return saved || failure;
                         }}
                       />
                     );
