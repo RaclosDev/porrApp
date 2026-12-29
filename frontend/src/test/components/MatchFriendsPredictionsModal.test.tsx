@@ -40,6 +40,13 @@ describe('MatchFriendsPredictionsModal', () => {
     vi.clearAllMocks();
   });
 
+  it('dice el día de una jornada sin número, no su nombre interno', async () => {
+    vi.mocked(fetchMatchdayFriendPredictions).mockResolvedValue([]);
+    renderModal({ round: 'Fecha 2026-12-29' });
+    expect(await screen.findByText('Martes 29 dic')).toBeInTheDocument();
+    expect(screen.queryByText(/2026-12-29/)).toBeNull();
+  });
+
   it('muestra los avatares y diferencia pronósticos ocultos de pendientes', async () => {
     vi.mocked(fetchMatchdayFriendPredictions).mockResolvedValue(
       [
