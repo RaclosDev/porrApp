@@ -226,6 +226,18 @@ class LeagueClosureTest {
     }
 
     @Test
+    @DisplayName("Con las semifinales jugadas y la final sin crear, un cuadro personalizado espera un mes")
+    void aFinalNotCreatedYetKeepsACustomBracketOpen() {
+        Competition custom = Competition.builder().id(9L).formatType("TOURNAMENT")
+                .ownerLeague(League.builder().id(1L).build()).build();
+
+        assertThat(LeagueClosure.isFinished(edition(custom), List.of(played(custom, "bracket-1", Duration.ofDays(14)),
+                played(custom, "bracket-1", Duration.ofDays(13))), NOW)).isFalse();
+        assertThat(LeagueClosure.isFinished(edition(custom), List.of(played(custom, "bracket-1", Duration.ofDays(41)),
+                played(custom, "bracket-1", Duration.ofDays(40))), NOW)).isTrue();
+    }
+
+    @Test
     @DisplayName("Un cruce oficial sin rival todavía mantiene abierta la liga")
     void anOfficialTieWaitingForItsRivalKeepsItOpen() {
         Competition cup = competition("esp.copa_del_rey", "TOURNAMENT");
