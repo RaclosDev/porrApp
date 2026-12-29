@@ -1,7 +1,7 @@
 import LeagueLoadState from '../components/LeagueLoadState';
 import LoadError from '../components/LoadError';
 import { useState, type ReactNode } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import GroupStage from '../components/GroupStage';
 import { BracketFinalMatch } from '../components/BracketFinale';
 import BracketCanvas, { TeamSlot, type SlotContext } from '../components/BracketCanvas';
@@ -15,6 +15,7 @@ import { useCompetitionPlayers } from '../hooks/useScorerPick';
 import ScorerInput from '../components/matchday/ScorerInput';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import { useMyLeaguePrediction } from '../hooks/useLeaguePredictions';
+import { hasBracketEdits } from '../utils/bracketEdits';
 import { isMathematicallyQualified } from '../utils/groupStatus';
 import InkStamp from '../components/InkStamp';
 import CustomBracket from './CustomBracket';
@@ -62,7 +63,7 @@ function Bracket() {
  */
 function GroupStageBracket() {
   const { userId } = useSession();
-  const { activeCompetitionId } = useActiveLeague();
+  const { activeCompetitionId, activeGroupLockDate } = useActiveLeague();
   const myPred = useMyLeaguePrediction();
   const {
     bracketState,
@@ -132,6 +133,36 @@ function GroupStageBracket() {
   }
 
   if (shapePending || hydrationPending) return <LeagueLoadState />;
+
+  // Cerrada y sin nada de aquí: rellenarla no serviría. Con un borrador se sigue viendo lo tocado.
+  const closed = activeGroupIsLocked && (
+    <p className="flex items-center justify-center gap-3 mb-[15px] text-[0.9375rem] text-muted">
+      <InkStamp>Predicción cerrada</InkStamp>
+    </p>
+  );
+  if (closed && !hasUnsavedChanges && !hasBracketEdits(activeGroupId, userId)) {
+    return (
+      <section id="view-bracket" className="view-section block text-center">
+        <h1 className="sr-only">Mi porra</h1>
+        {closed}
+        {activeGroupLockDate && (
+          <p className="text-muted">
+            Se cerró el{' '}
+            {new Date(activeGroupLockDate).toLocaleString('es-ES', {
+              day: 'numeric',
+              month: 'long',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+            .
+          </p>
+        )}
+        <Link to="/bracket" className="glass-btn py-2.5 px-5 font-bold">
+          Ver resultados
+        </Link>
+      </section>
+    );
+  }
 
   // El lienzo numera las rondas desde la primera del torneo; el cuadro guardado, desde dieciseisavos.
   const firstRound = firstRoundIndex(bracketState);
@@ -256,6 +287,7 @@ function GroupStageBracket() {
           </button>
         </div>
       )}
+      {closed}
       {isInitialState ? (
         <GroupStage
           groupOdds={groupOdds}
@@ -406,12 +438,6 @@ function GroupStageBracket() {
             {!isAuthenticated && (
               <p className="text-muted mt-0 mb-[15px] text-[0.9375rem]">
                 Inicia sesión para guardar.
-              </p>
-            )}
-            {activeGroupIsLocked && (
-              <p className="flex items-center gap-3 mb-[15px] text-[0.9375rem] text-muted">
-                <InkStamp>Porra cerrada</InkStamp>
-                El plazo para enviarla o cambiarla ha terminado.
               </p>
             )}
             <button
