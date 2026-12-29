@@ -94,6 +94,7 @@ function GroupStageBracket() {
     savedPredictionId,
     hasUnsavedChanges,
     saving,
+    missing,
     hydrationFailed,
     hydrationPending,
     retryHydration,
@@ -268,6 +269,11 @@ function GroupStageBracket() {
         />
       ) : (
         <>
+          {missing && !activeGroupIsLocked && (
+            <p className="custom-bracket-missing is-aside content-in" role="status">
+              {missing}
+            </p>
+          )}
           <div className="section-header mb-7.5 text-center">
             <h2 className="m-0 poster-title">Paso 2: Eliminatorias</h2>
             <p className="text-muted mt-2 text-[0.9375rem]">

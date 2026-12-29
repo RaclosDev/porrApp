@@ -93,7 +93,7 @@ describe('ActiveLeagueDropdown Component', () => {
     fireEvent.click(screen.getByRole('button', { name: /Mus de los jueves/ }));
 
     await waitFor(() => expect(mockChangeGroup).toHaveBeenCalledWith('3'));
-    expect(mockNavigate).toHaveBeenCalledWith('/');
+    expect(mockNavigate).toHaveBeenCalledWith('/', { flushSync: true });
   });
 
   it('reserva el hueco mientras llegan las ligas en vez de enseñar «Crear o unirse»', () => {
@@ -110,7 +110,7 @@ describe('ActiveLeagueDropdown Component', () => {
     mockState.userGroupsLoaded = true;
   });
 
-  it('Despliega el menú al pulsar y ejecuta changeGroup con navegación al inicio y accesibilidad Escape', () => {
+  it('Despliega el menú al pulsar y ejecuta changeGroup con navegación al inicio y accesibilidad Escape', async () => {
     render(
       <Providers>
         <ActiveLeagueDropdown />
@@ -127,8 +127,8 @@ describe('ActiveLeagueDropdown Component', () => {
 
     // Seleccionar otra liga
     fireEvent.click(screen.getByText('Amigos Mundial 2026'));
-    expect(mockChangeGroup).toHaveBeenCalledWith('2');
-    expect(mockNavigate).toHaveBeenCalledWith('/');
+    await waitFor(() => expect(mockChangeGroup).toHaveBeenCalledWith('2'));
+    expect(mockNavigate).toHaveBeenCalledWith('/', { flushSync: true });
 
     // Comprobar cierre con Escape
     fireEvent.click(button);
@@ -190,7 +190,7 @@ describe('ActiveLeagueDropdown Component', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Salir' }));
 
       await waitFor(() => expect(mockChangeGroup).toHaveBeenCalledWith('2'));
-      expect(mockNavigate).toHaveBeenCalledWith('/');
+      expect(mockNavigate).toHaveBeenCalledWith('/', { flushSync: true });
       expect(useUnsavedChangesStore.getState().pending.size).toBe(0);
     });
   });

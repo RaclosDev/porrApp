@@ -119,3 +119,14 @@ it('en unas eliminatorias sorteadas se sigue ofreciendo mientras quede un cruce 
   state.rounds[1] = { round: 'qf', drawn: true, ties: [tie('A', 'D')] };
   expect(offered(draw)).toBe(true);
 });
+
+it('Mundial: guardada a medias vuelve a ofrecerse mientras quede plazo y torneo', () => {
+  const league = { leagueKind: 'groupStage' };
+  const full = { r32: [['A', 'B']], final: ['A', 'C'], champion: 'A' };
+  state.prediction = { data: full };
+  expect(offered(league)).toBe(false);
+  state.prediction = { data: { ...full, final: [null, 'C'], champion: null } };
+  expect(offered(league)).toBe(true);
+  expect(offered({ ...league, activeGroupIsLocked: true })).toBe(false);
+  expect(offered({ ...league, allGames: [{ round: 'final', finished: true }] })).toBe(false);
+});

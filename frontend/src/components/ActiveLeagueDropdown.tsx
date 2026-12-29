@@ -5,6 +5,7 @@ import { useOnline } from '../services/connection';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import { sortGroupsByRecent } from '../utils/groupOrder';
 import { confirmAction } from '../utils/confirmAction';
+import { openLeagueHome } from '../utils/openLeagueHome';
 import {
   discardUnsavedChanges,
   leaveDialog,
@@ -76,10 +77,7 @@ export default function ActiveLeagueDropdown({
    * sin guardar se pregunta antes de cambiar. En la misma liga solo se va al inicio, y ahí sí avisa.
    */
   const selectLeague = (groupId: string) => {
-    const goToLeague = () => {
-      changeGroup(groupId);
-      navigate('/');
-    };
+    const goToLeague = () => void openLeagueHome(navigate, () => changeGroup(groupId));
     const message = unsavedChangesMessage(useUnsavedChangesStore.getState());
     if (message === null || groupId === String(activeGroupId)) {
       goToLeague();
