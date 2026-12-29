@@ -21,6 +21,8 @@ interface MatchdayHeaderProps {
   unavailable?: boolean;
   /** Predicciones de la liga, de cualquier jornada, que el servidor aún no ha confirmado. */
   unsent: number;
+  /** Aún se está tocando: lo elegido sale junto al parar. */
+  paused?: boolean;
   /** Aviso de lo que se perdió por llegar con el partido cerrado. */
   discardedNotice: string | null;
   onDismissDiscarded: () => void;
@@ -44,13 +46,14 @@ export default function MatchdayHeader({
   watching,
   unavailable = false,
   unsent,
+  paused = false,
   discardedNotice,
   onDismissDiscarded,
   saveStatus,
   errorMsg,
   onRetry,
 }: MatchdayHeaderProps) {
-  const slow = useSlow(unsent > 0);
+  const slow = useSlow(unsent > 0 && !paused);
   const allPicked = !survivor && total > 0 && predicted >= total;
   const saveError = saveStatus === 'error' && errorMsg;
   const notSent = unsent > 0 && (slow || saveStatus === 'error');

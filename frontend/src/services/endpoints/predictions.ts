@@ -67,6 +67,8 @@ export const submitMatchdayPredictions = (
   request<MatchdaySubmissionResult>('/predictions/matchday', {
     method: 'POST',
     json: { groupId: Number(groupId), predictions },
+    // Al cerrar la app sale lo último que se tocó: la petición sigue sin ella.
+    keepalive: true,
     fallbackError: 'No se ha podido guardar',
   }).then(announceSaved);
 

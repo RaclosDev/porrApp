@@ -16,6 +16,7 @@ import PaperLoading from '../components/PaperLoading';
 import InviteQr from '../components/InviteQr';
 import TournamentSetup from '../components/tournament/TournamentSetup';
 import MatchEditor, { type TournamentUpdate } from '../components/tournament/MatchEditor';
+import { isApiError } from '../services/apiError';
 import { errorMessage } from '../utils/errors';
 import SelectMenu from '../components/SelectMenu';
 import Tabs from '../components/Tabs';
@@ -76,6 +77,9 @@ export default function OrganizedTournament({ publicView = false }: { publicView
   const canEdit = !publicView && t?.canEdit === true;
   if (t && selection?.id !== id) {
     setSelection({ id, tab: t.matches.length ? 'results' : 'setup' });
+    // Se abre en la primera jornada con algo por jugar o, si no queda nada, en la última.
+    const pending = t.matches.filter((m) => !m.outcome && !m.bye).map((m) => m.round);
+    setRound(pending.length ? Math.min(...pending) : Math.max(1, ...t.matches.map((m) => m.round)));
   }
   // La revisión más reciente, para encadenar guardados (por ejemplo, deshacer) sin esperar al repintado.
   const revision = useRef<number | undefined>(undefined);
@@ -130,7 +134,8 @@ export default function OrganizedTournament({ publicView = false }: { publicView
     wasDecided.current = winnerDecided;
   }, [winnerDecided, canEdit, t]);
   if (query.isPending) return <PaperLoading label="Cargando torneo" />;
-  if (!t || query.isError)
+  // Con el torneo a la vista, un fallo al releerlo no lo quita; que ya no esté publicado, sí.
+  if (!t || isApiError(query.error, 404))
     return (
       <LeagueUnavailable
         title="Torneo no disponible"
@@ -150,6 +155,25 @@ export default function OrganizedTournament({ publicView = false }: { publicView
   const winnerId =
     final?.outcome === 'HOME' ? final.homeId : final?.outcome === 'AWAY' ? final.awayId : null;
   const currentMatch = t.matches.find((m) => m.id === editing);
+  const editingNow = canEdit && activeTab === 'results' && currentMatch !== undefined;
+  const feedback = error && (
+    <div className="tournament-feedback" role="alert">
+      <p>{error}</p>
+      <button
+        className="glass-btn"
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          void query.refetch().then(() => {
+            setEditing(null);
+            setError('');
+          })
+        }
+      >
+        Actualizar datos
+      </button>
+    </div>
+  );
   function roundTitle(number: number) {
     if (t?.format !== 'KNOCKOUT') return `Jornada ${number}`;
     const remaining = lastRound - number;
@@ -203,7 +227,10 @@ export default function OrganizedTournament({ publicView = false }: { publicView
             className="glass-btn"
             disabled={busy}
             aria-expanded={editing === match.id}
-            onClick={() => setEditing(match.id)}
+            onClick={() => {
+              setError('');
+              setEditing(match.id);
+            }}
           >
             Editar encuentro
             <span className="sr-only">
@@ -306,23 +333,7 @@ export default function OrganizedTournament({ publicView = false }: { publicView
           )}
         </section>
       )}
-      {error && (
-        <div className="tournament-feedback" role="alert">
-          <p>{error}</p>
-          <button
-            className="glass-btn"
-            disabled={busy}
-            onClick={() =>
-              void query.refetch().then(() => {
-                setEditing(null);
-                setError('');
-              })
-            }
-          >
-            Actualizar datos
-          </button>
-        </div>
-      )}
+      {!editingNow && feedback}
       <p className="tournament-notice" role="status">
         {busy ? 'Guardando…' : notice}
       </p>
@@ -360,18 +371,22 @@ export default function OrganizedTournament({ publicView = false }: { publicView
               )}
             </div>
           )}
-          {currentMatch && canEdit && (
+          {editingNow && (
             <section
               className="paper-panel album-sheet tournament-section panel-in"
               aria-label="Editar encuentro"
             >
               <MatchEditor
-                key={`${currentMatch.id}-${t.revision}`}
+                key={currentMatch.id}
                 match={currentMatch}
                 tournament={t}
                 update={update}
                 busy={busy}
-                close={() => setEditing(null)}
+                close={() => {
+                  setError('');
+                  setEditing(null);
+                }}
+                feedback={feedback}
               />
             </section>
           )}

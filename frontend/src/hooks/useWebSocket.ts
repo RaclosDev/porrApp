@@ -56,6 +56,11 @@ const CLOCK_KEYS = [queryKeys.matches(), queryKeys.radar()];
  */
 export const INVALIDATION_JITTER_MS = 2000;
 const INVALIDATION_BASE_DELAY_MS = 100;
+/**
+ * Cada predicción guardada en una liga avisa a todos sus miembros: con varios rellenando la jornada a la vez,
+ * recargar a cada aviso agota el cupo de peticiones de quien solo mira. El primero, enseguida; luego, juntos.
+ */
+export const LEAGUE_RELOAD_EVERY_MS = 10_000;
 
 const RECONNECT_BASE_MS = 3_000;
 const RECONNECT_MAX_MS = 60_000;
@@ -125,6 +130,9 @@ export function useWebSocket(queryClient: QueryClient) {
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let invalidationTimer: ReturnType<typeof setTimeout> | null = null;
     const pendingInvalidations = new Map<string, readonly unknown[]>();
+    let leagueTimer: ReturnType<typeof setTimeout> | null = null;
+    let leagueReloadAt = 0;
+    const changedLeagues = new Set<string | number>();
     let disconnected = false;
     let attempts = 0;
     let disposed = false;
@@ -161,6 +169,26 @@ export function useWebSocket(queryClient: QueryClient) {
           pendingInvalidations.clear();
         },
         INVALIDATION_BASE_DELAY_MS + Math.floor(Math.random() * INVALIDATION_JITTER_MS),
+      );
+    };
+
+    const queueLeague = (leagueId: string | number) => {
+      changedLeagues.add(leagueId);
+      if (leagueTimer !== null) return;
+      const wait = leagueReloadAt + LEAGUE_RELOAD_EVERY_MS - Date.now();
+      leagueTimer = setTimeout(
+        () => {
+          leagueTimer = null;
+          leagueReloadAt = Date.now();
+          changedLeagues.forEach((id) =>
+            invalidateAll(queryClient, leagueKeys(id, myLeague(queryClient, id))),
+          );
+          changedLeagues.clear();
+        },
+        Math.max(
+          wait,
+          INVALIDATION_BASE_DELAY_MS + Math.floor(Math.random() * INVALIDATION_JITTER_MS),
+        ),
       );
     };
 
@@ -222,9 +250,7 @@ export function useWebSocket(queryClient: QueryClient) {
                 : CLOCK_KEYS,
             );
           } else if (msg.type === 'LEAGUE_UPDATED') {
-            if (msg.leagueId != null) {
-              queueInvalidations(leagueKeys(msg.leagueId, myLeague(queryClient, msg.leagueId)));
-            }
+            if (msg.leagueId != null) queueLeague(msg.leagueId);
           } else if (msg.type === 'LEAGUE_REMOVED') {
             // Sin ella en «Mis ligas», `useLeagueDataEffects` abre otra y olvida sus datos.
             if (String(msg.leagueId) === useAppStore.getState().activeGroupId) {
@@ -328,6 +354,7 @@ export function useWebSocket(queryClient: QueryClient) {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (resumeTimer) clearTimeout(resumeTimer);
       if (invalidationTimer !== null) clearTimeout(invalidationTimer);
+      if (leagueTimer !== null) clearTimeout(leagueTimer);
       pendingInvalidations.clear();
       if (ws) {
         ws.onclose = null;

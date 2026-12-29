@@ -113,6 +113,21 @@
   border: 2px solid var(--miss, #b33232);
   padding: 1rem;
 }
+/* La lista de participantes es larga: el aviso sigue a la vista bajo la cabecera. */
+.app-container:has(.tournament-page) {
+  overflow: clip;
+}
+.tournament-page > .tournament-feedback {
+  position: sticky;
+  top: calc(56px + env(safe-area-inset-top, 0px));
+  z-index: 2;
+  background: var(--bg-color);
+}
+@media (min-width: 1025px) {
+  .tournament-page > .tournament-feedback {
+    top: 82px;
+  }
+}
 .tournament-bracket {
   display: flex;
   gap: 1rem;
@@ -138,11 +153,13 @@
   list-style: none;
   gap: 1rem;
 }
+/* Los colores del tema también en el cuadro, que no va dentro de un panel. */
 .tournament-match {
+  --ink: var(--text-main);
   padding: 1rem;
-  background: var(--paper, #f3ead4);
-  color: var(--ink, #29251f);
-  border: 1px solid var(--ink, #29251f);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--ink);
   border-radius: 4px;
   overflow-wrap: anywhere;
 }
@@ -156,7 +173,10 @@
   font-size: 0.875rem;
 }
 .tournament-match .text-muted {
-  color: var(--ink, #29251f);
+  color: var(--ink);
+}
+.tournament-page .tournament-match .glass-btn {
+  background: var(--fill);
 }
 .tournament-winner {
   font-weight: 800;

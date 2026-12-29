@@ -1,5 +1,13 @@
 import { appState, type AppState } from '../context/leagueDataMock';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  configure,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { MemoryRouter } from 'react-router-dom';
@@ -9,6 +17,7 @@ import { useMatchdayPredictor } from '../../hooks/useMatchdayPredictor';
 import * as api from '../../services/api';
 import { ApiError } from '../../services/apiError';
 import { trackDraft } from '../../services/pendingDrafts';
+import { useAppStore } from '../../store/useAppStore';
 import { noteServerDate, resetServerClockForTests } from '../../services/serverClock';
 import type {
   MatchdayFixture,
@@ -17,12 +26,16 @@ import type {
   MatchdaySubmissionResult,
 } from '../../types/api';
 
+// Los toques seguidos se envían juntos, hasta 3 s después.
+configure({ asyncUtilTimeout: 5000 });
+
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', () => ({
   fetchMatchdayFixtures: vi.fn(),
   fetchSurvivorStatus: vi.fn(),
   submitMatchdayPredictions: vi.fn(),
   fetchLeaderboardMatchdays: vi.fn(),
+  fetchMe: vi.fn(),
 }));
 vi.mock('react-hot-toast', () => ({
   default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }),
@@ -426,8 +439,17 @@ describe('cola de predicciones: partidos cerrados', () => {
   it('fuera de la pantalla, lo descartado se dice con un aviso flotante', async () => {
     const { result, unmount } = await open();
     change(1, { locked: true });
+    let refuse = () => {};
+    vi.mocked(api.submitMatchdayPredictions).mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = () => reject(new ApiError(409, 'La predicción está bloqueada.'));
+        }),
+    );
     act(() => result.current.handleQuickSign(1, '1'));
+    await waitFor(() => expect(api.submitMatchdayPredictions).toHaveBeenCalled());
     unmount();
+    refuse();
 
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
@@ -455,6 +477,108 @@ describe('cola de predicciones: partidos cerrados', () => {
     change(1, { lockAt: '2020-01-01T00:00:00Z' });
     const { result } = await open();
     expect(result.current.fixtures[0].locked).toBe(false);
+  });
+});
+
+describe('cola de predicciones: toques seguidos', () => {
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const openTimed = async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    return open();
+  };
+
+  it('48 toques en 40 s son pocos envíos y una sola recarga al parar', async () => {
+    server = Array.from({ length: 48 }, (_, i) => match(i + 1, 'Jornada 13'));
+    const { result } = await openTimed();
+    vi.mocked(api.fetchMatchdayFixtures).mockClear();
+
+    for (const { matchId } of [...server]) {
+      act(() => result.current.handleQuickSign(matchId, '1'));
+      expect(result.current.predictionFor(matchId).sign).toBe('1');
+      await pass(830);
+    }
+    expect(api.fetchMatchdayFixtures).not.toHaveBeenCalled();
+    await pass(8_000);
+
+    expect(Object.keys(signs())).toHaveLength(48);
+    expect(result.current.unsent).toBe(0);
+    expect(sentIds().length).toBeLessThanOrEqual(16);
+    expect(api.fetchMatchdayFixtures).toHaveBeenCalledTimes(1);
+  });
+
+  it('un partido que se cierra durante la pausa se envía ya', async () => {
+    const serverTime = Date.now();
+    noteServerDate(new Date(serverTime).toUTCString());
+    change(1, { lockAt: new Date(serverTime + 8_000).toISOString() });
+    change(2, { lockAt: new Date(serverTime + 3_600_000).toISOString() });
+    const { result } = await openTimed();
+
+    act(() => result.current.handleQuickSign(2, '1'));
+    await pass(50);
+    expect(sentIds()).toEqual([]);
+    act(() => result.current.handleQuickSign(1, '1'));
+    await pass(50);
+    expect(sentIds()).toEqual([[1, 2]]);
+  });
+
+  it('al ocultar la app sale lo que esperaba', async () => {
+    const { result } = await openTimed();
+    act(() => result.current.handleQuickSign(1, '1'));
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    hidden.mockRestore();
+    await pass(50);
+    expect(signs()).toEqual({ 1: '1' });
+    await pass(1_000);
+    expect(sentIds()).toHaveLength(1);
+  });
+
+  it('al salir de la pantalla durante la pausa se envía sin esperar', async () => {
+    useAppStore.setState({ userId: '7', isAuthenticated: true, isDemoMode: false });
+    vi.mocked(api.fetchMe).mockResolvedValue({ userId: 7 } as never);
+    const { result, unmount } = await openTimed();
+    act(() => result.current.handleQuickSign(1, '1'));
+    unmount();
+    await pass(100);
+    expect(signs()).toEqual({ 1: '1' });
+    expect(stored()).toEqual({});
+    await pass(5_000);
+    expect(sentIds()).toHaveLength(1);
+    useAppStore.setState({ isAuthenticated: false });
+  });
+
+  it('con «demasiadas peticiones» se vuelve a probar solo, sin aviso de error', async () => {
+    vi.mocked(api.submitMatchdayPredictions).mockRejectedValueOnce(new ApiError(429, 'espera'));
+    const { result } = await openTimed();
+    act(() => result.current.handleQuickSign(1, '1'));
+    await pass(3_000);
+    expect(sentIds()).toHaveLength(1);
+    expect(result.current.saveStatus).toBe('idle');
+    expect(result.current.saveErrorMsg).toBe('');
+    expect(result.current.notSent(1)).toBe(true);
+    // Un toque más no insiste antes de tiempo.
+    act(() => result.current.handleQuickSign(2, '1'));
+    await pass(5_000);
+    expect(sentIds()).toHaveLength(1);
+    await pass(20_000);
+    expect(signs()).toEqual({ 1: '1', 2: '1' });
+    expect(result.current.unsent).toBe(0);
+  });
+
+  it('superviviente de la NFL: el aviso de cambio habla de semanas', async () => {
+    context = {
+      ...context,
+      activeGroupPoolFormat: 'SURVIVOR',
+      activeCompetitionExternalId: 'nfl',
+    };
+    const { result } = await openTimed();
+    act(() => result.current.handleSurvivorPick(1, '1'));
+    act(() => result.current.handleSurvivorPick(2, '2'));
+    const notice = vi.mocked(toast.success).mock.calls[0][0] as (shown: object) => ReactElement;
+    render(notice({ id: 'x' }));
+    expect(screen.getByText(/Solo vale una elección por semana/)).toBeInTheDocument();
+    await pass(1_000);
+    expect(sentIds()).toEqual([[2]]);
   });
 });
 

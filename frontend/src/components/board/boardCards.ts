@@ -34,14 +34,16 @@ export function matchCard(match: BoardMatch, names: Map<number, string>): Result
 /** Resumen de la noche: quién sumó más puntos de liga y qué ganó cada uno. */
 export function nightCard(league: string, night: NightHistory): ResultCard {
   const first = night.scores[0];
-  const games = night.matches.length;
+  // Como en la pantalla: cuentan las terminadas, y con alguna abierta la noche aún no tiene ganador.
+  const games = night.matches.filter((match) => match.status !== 'PLAYING').length;
+  const over = games === night.matches.length;
   const winners = night.scores.filter((score) => score.leaguePoints === first?.leaguePoints);
   return {
     title: league,
     subtitle: `${night.title ?? 'Quedada'} · ${formatDay(night.playedOn)} · ${games} ${games === 1 ? 'partida' : 'partidas'}`,
     headline:
       first && first.leaguePoints > 0
-        ? `${winners.length > 1 ? 'Ganan' : 'Gana'} la noche ${leadersText(winners.map((score) => score.name))}`
+        ? `${over ? (winners.length > 1 ? 'Ganan' : 'Gana') : winners.length > 1 ? 'Van ganando' : 'Va ganando'} la noche ${leadersText(winners.map((score) => score.name))}`
         : 'Noche de juegos',
     rows: night.scores
       .map((score, index) => ({
