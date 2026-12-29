@@ -1,7 +1,7 @@
 import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import { useEffect, useRef, useState } from 'react';
 import type { BoardEntry, BoardMatch, BoardSide } from '../../../services/endpoints/board';
-import { undoToast } from '../../../utils/undoToast';
+import { listUndoToast } from '../../../utils/listUndoToast';
 import ShownTotal from '../ShownTotal';
 import { formatTime, isSingleShot, signed } from '../boardFormat';
 import EntryInput from './EntryInput';
@@ -204,9 +204,11 @@ export default function EntryList({ match, label, actions, closed, onDraft, writ
                   if (!ok) return;
                   close();
                   if (restorable) {
-                    undoToast(`Apunte ${removed.number} borrado`, async () => {
-                      await actions.add(removed.values);
-                    });
+                    listUndoToast(
+                      `Apunte ${removed.number} borrado`,
+                      () => actions.add(removed.values),
+                      `board-entry-${removed.id}`,
+                    );
                   }
                 });
               }}

@@ -104,7 +104,7 @@ describe('maneras nuevas de apuntar una partida', () => {
     expect(sheet.add).toHaveBeenCalledTimes(1);
   });
 
-  it('orden de caída: lista de caídas, quien ya cayó no se ofrece y se deshace la última', () => {
+  it('orden de caída: lista de caídas, quien ya cayó sigue en su sitio, apagado, y se deshace la última', () => {
     const sheet = actions();
     // En la partida de ejemplo Carlos ya está fuera y la primera caída fue la de Ana (0 puntos).
     render(
@@ -118,7 +118,7 @@ describe('maneras nuevas de apuntar una partida', () => {
     expect(screen.getByLabelText('Carlos: 10')).toHaveTextContent('Fuera');
     expect(screen.getByText('3.º puesto')).toBeInTheDocument();
     const input = screen.getByRole('region', { name: 'Apuntar' });
-    expect(within(input).queryByRole('button', { name: 'Carlos' })).not.toBeInTheDocument();
+    expect(within(input).getByRole('button', { name: 'Carlos' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Deshacer la última caída' }));
     expect(sheet.remove).toHaveBeenCalledWith(901);
   });

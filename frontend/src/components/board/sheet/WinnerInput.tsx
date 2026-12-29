@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
-import { correctionTitle } from '../boardFormat';
+import { correctionTitle, isSingleShot } from '../boardFormat';
 import KeptDraft from './KeptDraft';
 import RoundCounters from './RoundCounters';
 import SideFaces from './SideFaces';
 import { keptEntry, useEntryDraft } from './draft';
 import { sendEntry, useCounters, type Counters } from './entryValues';
 import { takenText, useLateRound } from './lateRound';
-import type { EntryInputProps } from './sheetTypes';
+import { othersBusy, type EntryInputProps } from './sheetTypes';
+import { useSendingSides } from './useSendingSides';
 
 /** Un toque en quien gana: ganador, rondas ganadas y enfrentamientos al mejor de N. */
 export default function WinnerInput(props: EntryInputProps) {
@@ -22,13 +23,23 @@ export default function WinnerInput(props: EntryInputProps) {
     counters.reset();
     draft.done();
   };
+  const sending = useSendingSides();
+  // Las rondas van en fila: con una de camino ya se puede apuntar la de otro.
+  const inLine = !editing && !isSingleShot(match.sheet, match.rules);
   const save = async (winner: number) => {
     if (late.doubtful(true) && !(await late.confirm())) return;
-    await late.track(() =>
-      sendEntry(
-        props,
-        extras.map((own) => ({ ...own, won: own.sideId === winner })),
+    const values = extras.map((own) => ({ ...own, won: own.sideId === winner }));
+    if (!inLine) return void (await late.track(() => sendEntry(props, values, clear)));
+    const written = counters.all;
+    const back = late.mark();
+    await sending.run(winner, () =>
+      draft.send(
+        () => late.track(() => sendEntry(props, values)),
         clear,
+        () => {
+          counters.put(written);
+          back();
+        },
       ),
     );
   };
@@ -49,7 +60,9 @@ export default function WinnerInput(props: EntryInputProps) {
             <button
               type="button"
               className="glass-btn board-winner-btn"
-              disabled={actions.busy || closed}
+              disabled={
+                (inLine ? othersBusy(actions) || sending.has(side.id) : actions.busy) || closed
+              }
               onClick={(event) => {
                 // Un doble toque apuntaría dos rondas.
                 ignoreDoubleTap(event);

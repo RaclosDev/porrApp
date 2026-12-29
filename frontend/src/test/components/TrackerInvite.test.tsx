@@ -63,6 +63,8 @@ describe('InvitePanel', () => {
     fireEvent.change(screen.getByLabelText('Nombre del jugador'), { target: { value: 'Luis' } });
     fireEvent.click(screen.getByRole('button', { name: 'Añadir' }));
     expect(screen.getByRole('button', { name: 'Añadiendo…' })).toBeDisabled();
+    expect(screen.getByLabelText('Nombre del jugador')).toHaveValue('');
+    expect(screen.getByLabelText('Nombre del jugador')).not.toHaveAttribute('readonly');
     finish(false);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Añadir' })).toBeEnabled());
     expect(screen.getByLabelText('Nombre del jugador')).toHaveValue('Luis');

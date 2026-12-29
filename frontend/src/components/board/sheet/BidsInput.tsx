@@ -7,7 +7,7 @@ import WrongCell from './WrongCell';
 import { useEntryDraft } from './draft';
 import { FROM_ZERO, parseUpTo, sendEntry, useCells } from './entryValues';
 import { takenText, useLateRound } from './lateRound';
-import type { EntryInputProps } from './sheetTypes';
+import { othersBusy, type EntryInputProps } from './sheetTypes';
 
 /** Bazas pedidas: lo que pide y lo que hace cada uno; los puntos salen solos. */
 export default function BidsInput(props: EntryInputProps) {
@@ -41,7 +41,7 @@ export default function BidsInput(props: EntryInputProps) {
   return (
     <section className="board-input" aria-label="Apuntar">
       <p className="field-label">
-        {editing ? correctionTitle(match, editing) : `Ronda ${match.entries.length + 1}`}
+        {editing ? correctionTitle(match, editing) : `Ronda ${late.next}`}
       </p>
       <ul className="board-points-list board-bids">
         {match.sides.map((side) => {
@@ -82,10 +82,20 @@ export default function BidsInput(props: EntryInputProps) {
         <EntryButtons
           saveLabel="Apuntar ronda"
           editing={!!editing}
-          disabled={actions.busy || !complete}
+          disabled={(editing ? actions.busy : othersBusy(actions)) || !complete}
           onSave={async () => {
             if (late.doubtful() && !(await late.confirm())) return;
-            await sendEntry(props, values, clear);
+            if (editing) return void (await sendEntry(props, values, clear));
+            const written = cells.all;
+            const back = late.mark();
+            await draft.send(
+              () => late.track(() => sendEntry(props, values)),
+              clear,
+              () => {
+                cells.put(written);
+                back();
+              },
+            );
           }}
           onCancel={onDone}
         />

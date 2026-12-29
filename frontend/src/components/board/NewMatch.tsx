@@ -15,6 +15,7 @@ import { formOf, rulesSummary } from './boardFormat';
 import { chooseWithArrows, focusOnMount } from './radioKeys';
 import { RosterAvatar } from '../RosterFaces';
 import FieldInput from './FieldInput';
+import { useNameQueue } from '../../hooks/useNameQueue';
 import { newRequestId } from '../../utils/requestId';
 
 type Board = ReturnType<typeof useBoardLeague>;
@@ -103,11 +104,17 @@ export default function NewMatch({ board, league }: Props) {
   const [picked, setPicked] = useState(picking);
   const [initial] = useState(() => initialPlayers(league));
   const [selected, setSelected] = useState<number[]>(initial.players);
+  // Los mismos, al día también mientras se añade a alguien.
+  const players = useRef(selected);
+  const choose = (update: (current: number[]) => number[]) => {
+    players.current = update(players.current);
+    setSelected(players.current);
+  };
   // Vienen marcados: se dice quiénes son, y se pueden quitar de golpe.
   const [prefilled, setPrefilled] = useState(initial.from !== null);
   // Aparte los bandos, que pueden ser secretos: ahí no pasa nada de los equipos.
   const [teamsBy, setTeamsBy] = useState(() => ({ TEAMS: lastTeams(league), FACTIONS: NO_TEAMS }));
-  const [newName, setNewName] = useState('');
+  const [starting, setStarting] = useState(false);
   // Por juego: al cambiar de uno a otro no se cuelan los datos del anterior.
   const [fields, setFields] = useState<Record<number, Record<string, string>>>({});
   const requestRef = useRef<{ content: string; id: string } | null>(null);
@@ -128,7 +135,7 @@ export default function NewMatch({ board, league }: Props) {
 
   const toggle = (id: number) => {
     setPrefilled(false);
-    setSelected((current) =>
+    choose((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
     );
   };
@@ -142,7 +149,7 @@ export default function NewMatch({ board, league }: Props) {
     editTeams({ of: Object.fromEntries(order.map((id, index) => [id, index % teamCount])) });
     // Las filas se agrupan por equipo y se deslizan a su sitio (useFlip); el orden de los
     // lados en la partida sigue siendo cosa de quien apunta.
-    setSelected(
+    choose(() =>
       order
         .map((id, index) => ({ id, team: index % teamCount }))
         .sort((a, b) => a.team - b.team)
@@ -151,14 +158,15 @@ export default function NewMatch({ board, league }: Props) {
   };
 
   /** Equipos con gente, cada uno con el número que tiene en pantalla. */
-  const filledTeams = () => {
+  const filledTeams = (who: number[]) => {
+    const assigned = assignTeams(who, teamOf, teamCount);
     const groups: number[][] = Array.from({ length: teamCount }, () => []);
-    selected.forEach((id) => groups[team(id)].push(id));
-    return groups.map((players, index) => ({ players, index })).filter((g) => g.players.length);
+    who.forEach((id) => groups[assigned.get(id) ?? 0].push(id));
+    return groups.map((ids, index) => ({ players: ids, index })).filter((g) => g.players.length);
   };
 
-  const sides = (): number[][] =>
-    teams ? filledTeams().map((group) => group.players) : selected.map((id) => [id]);
+  const sides = (who: number[]): number[][] =>
+    teams ? filledTeams(who).map((group) => group.players) : who.map((id) => [id]);
 
   const addGame = async (draft: Parameters<typeof addBoardGame>[1]) => {
     const created = await board.run(async () => {
@@ -172,24 +180,36 @@ export default function NewMatch({ board, league }: Props) {
     setPicking(false);
   };
 
-  const addPlayer = async () => {
-    const name = newName.trim();
-    if (!name) return;
-    const next = await board.change(() => addBoardPlayer(league.id, name), 'No se pudo añadir');
-    if (!next) return;
-    const added = next.players.find((player) => player.name.toLowerCase() === name.toLowerCase());
-    if (added) setSelected((current) => [...current, added.id]);
-    setNewName('');
-  };
+  const newcomer = useNameQueue(async (name) => {
+    const called = (player: BoardLeague['players'][number]) =>
+      player.name.toLowerCase() === name.toLowerCase();
+    // Escribir a quien ya está en la liga es elegirlo.
+    let added = league.players.find(called);
+    if (!added) {
+      const next = await board.change(() => addBoardPlayer(league.id, name), 'No se pudo añadir');
+      if (!next) return false;
+      added = next.players.find(called);
+    }
+    const id = added?.id;
+    if (id) choose((current) => (current.includes(id) ? current : [...current, id]));
+    return true;
+  });
 
   const start = async () => {
-    if (!game) return;
+    if (!game || starting) return;
+    setStarting(true);
+    // Un nombre escrito sin pulsar «Añadir» también juega; si no se puede añadir, no se empieza sin él.
+    if ((await newcomer.submit()) && sides(players.current).length >= minSides) await create(game);
+    setStarting(false);
+  };
+
+  const create = async (game: BoardGame) => {
     const draft = {
       gameId: game.id,
-      sides: sides(),
+      sides: sides(players.current),
       sideNames:
         teams && game.rules.teams === 'TEAMS'
-          ? filledTeams().map(
+          ? filledTeams(players.current).map(
               (group, index) => teamNames[group.index]?.trim() || `Equipo ${index + 1}`,
             )
           : undefined,
@@ -209,7 +229,9 @@ export default function NewMatch({ board, league }: Props) {
 
   const minSides =
     game?.sheet === 'COOP' || game?.sheet === 'FINAL' || game?.sheet === 'ROUND_POINTS' ? 1 : 2;
-  const ready = game && sides().length >= minSides;
+  // El nombre a medio añadir cuenta como uno más.
+  const playing = newcomer.name.trim() ? [...selected, -1] : selected;
+  const ready = game && sides(playing).length >= minSides;
 
   return (
     <div className="board-new">
@@ -286,7 +308,7 @@ export default function NewMatch({ board, league }: Props) {
               <button
                 type="button"
                 onClick={() => {
-                  setSelected([]);
+                  choose(() => []);
                   setTeamsBy({ TEAMS: NO_TEAMS, FACTIONS: NO_TEAMS });
                   setPrefilled(false);
                 }}
@@ -299,21 +321,21 @@ export default function NewMatch({ board, league }: Props) {
             className="board-inline-form"
             onSubmit={(event) => {
               event.preventDefault();
-              void addPlayer();
+              void newcomer.submit();
             }}
           >
             <input
               className="glass-input"
-              value={newName}
+              value={newcomer.name}
               maxLength={40}
-              onChange={(event) => setNewName(event.target.value)}
+              onChange={(event) => newcomer.write(event.target.value)}
               placeholder="Alguien nuevo"
               aria-label="Nombre de alguien nuevo"
             />
             <button
               type="submit"
               className="glass-btn create-league-small-btn"
-              disabled={board.busy || !newName.trim()}
+              disabled={(board.busy && !newcomer.pending) || !newcomer.name.trim()}
             >
               + Añadir
             </button>
@@ -413,13 +435,13 @@ export default function NewMatch({ board, league }: Props) {
             </div>
           )}
 
-          {ready && game.sheet !== 'COOP' && sides().length === 1 && (
+          {ready && game.sheet !== 'COOP' && sides(playing).length === 1 && (
             <p className="poker-note">En solitario: se guarda, pero no cuenta en el ranking.</p>
           )}
           <button
             type="button"
             className="glass-btn primary-btn board-start"
-            disabled={board.busy || !ready}
+            disabled={starting || (board.busy && !newcomer.pending) || !ready}
             onClick={() => void start()}
           >
             Empezar

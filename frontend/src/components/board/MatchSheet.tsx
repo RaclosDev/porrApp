@@ -145,7 +145,7 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
           label={label}
           actions={actions}
           editing={reopened}
-          onInstantWin={(name) => setUndoWin({ name, entries: match.entries.length + 1 })}
+          onInstantWin={(name, entries) => setUndoWin({ name, entries })}
           onDraft={on.entry}
           closed={!canNote}
         />
