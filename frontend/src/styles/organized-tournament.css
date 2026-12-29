@@ -113,6 +113,21 @@
   border: 2px solid var(--miss, #b33232);
   padding: 1rem;
 }
+/* La lista de participantes es larga: el aviso sigue a la vista bajo la cabecera. */
+.app-container:has(.tournament-page) {
+  overflow: clip;
+}
+.tournament-page > .tournament-feedback {
+  position: sticky;
+  top: calc(56px + env(safe-area-inset-top, 0px));
+  z-index: 2;
+  background: var(--bg-color);
+}
+@media (min-width: 1025px) {
+  .tournament-page > .tournament-feedback {
+    top: 82px;
+  }
+}
 .tournament-bracket {
   display: flex;
   gap: 1rem;
