@@ -32,6 +32,7 @@ const renderHome = (route = '/bracket') =>
 describe('CustomTournamentHome', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.history.replaceState(null, '');
     vi.mocked(api.fetchMatchVoters).mockResolvedValue([]);
     appState.mockReturnValue(
       appStateWith({
@@ -129,6 +130,11 @@ describe('CustomTournamentHome', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Cuadro' }));
     expect(screen.getByText('Aún no hay cruces.')).toBeInTheDocument();
     unmount();
+    // Al recargar o volver atrás sigue en la pestaña elegida.
+    const again = renderHome('/bracket?vista=grupos');
+    expect(await selected()).toBe('false');
+    again.unmount();
+    window.history.replaceState(null, '');
 
     vi.mocked(api.fetchCustomMatches).mockResolvedValue([
       group,

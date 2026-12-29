@@ -2,7 +2,8 @@ import { patchPageState } from '../services/dialogHistory';
 
 /**
  * Jornada elegida en Ranking o en Jornadas, guardada en su entrada del historial: al volver atrás o recargar se
- * abre en la misma, y al entrar de nuevo desde el menú, en la actual.
+ * abre en la misma, y al entrar de nuevo desde el menú, en la actual. También la de un torneo y la pestaña de un
+ * cuadro propio, con su clave en `group`.
  */
 const MAX_AGE = 30 * 60_000;
 

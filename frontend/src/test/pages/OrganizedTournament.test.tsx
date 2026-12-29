@@ -14,6 +14,8 @@ import {
 } from '../../services/endpoints/organizedTournaments';
 import { ApiError } from '../../services/apiError';
 import { optionLabels, setValue } from '../selectMenu';
+import { historySettled } from '../historySettled';
+import { answerConfirm, useConfirmStore } from '../../utils/confirmAction';
 
 vi.mock('../../services/endpoints/organizedTournaments', async (original) => ({
   ...(await original<typeof import('../../services/endpoints/organizedTournaments')>()),
@@ -24,6 +26,7 @@ vi.mock('../../services/endpoints/organizedTournaments', async (original) => ({
 vi.mock('../../components/InviteQr', () => ({ default: () => <p>QR del torneo</p> }));
 beforeEach(() => void vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined));
 afterEach(() => vi.resetAllMocks());
+beforeEach(() => window.history.replaceState(null, ''));
 
 const fixture = (): OrganizedTournament => ({
   id: 42,
@@ -270,7 +273,14 @@ it('supports results without a score, dates and deliberate result clearing', asy
   const update = vi.fn().mockResolvedValue(true),
     close = vi.fn();
   render(
-    <MatchEditor tournament={t} match={t.matches[0]} update={update} busy={false} close={close} />,
+    <MatchEditor
+      tournament={t}
+      match={t.matches[0]}
+      update={update}
+      busy={false}
+      close={close}
+      leave={close}
+    />,
   );
   expect(optionLabels(screen.getByLabelText('Resultado'))).not.toContain('Empate');
   fireEvent.change(screen.getByLabelText('Marcador de Ana'), { target: { value: '' } });
@@ -398,7 +408,14 @@ it('el editor abierto enseña lo que cambia por fuera sin pisar lo que se escrib
   const t = fixture();
   const [match] = t.matches;
   const editor = (m: typeof match) => (
-    <MatchEditor tournament={t} match={m} update={vi.fn()} busy={false} close={vi.fn()} />
+    <MatchEditor
+      tournament={t}
+      match={m}
+      update={vi.fn()}
+      busy={false}
+      close={vi.fn()}
+      leave={vi.fn()}
+    />
   );
   const view = render(editor({ ...match, homeScore: null, awayScore: null, outcome: null }));
   fireEvent.change(screen.getByLabelText('Lugar o mesa'), { target: { value: 'Pista 2' } });
@@ -569,4 +586,81 @@ it('lo que apunta otro organizador llega solo, pero no mientras se edita', async
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('la jornada elegida sigue al recargar o volver, y no se cuela en otro torneo', async () => {
+  const two = fixture();
+  two.matches.push(
+    { ...two.matches[0], id: 'n', round: 2 },
+    { ...two.matches[0], id: 'o', round: 3 },
+  );
+  two.matches[0] = { ...two.matches[0], homeScore: null, awayScore: null, outcome: null };
+  vi.mocked(fetchOrganizedTournament).mockResolvedValue(two);
+  const first = renderPage();
+  const picker = () => screen.findByRole('button', { name: /^Jornada: / });
+  expect(await picker()).toHaveAccessibleName('Jornada: Jornada 1');
+  setValue(await picker(), '3');
+  await historySettled();
+  first.unmount();
+  const again = renderPage();
+  expect(await picker()).toHaveAccessibleName('Jornada: Jornada 3');
+  again.unmount();
+  renderPage(true);
+  expect(await picker()).toHaveAccessibleName('Jornada: Jornada 1');
+});
+
+it('con el marcador a medias, «Atrás» y cambiar de pestaña preguntan antes de perderlo', async () => {
+  vi.mocked(fetchOrganizedTournament).mockResolvedValue(fixture());
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: /Editar encuentro/ }));
+  await act(historySettled);
+  // Sin nada escrito, «Atrás» solo cierra la edición.
+  act(() => window.history.back());
+  await waitFor(() => expect(screen.queryByLabelText('Marcador de Ana')).toBeNull());
+  expect(screen.getByRole('tab', { name: 'Resultados' })).toBeInTheDocument();
+  await act(historySettled);
+
+  fireEvent.click(screen.getByRole('button', { name: /Editar encuentro/ }));
+  fireEvent.change(screen.getByLabelText('Marcador de Ana'), { target: { value: '6' } });
+  const asked = () => waitFor(() => expect(useConfirmStore.getState().request).not.toBeNull());
+  await act(() => new Promise((done) => setTimeout(done, 50)));
+  act(() => window.history.back());
+  await asked();
+  await act(async () => answerConfirm(false));
+  expect(screen.getByLabelText('Marcador de Ana')).toHaveValue(6);
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Participantes' }));
+  await asked();
+  await act(async () => answerConfirm(false));
+  expect(screen.getByLabelText('Marcador de Ana')).toHaveValue(6);
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar edición' }));
+  await asked();
+  await act(async () => answerConfirm(true));
+  expect(screen.queryByLabelText('Marcador de Ana')).toBeNull();
+  await act(historySettled);
+});
+
+it('al pasar a eliminatoria no se envían los puntos y las vueltas que ya no se ven', async () => {
+  const update = vi.fn().mockResolvedValue(true);
+  render(
+    <TournamentSetup
+      tournament={{ ...fixture(), format: 'MANUAL', matches: [] }}
+      update={update}
+      busy={false}
+    />,
+  );
+  setValue(screen.getByRole('button', { name: /^Vueltas: / }), '2');
+  fireEvent.change(screen.getByLabelText('Victoria'), { target: { value: '200' } });
+  setValue(screen.getByRole('button', { name: /^Formato: / }), 'KNOCKOUT');
+  fireEvent.click(screen.getByRole('button', { name: 'Generar cuadro' }));
+  await waitFor(() =>
+    expect(update).toHaveBeenCalledWith('schedule', 'POST', {
+      format: 'KNOCKOUT',
+      draw: 'RANDOM',
+      legs: 1,
+      winPoints: 3,
+      drawPoints: 1,
+      lossPoints: 0,
+    }),
+  );
 });
