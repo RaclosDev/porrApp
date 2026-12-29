@@ -5,7 +5,7 @@ import ZoomableAvatar from './ZoomableAvatar';
 import { useActiveLeague, useLeagueRanking, useSession } from '../context/leagueData';
 import { displayRoundLabel } from '../utils/matchday';
 import type { MatchdayPoints, ParticipantScore } from '../types/api';
-import { rankByTotal } from '../utils/leaderboardRank';
+import { nobodyHasScored, rankByTotal } from '../utils/leaderboardRank';
 
 export interface PlayerRef {
   userId?: number | string | null;
@@ -158,12 +158,13 @@ function matchdayStats(
     const higher = new Set(
       paidIds.map((key) => matchday.pointsByPrediction[key] ?? 0).filter((other) => other > points),
     );
-    const place = higher.size + 1;
+    const first = higher.size + 1;
+    const place = nobodyHasScored(first, points) ? null : first;
     return {
       label: displayRoundLabel(matchday.label),
       points,
       place,
-      won: points > 0 && place === 1,
+      won: place === 1,
     };
   });
   const best = entries.reduce<(typeof entries)[number] | null>(
@@ -212,6 +213,7 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
     };
   }, [leaderboardData, leaderboardMatchdays, player.predictionId, player.userId, myId]);
 
+  const unscored = nobodyHasScored(rank, row?.total);
   const name = player.name;
   const avatarUrl = player.avatarUrl ?? row?.avatarUrl ?? null;
   const userId = player.userId ?? row?.userId ?? null;
@@ -221,7 +223,7 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
   const cells = row
     ? [
         { label: 'Puntos', value: pts(row.total) },
-        { label: 'Puesto', value: rank ? `${rank}.º` : 'Sin pagar' },
+        { label: 'Puesto', value: unscored ? '—' : rank ? `${rank}.º` : 'Sin pagar' },
         ...(stats && stats.count > 0
           ? [
               { label: `${Units} ganadas`, value: String(stats.wins) },
@@ -246,7 +248,7 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
     <PersonCard
       label={`Cromo de ${name}`}
       name={name}
-      rank={rank}
+      rank={unscored ? null : rank}
       avatar={<ZoomableAvatar url={avatarUrl} name={name} userId={userId} size={112} />}
       stats={row ? cells : undefined}
       summary={
@@ -267,8 +269,8 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
               items: stats.recent.map((entry) => ({
                 key: entry.label,
                 place: entry.place,
-                podium: entry.points > 0 && entry.place <= 3,
-                title: `${entry.label} · ${entry.place}.º con ${pts(entry.points)}`,
+                podium: entry.points > 0 && entry.place !== null && entry.place <= 3,
+                title: `${entry.label} · ${entry.place === null ? '' : `${entry.place}.º con `}${pts(entry.points)}`,
                 detail: pts(entry.points),
               })),
             }
