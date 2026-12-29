@@ -236,6 +236,11 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
     });
   }, [members, paymentFilter, search]);
 
+  // Quien ya no está en la lista (expulsado, se ha ido, no pasa el filtro) no tiene opciones abiertas:
+  // si no, «Atrás» y Escape se gastarían en cerrarlas.
+  if (openMemberId !== null && !visibleMembers.some(({ userId }) => userId === openMemberId))
+    setOpenMemberId(null);
+
   return {
     members,
     isLoading,

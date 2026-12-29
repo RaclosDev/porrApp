@@ -128,10 +128,7 @@ export default function LeagueMembersTab({
   separableIds = [],
 }: LeagueMembersTabProps) {
   const [transferTargetId, setTransferTargetId] = useState<number | null>(null);
-  useBackToClose(
-    () => setOpenMemberId(null),
-    visibleMembers.some((member) => member.userId === openMemberId),
-  );
+  useBackToClose(() => setOpenMemberId(null), openMemberId !== null);
   // null: se enseña lo guardado; al escribir, el borrador.
   const [feeNoteDraft, setFeeNoteDraft] = useState<string | null>(null);
   const feeNote = feeNoteDraft ?? entryFeeNote;

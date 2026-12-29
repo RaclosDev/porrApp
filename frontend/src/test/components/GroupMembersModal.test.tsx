@@ -317,6 +317,26 @@ describe('GroupMembersModal', () => {
     await waitFor(() => expect(api.kickGroupMember).toHaveBeenCalledWith(1, 2));
   });
 
+  it('tras expulsar, o si el filtro esconde a quien tenía las opciones abiertas, Escape cierra el panel', async () => {
+    const onClose = vi.fn();
+    setup({ onClose });
+    const options = { name: 'Opciones de Bruno' };
+    fireEvent.click(await screen.findByRole('button', options));
+    fireEvent.click(screen.getByRole('button', { name: 'Pagados' }));
+    expect(screen.queryByRole('button', options)).toBeNull();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
+    fireEvent.click(screen.getByRole('button', options));
+    fireEvent.click(screen.getByRole('button', { name: 'Expulsar a Bruno' }));
+    api.fetchGroupMembers.mockResolvedValue(MEMBERS.slice(0, 1));
+    fireEvent.click(screen.getByRole('button', { name: 'Sí' }));
+    await waitFor(() => expect(screen.queryByText('Bruno')).toBeNull());
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
   it('el creador añade administradores sin ceder la liga y puede revocar sus permisos', async () => {
     // El servidor guarda el permiso: la lista que se vuelve a pedir ya lo trae.
     let members = MEMBERS;
