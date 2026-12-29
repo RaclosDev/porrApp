@@ -51,6 +51,11 @@ public class BoardAccess {
         return access.member(userId, leagueId, League.KIND_SCOREBOARD, false, "Liga no encontrada");
     }
 
+    /** Como {@link #visible}, con la fila de la liga bloqueada hasta el final de la transacción. */
+    League visibleLocked(Long userId, Long leagueId) {
+        return access.member(userId, leagueId, League.KIND_SCOREBOARD, true, "Liga no encontrada");
+    }
+
     public League administered(Long userId, Long leagueId) {
         return LeagueAdmins.require(visible(userId, leagueId), userId, "Solo el administrador de la liga puede hacerlo");
     }

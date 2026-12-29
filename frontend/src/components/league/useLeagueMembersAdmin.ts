@@ -206,6 +206,8 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
     onMutate: () => setActionError(''),
     onSuccess: () => {
       toast.success('Has cedido la liga');
+      // Ya no hay opciones que enseñar: abiertas, se quedarían con un «Atrás».
+      setOpenMemberId(null);
       queryClient.invalidateQueries({ queryKey: queryKeys.groupMembers(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.group(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });

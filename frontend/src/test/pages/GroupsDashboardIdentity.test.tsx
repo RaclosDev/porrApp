@@ -117,6 +117,26 @@ it('al salir de una liga el foco pasa al título', async () => {
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Mis ligas' })).toHaveFocus());
 });
 
+it('si te expulsan con el panel abierto, se cierra en vez de fallar al cargar los miembros', async () => {
+  appState.mockReturnValue(appStateWith({ isAuthenticated: true, userId: '7', userName: 'Ana' }));
+  const league = group({ id: 5, name: 'Ajena', adminUserId: 8 });
+  const other = group({ id: 6, name: 'Otra', adminUserId: 8 });
+  vi.mocked(fetchMyGroups).mockResolvedValue([league, other]);
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <GroupsDashboard />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Más opciones de Ajena' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Miembros de Ajena' }));
+  expect(screen.getByRole('dialog', { name: 'Ajena' })).toBeInTheDocument();
+  act(() => void client.setQueryData(['myGroups', true], [other]));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ajena' })).toBeNull());
+});
+
 it('la cuota que cambia otro administrador llega al panel abierto', async () => {
   appState.mockReturnValue(appStateWith({ isAuthenticated: true, userId: '7', userName: 'Ana' }));
   const league = group({ id: 5, name: 'Mía', adminUserId: 7, entryFee: false });

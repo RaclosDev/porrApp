@@ -105,6 +105,15 @@ describe('expulsar a un miembro', () => {
     expect(hook.result.current.leavingId).toBeNull();
   });
 
+  it('al ceder la liga se cierran las opciones de quien la recibe', async () => {
+    vi.mocked(api.transferGroupAdmin).mockResolvedValue({ status: 'success' });
+    const hook = await mount();
+    act(() => hook.result.current.setOpenMemberId(2));
+    act(() => hook.result.current.transferMutation.mutate(2));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Has cedido la liga'));
+    expect(hook.result.current.openMemberId).toBeNull();
+  });
+
   it('un doble toque envía una sola petición', async () => {
     const hook = await mount();
     act(() => {
