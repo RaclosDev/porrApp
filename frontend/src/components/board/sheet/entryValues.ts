@@ -6,6 +6,7 @@ import type {
   BoardValue,
 } from '../../../services/endpoints/board';
 import { confirmAction } from '../../../utils/confirmAction';
+import { keptEntry } from './draft';
 import type { EntryInputProps } from './sheetTypes';
 
 /**
@@ -67,12 +68,17 @@ export const confirmMissing = async (missing: string[]) =>
     confirmLabel: 'Guardar igual',
   });
 
+export type Counters = Record<number, Record<string, number>>;
+type Cells = Record<number, Record<string, string>>;
+
 /** Contadores de cada lado en una ronda (tarjetas, faltas…); los que están a cero no se guardan. */
-export function useCounters(match: BoardMatch, editing?: BoardEntry) {
-  const [extras, setExtras] = useState<Record<number, Record<string, number>>>(() =>
-    Object.fromEntries(
-      match.sides.map((side) => [side.id, { ...(savedValue(editing, side.id)?.extras ?? {}) }]),
-    ),
+export function useCounters(match: BoardMatch, editing?: BoardEntry, kept?: Counters) {
+  const [extras, setExtras] = useState<Counters>(
+    () =>
+      kept ??
+      Object.fromEntries(
+        match.sides.map((side) => [side.id, { ...(savedValue(editing, side.id)?.extras ?? {}) }]),
+      ),
   );
   return {
     all: extras,
@@ -94,20 +100,23 @@ export function useCounters(match: BoardMatch, editing?: BoardEntry) {
 }
 
 /** Bazas y categorías: una casilla con un número por lado y dato, que se lee con `parse`. */
-export function useCells(match: BoardMatch, editing?: BoardEntry, parse = parseWhole) {
-  const [cells, setCells] = useState<Record<number, Record<string, string>>>(() =>
-    Object.fromEntries(
-      match.sides.map((side) => [
-        side.id,
-        // Los ceros no se guardan: al corregir, lo que falta es un cero.
-        Object.fromEntries(
-          (editing ? roundFieldsOf(match) : []).map(({ key }) => [
-            key,
-            String(savedValue(editing, side.id)?.extras?.[key] ?? 0),
-          ]),
-        ),
-      ]),
-    ),
+export function useCells(props: EntryInputProps, parse = parseWhole) {
+  const { match, editing } = props;
+  const [cells, setCells] = useState<Cells>(
+    () =>
+      (keptEntry(props)?.value as Cells | undefined) ??
+      Object.fromEntries(
+        match.sides.map((side) => [
+          side.id,
+          // Los ceros no se guardan: al corregir, lo que falta es un cero.
+          Object.fromEntries(
+            (editing ? roundFieldsOf(match) : []).map(({ key }) => [
+              key,
+              String(savedValue(editing, side.id)?.extras?.[key] ?? 0),
+            ]),
+          ),
+        ]),
+      ),
   );
   return {
     all: cells,

@@ -102,13 +102,17 @@ public class BoardTournamentService {
                 .filter(night -> night.getFormatGameId() != null && !state(night).finished).toList();
     }
 
-    /** Empareja la ronda siguiente cuando todas las partidas de la actual están terminadas. */
+    /**
+     * Empareja la ronda siguiente cuando todas las partidas de la actual están terminadas. {@code round} es la que se
+     * pide: si ya está emparejada (se perdió la respuesta o la ha pedido otro a la vez), se devuelve tal cual.
+     */
     @Transactional
-    public BoardDTO.Tournament next(String email, Long leagueId, Long nightId) {
+    public BoardDTO.Tournament next(String email, Long leagueId, Long nightId, Integer round) {
         Long userId = access.userId(email);
         League league = access.visible(userId, leagueId);
         BoardNight night = locked(nightOf(leagueId, nightId));
         State state = state(night);
+        if (round != null && round <= state.round) return view(league, night);
         if (state.roundOpen) throw BusinessException.conflict("Terminad antes todas las partidas de la ronda");
         if (state.finished) throw BusinessException.conflict("El torneo ya ha terminado");
         if (BoardNight.FORMAT_KNOCKOUT.equals(night.getFormat()) && state.undecided) {

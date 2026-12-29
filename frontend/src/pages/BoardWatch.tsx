@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import MatchSheet from '../components/board/MatchSheet';
 import { RosterFaces } from '../components/RosterFaces';
 import '../styles/poker.css';
 import { fetchWatch } from '../services/endpoints/board';
+import { isApiError } from '../services/apiError';
 import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
 
@@ -31,11 +33,21 @@ export default function BoardWatch() {
 
   if (watch.isPending) return <PaperLoading label="Cargando la partida" />;
   if (!watch.data) {
+    const gone = isApiError(watch.error, 404);
     return (
       <section className="view-section active create-league">
         <div className="paper-panel album-sheet create-league-sheet">
-          <h1 className="poster-title create-league-title">Partida no disponible</h1>
-          <p role="alert">{errorMessage(watch.error, 'Esta partida ya no se puede ver')}</p>
+          <h1 className="poster-title create-league-title">
+            {gone ? 'Partida no disponible' : 'No hemos podido abrir la partida'}
+          </h1>
+          {gone ? (
+            <p role="alert">Esta partida ya no se puede ver</p>
+          ) : (
+            <LoadError
+              message={errorMessage(watch.error, 'Vuelve a intentarlo.')}
+              onRetry={watch.refetch}
+            />
+          )}
           <Link to="/" className="glass-btn create-league-nav-btn">
             Ir a porrApp
           </Link>

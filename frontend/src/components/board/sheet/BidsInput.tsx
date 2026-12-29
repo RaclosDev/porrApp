@@ -12,7 +12,7 @@ import type { EntryInputProps } from './sheetTypes';
 /** Bazas pedidas: lo que pide y lo que hace cada uno; los puntos salen solos. */
 export default function BidsInput(props: EntryInputProps) {
   const { match, label, actions, editing, onDone, closed } = props;
-  const cells = useCells(match, editing, parseUpTo);
+  const cells = useCells(props, parseUpTo);
   const round = (side: BoardSide) => {
     const bid = cells.value(side.id, 'bid');
     const made = cells.value(side.id, 'made');

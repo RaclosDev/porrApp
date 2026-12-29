@@ -2,7 +2,7 @@ import { useState } from 'react';
 import KeptDraft from './KeptDraft';
 import SideFaces from './SideFaces';
 import WrongCell from './WrongCell';
-import { useDraft } from './draft';
+import { keptForm, useDraft } from './draft';
 import { confirmMissing, parseUpTo } from './entryValues';
 import type { EntryInputProps, SheetPartProps } from './sheetTypes';
 
@@ -17,13 +17,17 @@ export default function ManualPoints({
   closed,
   onDraft,
 }: SheetPartProps & Pick<EntryInputProps, 'closed' | 'onDraft'>) {
-  const [given, setGiven] = useState<Record<number, string>>(() =>
-    // Reabierta, los que ya se repartieron.
-    Object.fromEntries(match.sides.map((side) => [side.id, side.leaguePoints?.toString() ?? ''])),
+  const [given, setGiven] = useState<Record<number, string>>(
+    () =>
+      (keptForm(actions.kept, 'points')?.value as Record<number, string> | undefined) ??
+      // Reabierta, los que ya se repartieron.
+      Object.fromEntries(match.sides.map((side) => [side.id, side.leaguePoints?.toString() ?? ''])),
   );
   const parsed = (sideId: number) => parseUpTo(given[sideId], MAX_MANUAL_POINTS);
   const wrong = match.sides.find((side) => Number.isNaN(parsed(side.id)));
   const draft = useDraft({
+    kept: actions.kept,
+    form: 'points',
     content: given,
     saved: match.sides.map((side) => side.leaguePoints ?? '').join(),
     same: match.sides.every((side) => (parsed(side.id) ?? 0) === (side.leaguePoints ?? 0)),

@@ -8,6 +8,7 @@ import { BoardPeople } from '../components/board/BoardPlayerCard';
 import GameEditor from '../components/board/GameEditor';
 import { RosterAvatar } from '../components/RosterFaces';
 import GamePicker from '../components/board/GamePicker';
+import { chooseWithArrows, focusOnMount } from '../components/board/radioKeys';
 import { formatDay, leaguePointsSummary, rulesSummary } from '../components/board/boardFormat';
 import { withoutNight, withoutPlayer } from '../components/board/boardOptimistic';
 import { useBoardLeague } from '../hooks/useBoardLeague';
@@ -23,7 +24,9 @@ import {
   scheduleNight,
   startTournament,
   updateBoardGame,
+  type BoardGame,
   type BoardLeague,
+  type GameDraft,
   type TournamentFormat,
 } from '../services/endpoints/board';
 import { isApiError } from '../services/apiError';
@@ -59,6 +62,10 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
   const [rename, setRename] = useState('');
   const [mergeInto, setMergeInto] = useState<number | ''>('');
   const editingPlayer = league.players.find((player) => player.id === editing);
+  // Dos con cuenta son dos personas: el servidor no los junta.
+  const mergeable = league.players.filter(
+    (player) => player.id !== editing && !(player.linked && editingPlayer?.linked),
+  );
 
   return (
     <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-players-title">
@@ -139,39 +146,42 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
           </form>
           {league.admin && (
             <>
-              <div className="board-inline-form">
-                <SelectMenu
-                  className="glass-input"
-                  label="Juntar con"
-                  placeholder="Es la misma persona que…"
-                  value={String(mergeInto)}
-                  onChange={(value) => setMergeInto(Number(value))}
-                  items={league.players
-                    .filter((player) => player.id !== editingPlayer.id)
-                    .map((player) => ({ value: String(player.id), label: player.name }))}
-                />
-                <button
-                  type="button"
-                  className="glass-btn create-league-small-btn"
-                  disabled={board.busy || mergeInto === ''}
-                  onClick={async () => {
-                    const into = league.players.find((player) => player.id === mergeInto)?.name;
-                    const confirmed = await confirmAction({
-                      title: `¿Juntar a ${editingPlayer.name} con ${into}?`,
-                      message: `Las partidas de ${editingPlayer.name} pasan a ${into}. No se puede deshacer.`,
-                      confirmLabel: 'Juntar',
-                    });
-                    if (!confirmed) return;
-                    const next = await board.change(
-                      () => mergeBoardPlayer(league.id, editingPlayer.id, Number(mergeInto)),
-                      'No se pudieron juntar',
-                    );
-                    if (next) setEditing(null);
-                  }}
-                >
-                  Juntar
-                </button>
-              </div>
+              {mergeable.length > 0 && (
+                <div className="board-inline-form">
+                  <SelectMenu
+                    className="glass-input"
+                    label="Juntar con"
+                    placeholder="Es la misma persona que…"
+                    value={String(mergeInto)}
+                    onChange={(value) => setMergeInto(Number(value))}
+                    items={mergeable.map((player) => ({
+                      value: String(player.id),
+                      label: player.name,
+                    }))}
+                  />
+                  <button
+                    type="button"
+                    className="glass-btn create-league-small-btn"
+                    disabled={board.busy || mergeInto === ''}
+                    onClick={async () => {
+                      const into = league.players.find((player) => player.id === mergeInto)?.name;
+                      const confirmed = await confirmAction({
+                        title: `¿Juntar a ${editingPlayer.name} con ${into}?`,
+                        message: `Las partidas de ${editingPlayer.name} pasan a ${into}. No se puede deshacer.`,
+                        confirmLabel: 'Juntar',
+                      });
+                      if (!confirmed) return;
+                      const next = await board.change(
+                        () => mergeBoardPlayer(league.id, editingPlayer.id, Number(mergeInto)),
+                        'No se pudieron juntar',
+                      );
+                      if (next) setEditing(null);
+                    }}
+                  >
+                    Juntar
+                  </button>
+                </div>
+              )}
               {!editingPlayer.linked && editingPlayer.matches === 0 && (
                 <button
                   type="button"
@@ -241,8 +251,62 @@ function showEditor(node: HTMLElement | null) {
   node?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
 }
 
+/** Editar un juego; si otro lo ha cambiado mientras tanto, se pregunta antes de poner lo de aquí encima. */
+function EditGame({
+  board,
+  league,
+  game,
+  onDone,
+}: {
+  board: Board;
+  league: BoardLeague;
+  game: BoardGame;
+  onDone: () => void;
+}) {
+  // El que había al abrirlo: es lo que enseña el formulario.
+  const [opened] = useState(game);
+  const save = async (
+    value: GameDraft,
+    expectedVersion = opened.version,
+  ): Promise<BoardLeague | null> => {
+    try {
+      return await updateBoardGame(league.id, game.id, { ...value, expectedVersion });
+    } catch (reason) {
+      if (!isApiError(reason, 409)) throw reason;
+      const { data } = await board.query.refetch();
+      const now = data?.games.find((item) => item.id === game.id);
+      // El 409 era por otra cosa: hay un torneo de este juego en marcha.
+      if (!now || now.version === expectedVersion) throw reason;
+      const sure = await confirmAction({
+        title: 'Otro ha cambiado este juego',
+        message: `Ahora está así: ${now.name}`,
+        details: [
+          rulesSummary(now.sheet, now.rules),
+          `Puntos de liga: ${leaguePointsSummary(now.rules, now.sheet)}`,
+        ],
+        confirmLabel: 'Guardar lo mío',
+        cancelLabel: 'Volver',
+      });
+      return sure ? save(value, now.version) : null;
+    }
+  };
+  return (
+    <GameEditor
+      initial={{ name: opened.name, sheet: opened.sheet, rules: opened.rules }}
+      submitLabel="Guardar"
+      busy={board.busy}
+      onSubmit={(value) =>
+        void board.change(() => save(value), 'No se pudo guardar').then((next) => next && onDone())
+      }
+      onCancel={onDone}
+    />
+  );
+}
+
 function Games({ board, league }: { board: Board; league: BoardLeague }) {
   const [adding, setAdding] = useState(false);
+  // Al cerrar el catálogo, el foco vuelve al botón que lo abrió.
+  const [added, setAdded] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   // Borrar un juego se lleva sus partidas y recalcula el ranking, algo que la pantalla no puede
   // anticipar: en vez de fingir el resultado, la fila se atenúa («Eliminando…») hasta que contesta.
@@ -287,18 +351,10 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
           <p className="poker-note">
             Puntos de liga: {leaguePointsSummary(game.rules, game.sheet)}
           </p>
-          <GameEditor
-            key={game.id}
-            initial={{ name: game.name, sheet: game.sheet, rules: game.rules }}
-            submitLabel="Guardar"
-            busy={board.busy}
-            onSubmit={(value) =>
-              void board
-                .change(() => updateBoardGame(league.id, game.id, value), 'No se pudo guardar')
-                .then((next) => next && setEditing(null))
-            }
-            onCancel={() => setEditing(null)}
-          />
+          {game.played > 0 && (
+            <p className="poker-note">Lo que cambies vale para las partidas nuevas.</p>
+          )}
+          <EditGame board={board} league={league} game={game} onDone={() => setEditing(null)} />
           {league.admin && (
             <button
               type="button"
@@ -355,7 +411,11 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
         <button
           type="button"
           className="glass-btn create-league-small-btn"
-          onClick={() => setAdding(true)}
+          ref={added ? focusOnMount : undefined}
+          onClick={() => {
+            setAdding(true);
+            setAdded(true);
+          }}
         >
           + Añadir juego
         </button>
@@ -482,6 +542,8 @@ const TOURNAMENT_FORMATS: { value: TournamentFormat; label: string; hint: string
 function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  // Al cerrar el formulario, el foco vuelve al botón que lo abrió.
+  const [closed, setClosed] = useState(false);
   const [format, setFormat] = useState<TournamentFormat>('SWISS');
   const [gameId, setGameId] = useState<number | ''>('');
   const [players, setPlayers] = useState<number[]>([]);
@@ -507,7 +569,11 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
             className="glass-btn create-league-small-btn"
             disabled={games.length === 0}
             aria-describedby={games.length === 0 ? 'board-tournament-missing' : undefined}
-            onClick={() => setOpen(true)}
+            ref={closed ? focusOnMount : undefined}
+            onClick={() => {
+              setOpen(true);
+              setClosed(true);
+            }}
           >
             Empezar un torneo hoy
           </button>
@@ -528,6 +594,9 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
                 type="button"
                 role="radio"
                 aria-checked={format === item.value}
+                tabIndex={format === item.value ? 0 : -1}
+                ref={format === item.value ? focusOnMount : undefined}
+                onKeyDown={chooseWithArrows}
                 className={`board-chip${format === item.value ? ' is-on' : ''}`}
                 onClick={() => setFormat(item.value)}
               >
@@ -588,10 +657,9 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
                     }),
                   'No se pudo empezar el torneo',
                 );
-                if (created) {
-                  await board.refresh();
-                  navigate(`/torneo?n=${created.nightId}`);
-                }
+                if (!created) return;
+                navigate(`/torneo?n=${created.nightId}`);
+                void board.refresh();
               }}
             >
               Emparejar la primera ronda

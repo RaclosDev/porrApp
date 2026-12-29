@@ -38,7 +38,7 @@ export function useBoardLeague(leagueId: string | null) {
     }
   };
 
-  const change = async (action: () => Promise<BoardLeague>, failure: string) => {
+  const change = async (action: () => Promise<BoardLeague | null>, failure: string) => {
     const next = await run(action, failure);
     if (next) queryClient.setQueryData(queryKeys.tracker(id), next);
     return next;

@@ -6,7 +6,9 @@ import PaperLoading from '../components/PaperLoading';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import MatchSheet from '../components/board/MatchSheet';
+import { keptForms } from '../components/board/sheet/keptForms';
 import type { SheetActions } from '../components/board/sheet/sheetTypes';
+import { chooseWithArrows } from '../components/board/radioKeys';
 import NewMatch from '../components/board/NewMatch';
 import { matchCard } from '../components/board/boardCards';
 import { nameMap } from '../components/board/boardFormat';
@@ -112,9 +114,16 @@ function SheetView({
     },
     [sidesKey],
   );
+  const kept = useMemo(() => keptForms(board.id, matchId, sidesKey), [board.id, matchId, sidesKey]);
   // Datos extra escritos y sin enviar, y la cola que evita dos escrituras con la misma versión.
   const fieldsDraft = useRef<FieldsDraft | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  // Los que quedaron a medias la otra vez salen con lo siguiente que se envíe.
+  useEffect(() => {
+    const edits = kept.read('fields')?.value as
+      { fields: FieldsDraft['fields']; sides: FieldsDraft['sideFields'] } | undefined;
+    if (edits) fieldsDraft.current = { fields: edits.fields, sideFields: edits.sides };
+  }, [kept]);
 
   // La clave de un apunte y la de la revancha: repetir lo mismo tras perderse la respuesta no lo duplica.
   const entryKey = useRef<{ content: string; id: string } | null>(null);
@@ -202,6 +211,7 @@ function SheetView({
 
   const actions: SheetActions = {
     busy: board.busy,
+    kept,
     add: async (values, seen) => {
       // Con el apunte ya a la vista, repetirlo es otra mano y no un reintento.
       const content = JSON.stringify([current.entries.length, values]);
@@ -397,6 +407,8 @@ function Regroup({
                   type="button"
                   role="radio"
                   aria-checked={(teamOf[id] ?? 0) === index}
+                  tabIndex={(teamOf[id] ?? 0) === index ? 0 : -1}
+                  onKeyDown={chooseWithArrows}
                   className={`board-team-btn team-${index}${(teamOf[id] ?? 0) === index ? ' is-on' : ''}`}
                   onClick={() => setTeamOf((current) => ({ ...current, [id]: index }))}
                 >

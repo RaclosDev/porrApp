@@ -1,16 +1,18 @@
+import { useState } from 'react';
 import { correctionTitle } from '../boardFormat';
 import KeptDraft from './KeptDraft';
 import RoundCounters from './RoundCounters';
 import SideFaces from './SideFaces';
-import { useEntryDraft } from './draft';
-import { sendEntry, useCounters } from './entryValues';
+import { keptEntry, useEntryDraft } from './draft';
+import { sendEntry, useCounters, type Counters } from './entryValues';
 import { takenText, useLateRound } from './lateRound';
 import type { EntryInputProps } from './sheetTypes';
 
 /** Un toque en quien gana: ganador, rondas ganadas y enfrentamientos al mejor de N. */
 export default function WinnerInput(props: EntryInputProps) {
   const { match, label, actions, editing, onDone, closed } = props;
-  const counters = useCounters(match, editing);
+  const [before] = useState(() => keptEntry(props)?.value as Counters | undefined);
+  const counters = useCounters(match, editing, before);
   // Quién gana se guarda con el toque: lo que puede quedar a medias son los contadores.
   const extras = match.sides.map((side) => ({ sideId: side.id, extras: counters.of(side.id) }));
   const draft = useEntryDraft(props, counters.all, extras);

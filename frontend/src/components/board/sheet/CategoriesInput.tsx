@@ -14,7 +14,7 @@ const MAX_CELL = 1000;
 /** Por categorías: los puntos de cada apartado; la suma es el resultado. */
 export default function CategoriesInput(props: EntryInputProps) {
   const { match, label, actions, editing, onDone, closed } = props;
-  const cells = useCells(match, editing);
+  const cells = useCells(props);
   const roundFields = roundFieldsOf(match);
   const sum = (side: BoardSide) =>
     roundFields.reduce((total, field) => total + (cells.value(side.id, field.key) || 0), 0);

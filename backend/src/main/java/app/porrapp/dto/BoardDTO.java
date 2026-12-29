@@ -109,8 +109,9 @@ public final class BoardDTO {
                          String avatarUrl) {
     }
 
+    /** @param version cambia con el nombre, la hoja o las reglas: quien lo edita dice cuál tenía delante */
     public record Game(Long id, String name, String templateKey, String sheet, Rules rules, int played,
-                       Instant lastPlayedAt) {
+                       Instant lastPlayedAt, int version) {
     }
 
     public record MatchSummary(Long id, Long gameId, String gameName, String sheet, String status, int number,
@@ -269,8 +270,9 @@ public final class BoardDTO {
     public record ClaimRequest(@NotNull Long playerId) {
     }
 
+    /** @param expectedVersion al cambiar un juego, la que se tenía delante; sin ella (una copia antigua) no se mira */
     public record GameRequest(@Size(max = 60) String name, @Size(max = 60) String templateKey, String sheet,
-                              @Valid Rules rules) {
+                              @Valid Rules rules, Integer expectedVersion) {
     }
 
     /**
