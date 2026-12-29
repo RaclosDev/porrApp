@@ -32,6 +32,7 @@ import app.porrapp.repository.BoardNightRepository;
 import app.porrapp.repository.PokerSessionRepository;
 import app.porrapp.repository.BoardSidePlayerRepository;
 import app.porrapp.repository.ScorerPickRepository;
+import app.porrapp.repository.SurvivorSpentLifeRepository;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.service.league.PokerResults;
 import lombok.RequiredArgsConstructor;
@@ -69,6 +70,7 @@ public class UserDataExportService {
     private final BoardNightRepository boardNightRepository;
     private final BoardNightPlayerRepository boardNightPlayerRepository;
     private final LeaguePrizeLeaverRepository leaguePrizeLeaverRepository;
+    private final SurvivorSpentLifeRepository spentLifeRepository;
 
     @Transactional(readOnly = true)
     public UserDataExport export(String email) {
@@ -200,8 +202,13 @@ public class UserDataExportService {
                         l.getPointsJson()))
                 .toList();
 
+        var spentRounds = spentLifeRepository.findByIdUserId(user.getId()).stream()
+                .map(life -> new UserDataExport.SurvivorSpentRound(life.getId().getLeagueId(), life.getId().getRound(),
+                        life.getLostAt(), life.isMissed()))
+                .toList();
+
         return new UserDataExport(Instant.now(), profile, leagues, predictionExports, devices, notifications, passkeys,
-                boardGames, pokerSongs, pokerTournaments, leftLeagues);
+                boardGames, pokerSongs, pokerTournaments, leftLeagues, spentRounds);
     }
 
     /** La entrada de {@code playerId} en el torneo, o null si no está apuntado. */

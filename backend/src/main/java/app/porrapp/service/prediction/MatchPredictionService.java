@@ -42,6 +42,7 @@ public class MatchPredictionService {
     private final MatchSelectionService matchSelectionService;
     private final FightRepository fightRepository;
     private final ReopeningGuard reopeningGuard;
+    private final SurvivorSpentLifeRepository spentLifeRepository;
 
     private static final String FROZEN = "Moviste la fecha o quitaste el resultado con las predicciones ya cerradas: la tuya se queda como estaba";
 
@@ -88,6 +89,8 @@ public class MatchPredictionService {
         Map<Long, Instant> lockTimes = MatchdayLock.lockTimes(edition, matches,
                 MatchdayLock.needsWholeCalendar(edition) ? leagueCalendar(edition) : matches);
         Instant eliminatedAt = eliminatedAt(edition, email, groupId, predictions.values());
+        Set<String> spentRounds = edition.getPoolFormat() != PoolFormat.SURVIVOR || email == null ? Set.of()
+                : userAccountRepository.findByGoogleEmail(email).map(user -> spentRounds(edition, user.getId())).orElse(Set.of());
         List<MatchdayFixturePredictionDTO> result = new ArrayList<>();
         for (Match match : matches) {
             MatchPrediction prediction = predictions.get(match.getId());
@@ -98,8 +101,10 @@ public class MatchPredictionService {
                     && match.getMatchDate().isAfter(eliminatedAt)) {
                 points = MatchScoreResult.zero("Ya estabas eliminado");
             }
+            String ownLock = frozen.contains(match.getId()) ? FROZEN
+                    : spentRounds.contains(MatchRound.label(match)) ? spentRound(match) : null;
             result.add(toFixture(edition, match, fight, prediction, points,
-                    picksScore(edition, match, rules), otherRound, lockTimes.get(match.getId()), frozen.contains(match.getId()), now));
+                    picksScore(edition, match, rules), otherRound, lockTimes.get(match.getId()), ownLock, now));
         }
         return result;
     }
@@ -186,7 +191,7 @@ public class MatchPredictionService {
 
     private static MatchdayFixturePredictionDTO toFixture(Edition edition, Match match, Fight fight,
                                                           MatchPrediction prediction, MatchScoreResult points,
-                                                          boolean scorePick, boolean otherRound, Instant lockAt, boolean frozen, Instant now) {
+                                                          boolean scorePick, boolean otherRound, Instant lockAt, String ownLock, Instant now) {
         Team home = match.getHomeTeam();
         Team away = match.getAwayTeam();
         Competition competition = match.getCompetition();
@@ -194,7 +199,7 @@ public class MatchPredictionService {
         boolean tennis = TennisScoring.applies(match);
         boolean lol = LolSeriesScoring.applies(match);
         String lockReason = lockReason(edition, match, fight, lockAt, now);
-        if (lockReason == null && frozen) lockReason = FROZEN;
+        if (lockReason == null) lockReason = ownLock;
         var fixture = MatchdayFixturePredictionDTO.builder()
                 .matchId(match.getId())
                 // En el LoL, el resultado de la serie (2-1, 3-0) se elige como los sets del tenis; en
@@ -366,6 +371,7 @@ public class MatchPredictionService {
         if (survivor && survivorStanding(edition, user.getId(), prediction, survivorPicks).eliminated()) {
             throw BusinessException.conflict("Ya estás eliminado de esta liga superviviente.");
         }
+        Set<String> spentRounds = survivor ? spentRounds(edition, user.getId()) : Set.of();
         Set<String> survivorRounds = new HashSet<>();
         MatchSelection selection = MatchSelectionService.selects(edition) ? matchSelectionService.of(edition) : null;
         EventSeries series = MatchSelectionService.series(edition);
@@ -419,6 +425,7 @@ public class MatchPredictionService {
                 if (!survivorRounds.add(MatchRound.label(match))) {
                     throw BusinessException.badRequest("Solo puedes elegir un equipo por " + roundWord(match) + ".");
                 }
+                if (spentRounds.contains(MatchRound.label(match))) throw BusinessException.conflict(spentRound(match) + ".");
                 waitingRounds.remove(MatchRound.label(match));
                 checkSurvivorPick(edition, match, sign, survivorPicks, waitingRounds, calendar, frozen, now);
             }
@@ -491,7 +498,21 @@ public class MatchPredictionService {
                         .map(Membership::getJoinedAt)
                         .orElse(prediction != null ? prediction.getCreatedAt() : null);
         return SurvivorRules.standing(picks, calendar, startAt, Instant.now(), SurvivorRules.Settings.of(edition),
-                SurvivorRules.locks(edition, calendar));
+                SurvivorRules.locks(edition, calendar), spentLives(edition, userId));
+    }
+
+    /** Lo que ya gastó quien salió de la liga y ha vuelto. */
+    private List<SurvivorSpentLife> spentLives(Edition edition, Long userId) {
+        return edition.getLeague() == null || userId == null ? List.of()
+                : spentLifeRepository.findByIdLeagueIdAndIdUserId(edition.getLeague().getId(), userId);
+    }
+
+    private Set<String> spentRounds(Edition edition, Long userId) {
+        return SurvivorRules.spentRounds(spentLives(edition, userId), SurvivorRules.Settings.of(edition));
+    }
+
+    private static String spentRound(Match match) {
+        return "Ya perdiste una vida en esta " + roundWord(match);
     }
 
     /** Superviviente: cuándo cayó quien pregunta, o null si sigue vivo o no hay ningún resultado suyo que explicar. */

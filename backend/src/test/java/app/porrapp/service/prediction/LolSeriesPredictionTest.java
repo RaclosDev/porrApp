@@ -39,6 +39,7 @@ class LolSeriesPredictionTest {
     @Mock private ScoreInvalidationService scoreInvalidationService;
     @Mock private ReopeningGuard reopeningGuard;
     @Mock private FightRepository fightRepository;
+    @Mock private app.porrapp.repository.SurvivorSpentLifeRepository spentLifeRepository;
 
     @InjectMocks
     private MatchPredictionService service;

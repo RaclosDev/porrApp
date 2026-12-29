@@ -59,6 +59,9 @@ class LeagueMembershipServiceTest {
     @Mock
     private LeaguePrizesService prizesService;
 
+    @Mock
+    private app.porrapp.service.prediction.SurvivorLeavers survivorLeavers;
+
     @InjectMocks
     private LeagueMembershipService membershipService;
 

@@ -79,17 +79,20 @@ class LeaderboardServiceTest {
     @Spy
     private DefaultScoringStrategy scoringStrategy = new DefaultScoringStrategy();
 
+    @Mock
+    private app.porrapp.repository.SurvivorSpentLifeRepository spentLifeRepository;
+
     private LeaderboardService leaderboardService;
     private MatchdayBreakdownService matchdayBreakdownService;
 
     @org.junit.jupiter.api.BeforeEach
     void createServices() {
         PredictionScorer scorer = new PredictionScorer(topScorerService, matchRepository, officialResultsService,
-                scoringStrategy, membershipRepository, null, scorerPickRepository, leagueClosure, null);
+                scoringStrategy, membershipRepository, null, scorerPickRepository, leagueClosure, null, spentLifeRepository);
         leaderboardService = new LeaderboardService(predictionRepository, matchRepository, matchPredictionRepository,
-                membershipRepository, editionRepository, scorer);
+                membershipRepository, editionRepository, scorer, spentLifeRepository);
         matchdayBreakdownService = new MatchdayBreakdownService(editionRepository,
-                matchRepository, matchPredictionRepository, membershipRepository, null);
+                matchRepository, matchPredictionRepository, membershipRepository, null, spentLifeRepository);
     }
 
     @Test

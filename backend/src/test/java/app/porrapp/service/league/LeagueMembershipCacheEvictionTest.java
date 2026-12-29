@@ -38,7 +38,8 @@ class LeagueMembershipCacheEvictionTest {
             return new LeagueMembershipService(leagues, users, mock(MembershipRepository.class),
                     mock(PredictionRepository.class), mock(ApplicationEventPublisher.class),
                     mock(LeaguePaymentService.class), mock(ScoreboardRoster.class),
-                    mock(LeaguePrizesService.class));
+                    mock(LeaguePrizesService.class),
+                    mock(app.porrapp.service.prediction.SurvivorLeavers.class));
         }
     }
 

@@ -9,6 +9,7 @@ import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
+import app.porrapp.repository.SurvivorSpentLifeRepository;
 import app.porrapp.repository.ScoredPick;
 import app.porrapp.util.LateMatches;
 import app.porrapp.util.MatchRound;
@@ -36,6 +37,7 @@ public class MatchdayBreakdownService {
     private final MatchPredictionRepository matchPredictionRepository;
     private final MembershipRepository membershipRepository;
     private final MatchSelectionService matchSelectionService;
+    private final SurvivorSpentLifeRepository spentLifeRepository;
 
     /**
      * Desglose de puntos por jornada de todos los participantes de una liga. Solo incluye puntos positivos; la
@@ -108,7 +110,7 @@ public class MatchdayBreakdownService {
     /** Cuándo cayó cada porra superviviente eliminada (su partido o la jornada que no eligió). */
     private Map<Long, Instant> survivorEliminations(Edition edition, List<MatchPrediction> picks) {
         Map<Long, Instant> eliminatedAt = new HashMap<>();
-        SurvivorStandings survivors = new SurvivorStandings(matchRepository, membershipRepository);
+        SurvivorStandings survivors = new SurvivorStandings(matchRepository, membershipRepository, spentLifeRepository);
         picks.stream()
                 .filter(pick -> pick != null && pick.getPrediction() != null && pick.getPrediction().getId() != null)
                 .collect(Collectors.groupingBy(MatchPrediction::getPrediction))

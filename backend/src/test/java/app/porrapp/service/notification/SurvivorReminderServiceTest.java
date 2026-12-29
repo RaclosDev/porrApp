@@ -61,8 +61,10 @@ class SurvivorReminderServiceTest {
     private final WebPushSender sender = mock(WebPushSender.class);
     private final ObjectMapper json = JsonMapper.builder().build();
     private final PushNotificationLogService notificationLog = mock(PushNotificationLogService.class);
+    private final app.porrapp.repository.SurvivorSpentLifeRepository spentLives =
+            mock(app.porrapp.repository.SurvivorSpentLifeRepository.class);
     private final SurvivorReminderService service = new SurvivorReminderService(editions, matches, memberships,
-            predictions, reminders, subscriptions, sender, json, notificationLog);
+            predictions, reminders, subscriptions, sender, json, notificationLog, spentLives);
 
     private final League league = League.builder().id(5L).name("Los del barrio").joinCode("BARRIO").build();
     private final Competition competition = Competition.builder().id(9L).build();
@@ -116,6 +118,14 @@ class SurvivorReminderServiceTest {
         won.setAwayScore(0);
         calendar.add(won);
         picks.add(pick(luis, won, "1"));
+
+        assertThat(service.findPending(NOW)).extracting(SurvivorReminderService.Pending::userId).containsExactly(2L);
+    }
+
+    @Test
+    void skipsWhoCameBackAfterBeingEliminated() {
+        when(spentLives.findByIdLeagueId(5L)).thenReturn(List.of(new app.porrapp.model.SurvivorSpentLife(
+                new app.porrapp.model.SurvivorSpentLife.Key(5L, 1L, "Jornada 12"), NOW.minus(7, ChronoUnit.DAYS), false, false)));
 
         assertThat(service.findPending(NOW)).extracting(SurvivorReminderService.Pending::userId).containsExactly(2L);
     }

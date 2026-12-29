@@ -9,6 +9,7 @@ import app.porrapp.model.MatchReminderSent;
 import app.porrapp.model.Membership;
 import app.porrapp.model.PoolFormat;
 import app.porrapp.model.PushSubscription;
+import app.porrapp.model.SurvivorSpentLife;
 import app.porrapp.model.Team;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.EditionRepository;
@@ -17,6 +18,7 @@ import app.porrapp.repository.MatchReminderSentRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PushSubscriptionRepository;
+import app.porrapp.repository.SurvivorSpentLifeRepository;
 import app.porrapp.service.prediction.MatchdayLock;
 import app.porrapp.service.prediction.SurvivorRules;
 import app.porrapp.util.AppTime;
@@ -70,6 +72,7 @@ public class SurvivorReminderService {
     private final WebPushSender sender;
     private final ObjectMapper objectMapper;
     private final PushNotificationLogService notificationLog;
+    private final SurvivorSpentLifeRepository spentLifeRepository;
 
     /**
      * Jornada en la que un miembro aún no ha elegido equipo.
@@ -158,12 +161,14 @@ public class SurvivorReminderService {
                         rounds.stream().map(Round::markerMatchId).toList()));
                 SurvivorRules.Settings settings = SurvivorRules.Settings.of(edition);
                 Map<Long, Instant> locks = SurvivorRules.locks(edition, calendar);
+                Map<Long, List<SurvivorSpentLife>> spent = spentLifeRepository.findByIdLeagueId(league.getId()).stream()
+                        .collect(Collectors.groupingBy(life -> life.getId().getUserId()));
 
                 for (Membership member : members) {
                     Long userId = member.getUser().getId();
                     List<MatchPrediction> picks = picksByUser.getOrDefault(userId, List.of());
-                    SurvivorRules.Standing standing =
-                            SurvivorRules.standing(picks, calendar, member.getJoinedAt(), now, settings, locks);
+                    SurvivorRules.Standing standing = SurvivorRules.standing(picks, calendar, member.getJoinedAt(), now,
+                            settings, locks, spent.getOrDefault(userId, List.of()));
                     if (standing.eliminated()) continue;
                     Set<String> pickedRounds = picks.stream()
                             .filter(pick -> pick.getMatch() != null)

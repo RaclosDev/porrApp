@@ -20,7 +20,12 @@ public record UserDataExport(
         List<BoardGamePlayer> boardGames,
         List<PokerSong> pokerSongs,
         List<PokerTournamentEntry> pokerTournaments,
-        List<LeftLeague> leftLeagues) {
+        List<LeftLeague> leftLeagues,
+        List<SurvivorSpentRound> survivorSpentRounds) {
+
+    /** Jornada sin ganar de una liga superviviente de la que la cuenta salió: si vuelve a entrar, sigue contando. */
+    public record SurvivorSpentRound(Long leagueId, String round, Instant lostAt, boolean missed) {
+    }
 
     /**
      * Lo que se conserva de una liga con premios de la que la cuenta se fue: {@code points} son sus puntos en cada
