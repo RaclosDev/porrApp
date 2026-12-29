@@ -17,7 +17,6 @@
 /* ---------- T01: los botones encogen un poco al tocarlos ---------- */
 
 :is(
-  .landing-btn,
   .league-admin-btn,
   .tabs-tab,
   .league-admin-text-btn,
@@ -78,7 +77,6 @@
 }
 
 :is(
-    .landing-btn,
     .league-admin-btn,
     .tabs-tab,
     .league-admin-text-btn,

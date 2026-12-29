@@ -39,9 +39,6 @@ html[data-landing-theme='dark'] .landing-page .landing-poster {
 html[data-landing-theme='dark'] .landing-page .landing-net {
   border-top-color: var(--fam-ink);
 }
-html[data-landing-theme='dark'] .landing-page .landing-btn:not(.landing-btn-ink):hover {
-  background: rgba(245, 245, 247, 0.08);
-}
 
 /* Lo que sangra a todo el ancho (muro y cierre) no debe abrir scroll lateral. */
 html:has(.landing-page),

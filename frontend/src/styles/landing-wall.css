@@ -83,27 +83,6 @@ html .fam {
     transform: none;
   }
 
-  .landing-page .landing-btn {
-    border-radius: 4px;
-    font-size: 1.05rem;
-    letter-spacing: 0.04em;
-    transition:
-      background 0.15s cubic-bezier(0.4, 0, 0.2, 1),
-      color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
-      box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1),
-      transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  .landing-page .landing-btn:hover {
-    transform: translate(-1px, -2px);
-    box-shadow: 3px 4px 0 rgba(17, 24, 39, 0.2);
-  }
-
-  .landing-page .landing-btn:active {
-    transform: none;
-    box-shadow: none;
-  }
-
   .landing-page .sticker {
     box-shadow: 3px 4px 0 rgba(17, 24, 39, 0.14);
   }

@@ -93,43 +93,6 @@
     border-radius: 4px;
   }
 
-  .landing-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 48px;
-    padding: 10px 22px;
-    border: 2px solid var(--ink);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--ink);
-    font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: 1.125rem;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    text-decoration: none;
-    cursor: pointer;
-    transition:
-      background 0.15s ease,
-      color 0.15s ease,
-      transform 0.15s ease;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .landing-btn:hover {
-      transform: translateY(-1px);
-    }
-  }
-
-  .landing-btn-ink {
-    background: var(--ink);
-    color: var(--paper);
-  }
-
-  .landing-btn:not(.landing-btn-ink):hover {
-    background: rgba(17, 24, 39, 0.08);
-  }
-
   .landing-link {
     color: var(--marker-ink);
     font-weight: 700;
