@@ -1,3 +1,4 @@
+import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import { useEffect, useRef, useState } from 'react';
 import type { BoardEntry, BoardMatch, BoardSide } from '../../../services/endpoints/board';
 import { undoToast } from '../../../utils/undoToast';
@@ -246,7 +247,10 @@ function FallList({ match, label, actions }: Props) {
           type="button"
           className="glass-btn create-league-small-btn"
           disabled={actions.busy}
-          onClick={() => void actions.remove(last.id)}
+          onClick={(event) => {
+            ignoreDoubleTap(event);
+            void actions.remove(last.id);
+          }}
         >
           Deshacer la última caída
         </button>

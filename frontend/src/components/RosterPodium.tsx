@@ -19,19 +19,21 @@ interface Place {
   value: string;
   rebuys?: number;
   addOns?: number;
-  /** Una pareja o un equipo: sus caras, una junto a otra, en vez de un solo avatar. */
+  /** Una pareja o un equipo: sus caras, una junto a otra, en vez de un solo avatar; si son más de dos, como en un empate. */
   faces?: { playerId: number; name: string }[];
   /** Quienes comparten el puesto: si son varios, un solo cromo con todos, como en las porras. */
   tied?: Tied[];
 }
 
-/** Las caras del empate, un poco pisadas, con el «+N» de quien no cabe. */
-function TiedFaces({ tied, size }: { tied: Tied[]; size: number }) {
+/** Las caras del empate o del equipo, un poco pisadas, con el «+N» de quien no cabe. */
+function TiedFaces({ tied, size: full }: { tied: Tied[]; size: number }) {
   const everyone = tied.flatMap(({ faces, ...own }) => (faces?.length ? faces : [own]));
   // Dos parejas caben enteras: cortar una dejaría a uno sin su pareja.
   const room = everyone.length > tied.length ? 4 : TIE_FACES;
   const hidden = everyone.length > room ? everyone.length - room + 1 : 0;
   const faces = everyone.slice(0, everyone.length - hidden);
+  // Cuatro a tamaño completo se saldrían del cromo.
+  const size = Math.min(everyone.length, room) > 3 && full > 30 ? Math.max(28, full * 0.8) : full;
   return (
     <div className="matchday-podium-faces" title={tied.map(({ name }) => name).join(', ')}>
       {faces.map(({ playerId, name }, face) => (
@@ -91,9 +93,9 @@ export default function RosterPodium({ places, label }: { places: Place[]; label
               onOpen={openProfile && !isTie ? () => openProfile({ playerId, name }) : undefined}
               openLabel={`Ver el ${isTie ? 'cromo' : 'perfil'} de ${name}: ${rank}.º, ${value}`}
               avatar={
-                isTie ? (
+                isTie || (faces && faces.length > 2) ? (
                   <TiedFaces
-                    tied={tied}
+                    tied={isTie ? tied : [{ playerId, name, faces }]}
                     size={narrow ? (index === 0 ? 36 : 30) : index === 0 ? 46 : 34}
                   />
                 ) : faces && faces.length > 1 ? (

@@ -20,7 +20,11 @@ export default function BoardWatch() {
   const watch = useQuery({
     queryKey: queryKeys.boardWatch(token),
     queryFn: () => fetchWatch(token),
-    refetchInterval: (query) => (query.state.data?.match.status === 'PLAYING' ? 5000 : false),
+    // Terminada se mira de vez en cuando, por si la reabren; si ya no está, se deja de preguntar.
+    refetchInterval: ({ state }) => {
+      if (isApiError(state.error, 404) || !state.data) return false;
+      return state.data.match.status === 'PLAYING' ? 5000 : 30_000;
+    },
     retry: false,
   });
   const names = useMemo(() => {
@@ -32,8 +36,8 @@ export default function BoardWatch() {
   }, [watch.data]);
 
   if (watch.isPending) return <PaperLoading label="Cargando la partida" />;
-  if (!watch.data) {
-    const gone = isApiError(watch.error, 404);
+  const gone = isApiError(watch.error, 404);
+  if (gone || !watch.data) {
     return (
       <section className="view-section active create-league">
         <div className="paper-panel album-sheet create-league-sheet">

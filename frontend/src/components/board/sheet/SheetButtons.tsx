@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { useCopiedFlag } from '../../../hooks/useCopiedFlag';
+import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import { isSingleShot, isSolo } from '../boardFormat';
 import type { SheetPartProps } from './sheetTypes';
 
@@ -27,7 +28,10 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
             type="button"
             className="glass-btn"
             disabled={actions.busy}
-            onClick={() => actions.finish()}
+            onClick={(event) => {
+              ignoreDoubleTap(event);
+              actions.finish();
+            }}
           >
             Terminar partida
           </button>
@@ -38,7 +42,11 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
             type="button"
             className="glass-btn primary-btn"
             disabled={actions.busy}
-            onClick={actions.rematch}
+            onClick={(event) => {
+              // El segundo toque caería en quien gana la partida nueva.
+              ignoreDoubleTap(event);
+              actions.rematch();
+            }}
           >
             Revancha
           </button>
@@ -55,7 +63,10 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
           type="button"
           className="glass-btn"
           disabled={actions.busy}
-          onClick={actions.reopen}
+          onClick={(event) => {
+            ignoreDoubleTap(event);
+            actions.reopen();
+          }}
         >
           Reabrir
         </button>

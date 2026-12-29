@@ -770,6 +770,22 @@ describe('Hoja de la partida', () => {
     expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
   });
 
+  it('mirando en directo, si la borran se dice', async () => {
+    show('/ver/tok');
+    expect(await screen.findByRole('heading', { name: 'Chinchón' })).toBeInTheDocument();
+    vi.mocked(request).mockRejectedValue(new ApiError(404, 'Esta partida ya no se puede ver'));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await vi.advanceTimersByTimeAsync(5100);
+      fireEvent.focus(window);
+      expect(
+        await screen.findByRole('heading', { name: 'Partida no disponible' }, { timeout: 8000 }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 15_000);
+
   it('si mirar la partida falla por el servidor, se puede reintentar', async () => {
     vi.mocked(request).mockRejectedValueOnce(new ApiError(500, 'Error del servidor'));
     show('/ver/tok');
