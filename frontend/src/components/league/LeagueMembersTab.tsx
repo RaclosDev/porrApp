@@ -225,7 +225,7 @@ export default function LeagueMembersTab({
                 void confirmAction({
                   title: '¿Activar la cuota?',
                   message:
-                    'Todos los miembros saldrán como pendientes de pago y sin puesto en el ranking hasta que los marques como pagados. Después podrás indicar el importe y cómo pagarlo.',
+                    'Quien no tengas marcado como pagado saldrá pendiente de pago y sin puesto en el ranking. Después podrás indicar el importe y cómo pagarlo.',
                   confirmLabel: 'Activar la cuota',
                   tone: 'neutral',
                 }).then((confirmed) => confirmed && onToggleEntryFee(true));
@@ -249,7 +249,7 @@ export default function LeagueMembersTab({
               <Field
                 id="league-fee-note"
                 label="Importe y cómo pagar"
-                hint="Lo ven todos los miembros en el ranking."
+                hint="Lo ven todos en las reglas, y quien debe también en Inicio."
               >
                 {(control) => (
                   <div>

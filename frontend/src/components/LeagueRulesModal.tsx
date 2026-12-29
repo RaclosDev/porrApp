@@ -74,7 +74,7 @@ function LeagueBasics({ lock, fee }: { lock: string | null; fee: string | null }
       {fee && (
         <div>
           <dt>Cuota</dt>
-          <dd>{fee}. Sin pagar no sales en el ranking.</dd>
+          <dd>{fee}. Sin pagar no tienes puesto en el ranking.</dd>
         </div>
       )}
     </dl>
