@@ -15,13 +15,13 @@ export const focusSoon = (id: string) =>
 /** Pregunta antes de quitar un resultado con predicciones hechas, solo o con su partido. */
 export const LOSES_POINTS = '¿Quitar el resultado y sus puntos?';
 
-/** Lo que mover la fecha o quitar el resultado hace con las predicciones, o vacío si nada. */
-export const changeEffectText = ({
-  closes,
-  reopens,
-}: Awaited<ReturnType<typeof fetchMatchChangeEffect>>) =>
+/** Lo que añadir un partido, mover su fecha o tocar su resultado hace con las predicciones, o vacío si nada. */
+export const changeEffectText = (
+  { closes, reopens }: Awaited<ReturnType<typeof fetchMatchChangeEffect>>,
+  undo = 'corrijas la fecha',
+) =>
   closes
-    ? 'Se cerrarán predicciones y tú no podrás cambiar las tuyas, aunque corrijas la fecha.'
+    ? `Se cerrarán predicciones y tú no podrás cambiar las tuyas, aunque ${undo}.`
     : reopens
       ? 'Se volverán a abrir predicciones, pero tú no podrás cambiar las tuyas.'
       : '';

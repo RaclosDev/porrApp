@@ -602,14 +602,47 @@ public class CustomCompetitionService {
      */
     @Transactional(readOnly = true)
     public MatchChangeEffect matchChangeEffect(Long leagueId, Long matchId, String email, boolean clearResult, Instant date) {
-        Competition competition = administeredCompetition(leagueId, email);
-        Match match = matchOf(competition, matchId);
-        if (clearResult && !Boolean.TRUE.equals(match.getFinished())) return MatchChangeEffect.NONE;
+        return effect(leagueId, matchId, email, (edition, match) -> {
+            if (!clearResult) return moveDate(edition, match, date);
+            return Boolean.TRUE.equals(match.getFinished()) ? takeResultOff(edition, match) : ReopeningGuard.Snapshot.NOTHING;
+        });
+    }
+
+    /** Lo mismo, al poner un resultado: donde cierra las predicciones, también lo hace antes de su hora. */
+    @Transactional(readOnly = true)
+    public MatchChangeEffect resultEffect(Long leagueId, Long matchId, String email) {
+        return effect(leagueId, matchId, email, (edition, match) -> {
+            ReopeningGuard.Snapshot before = reopeningGuard.snapshot(edition);
+            match.setFinished(true);
+            match.setStatus(MatchStatusNormalized.FINISHED);
+            return before;
+        });
+    }
+
+    private MatchChangeEffect effect(Long leagueId, Long matchId, String email,
+                                     java.util.function.BiFunction<Edition, Match, ReopeningGuard.Snapshot> change) {
+        Match match = matchOf(administeredCompetition(leagueId, email), matchId);
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
         boolean tiesFilled = bracketPredicted(edition, leagueId);
-        ReopeningGuard.Snapshot before = clearResult ? takeResultOff(edition, match) : moveDate(edition, match, date);
-        return reopeningGuard.moved(before, edition, match, tiesFilled).effect();
+        return reopeningGuard.moved(change.apply(edition, match), edition, match, tiesFilled).effect();
+    }
+
+    /**
+     * Lo que añadir ese partido haría con las predicciones. Se añade de verdad, con todas sus comprobaciones, y la
+     * transacción se deshace: no queda nada guardado. Falla igual que al añadirlo.
+     */
+    @Transactional
+    public MatchChangeEffect newMatchEffect(Long leagueId, String email, CustomMatchRequest request) {
+        Competition competition = ownedCompetition(leagueId, email);
+        Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
+                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
+        ReopeningGuard.Snapshot before = reopeningGuard.snapshot(edition);
+        Match match = matchOf(competition, addMatch(leagueId, email, request).id());
+        Edition after = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE").orElseThrow();
+        MatchChangeEffect effect = reopeningGuard.moved(before, after, match, bracketPredicted(after, leagueId)).effect();
+        org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        return effect;
     }
 
     private Match matchOf(Competition competition, Long matchId) {

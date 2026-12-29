@@ -84,7 +84,15 @@ export default function CustomResultsTab({
       );
     // Suele ser el partido equivocado, y el resultado puede cerrar predicciones.
     if (!match.finished && match.date && new Date(match.date) > new Date())
-      return ask('Ese partido aún no ha empezado', `Se juega el ${formatMatchDate(match.date)}.`);
+      return fetchMatchChangeEffect(group.id, match.id, { setResult: true })
+        .then((effect) => changeEffectText(effect, 'quites el resultado'))
+        .catch(() => '') // Si no se puede saber, se pregunta igual por la hora.
+        .then((closing) =>
+          ask(
+            'Ese partido aún no ha empezado',
+            `Se juega el ${formatMatchDate(match.date)}. ${closing}`.trim(),
+          ),
+        );
     if (isKnockout(match)) return null;
     const changed = qualifierChanges(teams, matches, match, home, away);
     return changed
