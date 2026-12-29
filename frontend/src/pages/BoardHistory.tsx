@@ -6,6 +6,7 @@ import PaperLoading from '../components/PaperLoading';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import { nightCard } from '../components/board/boardCards';
+import { ignoreDoubleTap } from '../utils/ignoreDoubleTap';
 import { BadgedAvatar } from '../components/poker/PokerBadges';
 import EmptyState from '../components/EmptyState';
 import { RosterAvatar, RosterName } from '../components/RosterFaces';
@@ -72,7 +73,11 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
                   <button
                     type="button"
                     className="home-link-btn"
-                    onClick={() => void shareResult(nightCard(league.name, night))}
+                    onClick={(event) => {
+                      // Sin menú del sistema, el segundo toque descargaría otra vez la imagen.
+                      ignoreDoubleTap(event);
+                      void shareResult(nightCard(league.name, night));
+                    }}
                   >
                     Compartir la noche
                   </button>
