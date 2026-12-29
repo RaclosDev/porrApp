@@ -50,6 +50,8 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
   const [deviceMessage, setDeviceMessage] = useState<string | null>(null);
   // Lo último que se ha pulsado en cada casilla, que es lo que se guarda, y el guardado en curso.
   const wanted = useRef<Partial<PushPreferences>>({});
+  /** Lo que tiene el servidor en las casillas tocadas: a eso se vuelve si no se puede guardar. */
+  const stored = useRef<Partial<PushPreferences>>({});
   const saves = useRef(new Map<keyof PushPreferences, Promise<void>>());
   // El permiso no avisa cuando cambia: se vuelve a leer tras pedirlo y al volver de los ajustes.
   const [, setPermissionVersion] = useState(0);
@@ -114,8 +116,9 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
       const value = Boolean(wanted.current[key]);
       try {
         await setPushPreferences({ [key]: value });
+        stored.current[key] = value;
       } catch (err) {
-        if (wanted.current[key] === value) setValue(key, !value);
+        if (wanted.current[key] === value) setValue(key, stored.current[key] ?? !value);
         toast.error(errorMessage(err, 'No se pudo guardar la preferencia'));
       }
     };
@@ -129,6 +132,7 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
 
   const toggle = async (key: keyof PushPreferences, enabled: boolean) => {
     setDeviceMessage(null);
+    stored.current[key] ??= !enabled;
     // Optimista (O1): la casilla cambia al momento y vuelve atrás si algo falla.
     setValue(key, enabled);
     // El recordatorio también va por correo: vale sin avisos en este dispositivo. Y en la app, dar el
