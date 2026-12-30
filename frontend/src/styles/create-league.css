@@ -233,8 +233,15 @@
     border: 0;
   }
 
-  .create-league-group + .create-league-group {
+  :is(.create-league-group, .create-league-hint, .create-league-options) + .create-league-group {
     margin-top: 18px;
+  }
+
+  .match-picker-search + .create-league-group,
+  .tabs + [role='tabpanel'] > .create-league-group:first-child,
+  .create-league-fieldset > .create-league-hint,
+  .match-picker-search ~ .create-league-options {
+    margin-top: 14px;
   }
 
   .create-league-section {
@@ -407,6 +414,21 @@
     font-size: 0.9375rem;
   }
 
+  /* Fútbol: con el país y el torneo debajo del nombre, una por fila; dos en cuanto caben sin partirse. */
+  .create-league-options.is-football {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  }
+
+  .create-league-options.is-football .create-league-option {
+    align-items: center;
+    min-height: 56px;
+    padding-block: 9px;
+  }
+
+  .create-league-options.is-football .create-league-option-body {
+    gap: 0;
+  }
+
   .create-league-options.is-row {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
     margin-bottom: 12px;
@@ -515,6 +537,12 @@
   :root[data-theme='light'] .create-league-option-mark img.is-dark,
   :root:not([data-theme='light']) .create-league-option-mark img.is-light {
     display: none;
+  }
+
+  :root:not([data-theme='light']) .create-league-option-mark.has-plate {
+    padding: 2px;
+    border-radius: 6px;
+    background: #fff;
   }
 
   .create-league-option-body {

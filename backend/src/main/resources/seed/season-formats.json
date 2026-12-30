@@ -97,6 +97,18 @@
       ]
     }
   ],
+  "conmebol.sudamericana": [
+    {
+      "from": 2023,
+      "seasonPool": true,
+      "games": 6,
+      "zones": [
+        {"key": "direct", "label": "Octavos de final", "from": 1, "to": 1, "tone": "top"},
+        {"key": "playoff", "label": "Repesca de octavos", "from": 2, "to": 2, "tone": "middle"},
+        {"key": "out", "label": "Eliminado", "from": 3, "to": 4, "tone": "bottom"}
+      ]
+    }
+  ],
   "esp.1": [
     {
       "from": 2000,

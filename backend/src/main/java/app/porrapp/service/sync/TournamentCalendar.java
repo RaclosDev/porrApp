@@ -124,7 +124,8 @@ final class TournamentCalendar {
                 && status.normalized() != MatchStatusNormalized.ABANDONED) {
             tournament.pending = true;
         }
-        if (status.finished() && "final".equals(EventRounds.fromSlug(event.path("season").path("slug").asText("")))
+        String round = EventRounds.fromSlug(event.path("season").path("slug").asText(""));
+        if (status.finished() && ("final".equals(round) || EventRounds.GRAND_FINAL.equals(round))
                 && (tournament.finalPlayed == null || date.isAfter(tournament.finalPlayed))) {
             tournament.finalPlayed = date;
         }

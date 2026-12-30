@@ -1,5 +1,6 @@
 package app.porrapp.sports;
 
+import app.porrapp.model.FootballCatalog;
 import app.porrapp.model.ShortTournament;
 import app.porrapp.util.BoundedHttp;
 import tools.jackson.databind.JsonNode;
@@ -53,11 +54,7 @@ public class EspnSportsDataProvider implements SportsDataProvider {
     /** Competiciones de ESPN que no son de fútbol, con su ruta en la API («deporte/liga»). */
     private static final Map<String, String> OTHER_SPORT_PATHS = Map.of(NflSchedule.EXTERNAL_ID, NflSchedule.ESPN_PATH);
 
-    private static final Set<String> KNOWN_SLUGS = Set.of(
-            "esp.1", "esp.2", "esp.copa_del_rey", "uefa.champions", "uefa.europa",
-            "uefa.europa.conf", "eng.1", "ita.1", "ger.1", "fra.1", "fifa.world", "uefa.euro",
-            "conmebol.libertadores", "mex.1", "usa.1", "por.1", "ned.1"
-    );
+    private static final Set<String> KNOWN_SLUGS = FootballCatalog.externalIds();
 
     @Override
     public String getProviderName() {

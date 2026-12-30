@@ -141,6 +141,8 @@ export const pichichiApplies = (draft: LeagueDraft, ctx: DraftContext) =>
   !draft.custom &&
   draft.sport === 'FOOTBALL' &&
   selectedCompetition(draft, ctx) != null &&
+  // De algunas ligas de América no se publican los goleadores.
+  selectedCompetition(draft, ctx)?.football?.scorers !== false &&
   draft.poolFormat != null &&
   (draft.poolFormat === 'MATCH_DAY'
     ? !isMultiCompetition(draft.matches)

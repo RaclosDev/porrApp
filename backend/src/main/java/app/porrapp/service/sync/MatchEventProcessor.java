@@ -192,8 +192,9 @@ public class MatchEventProcessor {
         MatchMetadata meta = event.meta();
         boolean updated = meta.groupName() != null
                 && setIfChanged(match.getGroupName(), meta.groupName(), match::setGroupName);
-        // La ronda "group" es la de por defecto: nunca sobrescribe una ronda ya asignada.
-        if (meta.round() != null && !"group".equals(meta.round())) {
+        // La ronda "group" es la de por defecto: nunca sobrescribe una ronda ya asignada. Tampoco se pisa la fecha de
+        // unos cuadrangulares, que el proveedor puede dar como semifinales.
+        if (meta.round() != null && !"group".equals(meta.round()) && !EventRounds.isGroupPhase(match.getRound())) {
             updated |= setIfChanged(match.getRound(), meta.round(), match::setRound);
         }
         // ESPN no da el número de jornada de las ligas: un partido nuevo hereda la numeración existente.

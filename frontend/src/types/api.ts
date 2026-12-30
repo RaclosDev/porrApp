@@ -109,6 +109,20 @@ export interface Competition {
   seasonPool?: { standingsCloseAt: string | null } | null;
   /** Torneo corto que se juega («Clausura 2027»); null si su temporada no se parte en torneos. */
   tournament?: string | null;
+  /** Dónde se juega y de qué clase es una competición de fútbol; null en otros deportes. */
+  football?: FootballInfo | null;
+}
+
+/** Zonas en las que se reparten las competiciones de fútbol al crear una liga. */
+export type FootballRegion = 'EUROPE' | 'SOUTH_AMERICA' | 'NORTH_CENTRAL_AMERICA';
+
+export interface FootballInfo {
+  /** País («México») o continente de una copa; null en los torneos de selecciones, que no son de ninguna zona. */
+  country: string | null;
+  region: FootballRegion | null;
+  cup: boolean;
+  /** Si se conocen sus goleadores: sin ellos no hay pichichi. */
+  scorers: boolean;
 }
 
 export interface Match {

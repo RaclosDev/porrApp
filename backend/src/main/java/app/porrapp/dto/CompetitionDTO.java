@@ -1,6 +1,7 @@
 package app.porrapp.dto;
 
 import app.porrapp.model.Competition;
+import app.porrapp.model.FootballCatalog;
 import app.porrapp.model.PoolFormat;
 import app.porrapp.model.Sport;
 import app.porrapp.sports.TennisTournaments;
@@ -16,7 +17,7 @@ import java.util.Map;
  * @param externalId id en el proveedor deportivo (ej. "esp.1", "fifa.world")
  * @param formatType "LEAGUE" o "TOURNAMENT"
  * @param sport      deporte, para agruparlas al crear una liga
- * @param finished   ya se han jugado todos sus partidos importados: no queda nada que pronosticar
+ * @param finished   no queda nada que pronosticar: ya se ha jugado todo o su calendario aún no se ha publicado
  * @param groupStage si tiene fase de grupos; null mientras no haya partidos importados
  * @param knockoutDraw sus eliminatorias se sortean ronda a ronda (Champions, Copa del Rey…): se pueden
  *                     pronosticar como «Solo eliminatorias», ronda a ronda
@@ -29,12 +30,13 @@ import java.util.Map;
  *                        Vacío si se puede crear en cualquier momento
  * @param seasonPool si se puede jugar como temporada completa (zonas, jornadas y eliminatorias); null si no
  * @param tournament torneo corto que se juega («Clausura 2027»); null si su temporada no se parte en torneos
+ * @param football   país, zona y clase de una competición de fútbol; null en los demás deportes
  */
 public record CompetitionDTO(Long id, String name, String externalId, String formatType, Sport sport,
                              boolean finished, Boolean groupStage, boolean knockoutDraw, boolean groupTournament,
                              TournamentRoundsDTO tournamentRounds, TennisInfo tennis,
                              Map<PoolFormat, Instant> bracketClosesAt, SeasonPool seasonPool,
-                            String tournament) {
+                            String tournament, FootballCatalog.Entry football) {
 
     /**
      * Temporada completa de la competición.
@@ -87,10 +89,14 @@ public record CompetitionDTO(Long id, String name, String externalId, String for
                         ref.tournament().level().name(), ref.draw().name(), ref.setsToWin(),
                         dates == null ? null : dates.start(), dates == null ? null : dates.end()))
                 .orElse(null);
+        FootballCatalog.Entry football = competition.getOwnerLeague() == null
+                ? FootballCatalog.of(competition.getExternalId()) : null;
         boolean finished = tennis != null && dates != null
                 ? dates.end().isBefore(now) && calendar.unfinished() == 0
                 // La NBA vuelve cada año: con los últimos playoffs ya jugados se espera a los siguientes.
-                : imported && calendar.unfinished() == 0 && !competition.playsSeries();
+                : imported ? calendar.unfinished() == 0 && !competition.playsSeries()
+                // En América el calendario sale tarde: hasta entonces no hay nada que predecir.
+                : football != null && football.gradual();
         return new CompetitionDTO(competition.getId(), competition.getName(),
                 competition.getExternalId(), competition.getFormatType(),
                 competition.sport(),
@@ -99,6 +105,6 @@ public record CompetitionDTO(Long id, String name, String externalId, String for
                 competition.drawsKnockoutRounds(), competition.isGroupTournament(),
                 TournamentRoundsDTO.of(competition), tennis,
                 bracketClosesAt == null ? Map.of() : Map.copyOf(bracketClosesAt), seasonPool,
-                competition.shortTournament() == null ? null : competition.shortTournament().label());
+                competition.shortTournament() == null ? null : competition.shortTournament().label(), football);
     }
 }

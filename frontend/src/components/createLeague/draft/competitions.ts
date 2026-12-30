@@ -60,7 +60,7 @@ export function sportChoices(ctx: DraftContext): SportChoice[] {
 
 /** Por qué no se puede crear una liga sobre esta competición, o null si se puede. */
 export const competitionUnavailableReason = (competition: Competition) =>
-  competition.finished ? 'Ya ha terminado.' : null;
+  competition.finished ? 'Ahora no tiene partidos.' : null;
 
 export const competitionsOfSport = (ctx: DraftContext, sport: SportChoice | null) =>
   openCompetitions(ctx).filter((item) => competitionSport(item) === sport);

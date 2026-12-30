@@ -91,9 +91,11 @@ public class CompetitionImportService {
             ImportSnapshot snapshot = downloadImport(competitionId);
             checkImportCancellation();
             // Lo descargado es de la temporada que el proveedor da por vigente: se guarda en su fila.
-            Competition competition = enterSeason(snapshot);
+            TournamentCalendar.Current tournament = currentTournament(snapshot);
+            Competition competition = enterSeason(snapshot, tournament);
+            List<JsonNode> events = eventsOf(snapshot, tournament, competition);
             ImportCommit committed = new TransactionTemplate(transactionManager)
-                    .execute(status -> applyImport(snapshot, competition));
+                    .execute(status -> applyImport(snapshot, events, competition));
             if (committed == null) throw new IllegalStateException("La importación no confirmó sus datos");
             eventTeams.invalidateCache();
             // ESPN no numera las jornadas de liga: sin esto cada día con partidos sería una jornada.
@@ -124,15 +126,24 @@ public class CompetitionImportService {
     }
 
     /** En las ligas que parten el año (Apertura y Clausura), la temporada es el torneo que toca. */
-    private Competition enterSeason(ImportSnapshot snapshot) {
+    private Competition enterSeason(ImportSnapshot snapshot, TournamentCalendar.Current tournament) {
+        return tournament == null ? enterSeason(snapshot.competition(), snapshot.season())
+                : enterSeason(snapshot.competition(), tournament.season(), tournament.eventIds());
+    }
+
+    private static TournamentCalendar.Current currentTournament(ImportSnapshot snapshot) {
         Competition competition = snapshot.competition();
         CompetitionSeasonService.Season season = snapshot.season();
-        TournamentCalendar.Current tournament = "LEAGUE".equalsIgnoreCase(competition.getFormatType())
+        return "LEAGUE".equalsIgnoreCase(competition.getFormatType())
                 ? TournamentCalendar.current(snapshot.events(), competition.getSeason(),
                         season == null ? null : season.end(), Instant.now())
                 : null;
-        return tournament == null ? enterSeason(competition, season)
-                : enterSeason(competition, tournament.season(), tournament.eventIds());
+    }
+
+    /** Los partidos de su torneo: las finales sin nombre de torneo de uno anterior no son de la temporada nueva. */
+    private static List<JsonNode> eventsOf(ImportSnapshot snapshot, TournamentCalendar.Current tournament, Competition competition) {
+        if (tournament == null || !tournament.season().label().equals(competition.getSeason())) return snapshot.events();
+        return snapshot.events().stream().filter(event -> tournament.eventIds().contains(event.path("id").asText())).toList();
     }
 
     private Competition enterSeason(Competition competition, CompetitionSeasonService.Season season, Set<String> eventIds) {
@@ -273,7 +284,7 @@ public class CompetitionImportService {
         }
     }
 
-    private ImportCommit applyImport(ImportSnapshot snapshot, Competition target) {
+    private ImportCommit applyImport(ImportSnapshot snapshot, List<JsonNode> events, Competition target) {
         checkImportCancellation();
         Competition competition = competitionRepository.findById(target.getId()).orElseThrow();
         if (!Objects.equals(competition.getExternalId(), snapshot.competition().getExternalId())
@@ -283,10 +294,12 @@ public class CompetitionImportService {
         Map<String, Team> teams = eventTeams.freshCache();
         int importedTeams = eventTeams.importAll(snapshot.teams(), teams, competition);
         SyncBatch batch = new SyncBatch(competition, true);
-        for (JsonNode event : snapshot.events()) {
+        for (JsonNode event : events) {
             checkImportCancellation();
             matchEventProcessor.process(event, teams, batch);
         }
+        // Antes de dar ganador a los cruces: un empate en unos cuadrangulares es un empate.
+        if ("LEAGUE".equalsIgnoreCase(competition.getFormatType())) officialMatchdayService.labelGroupPhases(competition);
         matchEventProcessor.resolveQualifiers(batch);
         if (batch.resultsChanged()) {
             if (GroupTournamentTables.applies(competition)) {

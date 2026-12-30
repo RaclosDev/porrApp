@@ -1,11 +1,15 @@
+import type { Competition } from '../../types/api';
 import Field from '../Field';
 import {
   allowsCustomCompetition,
+  competitionSport,
   competitionsOfSport,
   competitionUnavailableReason,
 } from './draft/competitions';
+import { competitionDetail } from './draft/footballRegions';
 import { CUSTOM_NAME_MAX, errorId, FIELD_IDS } from './draft/validation';
 import CompetitionMark from './CompetitionMark';
+import FootballCompetitions from './FootballCompetitions';
 import { FieldError, OptionCard } from './parts';
 import { SportArt } from './SportArt';
 import TennisTournamentPicker from './TennisTournamentPicker';
@@ -14,8 +18,8 @@ import type { StepProps } from './useLeagueDraft';
 const NAME = 'cl-competition';
 
 /**
- * Paso 2: sobre qué se juega. Las oficiales del deporte elegido se agrupan por tipo; la personalizada,
- * aparte. Con «otro deporte» solo hay personalizada: se pide su nombre.
+ * Paso 2: sobre qué se juega. Las oficiales del deporte elegido se agrupan por tipo (las de fútbol, por zonas del
+ * mundo); la personalizada, aparte. Con «otro deporte» solo hay personalizada: se pide su nombre.
  */
 export default function CompetitionStep({ draft, update, pick, errors, ctx }: StepProps) {
   const official = competitionsOfSport(ctx, draft.sport);
@@ -47,6 +51,21 @@ export default function CompetitionStep({ draft, update, pick, errors, ctx }: St
   // Con un solo grupo y sin competición propia (la F1, la UFC), su título sobra.
   const showTitles = groups.length > 1 || allowsCustomCompetition(draft.sport);
 
+  const card = (competition: Competition) => (
+    <OptionCard
+      key={competition.id}
+      name={NAME}
+      value={String(competition.id)}
+      checked={!draft.custom && draft.competitionId === competition.id}
+      onChange={() => update({ custom: false, competitionId: competition.id })}
+      onTap={pick && (() => pick({ custom: false, competitionId: competition.id }))}
+      title={competition.name}
+      description={competitionDetail(competition)}
+      icon={<CompetitionMark competition={competition} />}
+      disabledReason={competitionUnavailableReason(competition)}
+    />
+  );
+
   const nameField = (
     <Field id={FIELD_IDS.customName} label="Nombre de la competición" error={errors.customName}>
       {(control) => (
@@ -77,27 +96,20 @@ export default function CompetitionStep({ draft, update, pick, errors, ctx }: St
         aria-describedby={errors.competition ? errorId(FIELD_IDS.competition) : undefined}
       >
         <legend className="sr-only">Competición</legend>
-        {groups.map((group) => (
-          <div key={group.id} className="create-league-group">
-            {showTitles && <h3 className="create-league-section-title">{group.title}</h3>}
-            <div className="create-league-options is-two">
-              {group.items.map((competition) => (
-                <OptionCard
-                  key={competition.id}
-                  name={NAME}
-                  value={String(competition.id)}
-                  checked={!draft.custom && draft.competitionId === competition.id}
-                  onChange={() => update({ custom: false, competitionId: competition.id })}
-                  onTap={pick && (() => pick({ custom: false, competitionId: competition.id }))}
-                  title={competition.name}
-                  description={competition.tournament}
-                  icon={<CompetitionMark competition={competition} />}
-                  disabledReason={competitionUnavailableReason(competition)}
-                />
-              ))}
+        {draft.sport === 'FOOTBALL' ? (
+          <FootballCompetitions
+            competitions={ctx.competitions.filter((item) => competitionSport(item) === 'FOOTBALL')}
+            selectedId={draft.competitionId}
+            renderCard={card}
+          />
+        ) : (
+          groups.map((group) => (
+            <div key={group.id} className="create-league-group">
+              {showTitles && <h3 className="create-league-section-title">{group.title}</h3>}
+              <div className="create-league-options is-two">{group.items.map(card)}</div>
             </div>
-          </div>
-        ))}
+          ))
+        )}
         {allowsCustomCompetition(draft.sport) && (
           <div className="create-league-group">
             <h3 className="create-league-section-title">Tu propia competición</h3>

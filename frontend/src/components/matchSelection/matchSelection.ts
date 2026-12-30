@@ -101,11 +101,16 @@ export function addableCompetitions(
   current: number[],
 ): Competition[] {
   const primary = competitions.find((item) => item.id === primaryId);
-  return competitions.filter(
-    (item) =>
-      item.id !== primaryId &&
-      (current.includes(item.id) || (!item.finished && item.sport === primary?.sport)),
-  );
+  // Las de su zona, primero: son las que se suelen juntar.
+  const far = (item: Competition) =>
+    Number(item.football?.region !== primary?.football?.region && !current.includes(item.id));
+  return competitions
+    .filter(
+      (item) =>
+        item.id !== primaryId &&
+        (current.includes(item.id) || (!item.finished && item.sport === primary?.sport)),
+    )
+    .sort((a, b) => far(a) - far(b));
 }
 
 /** Competiciones de la liga según la selección: las elegidas o solo la principal. */

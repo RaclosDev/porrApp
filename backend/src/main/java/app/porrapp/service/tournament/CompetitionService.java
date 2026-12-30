@@ -4,6 +4,7 @@ import app.porrapp.exception.BusinessException;
 import app.porrapp.dto.CompetitionDTO;
 import app.porrapp.dto.LeagueStandingDTO;
 import app.porrapp.model.Competition;
+import app.porrapp.model.FootballCatalog;
 import app.porrapp.model.ShortTournament;
 import app.porrapp.model.Sport;
 import app.porrapp.model.Match;
@@ -56,7 +57,7 @@ public class CompetitionService {
     }
 
     /**
-     * Competiciones con proveedor externo, ordenadas por nombre, con lo que se sabe de su calendario. Las
+     * Competiciones con proveedor externo, las de fútbol en el orden de su catálogo y el resto por nombre, con lo que se sabe de su calendario. Las
      * que no tienen id externo no se pueden sincronizar y dejarían a la liga sin equipos ni partidos. Las
      * temporadas archivadas no se ofrecen: de cada competición solo sale la vigente.
      */
@@ -69,7 +70,8 @@ public class CompetitionService {
         Instant now = Instant.now();
         List<Competition> syncable = competitionRepository.findAll().stream()
                 .filter(c -> c.getExternalId() != null && !c.getExternalId().isBlank() && !c.isArchived())
-                .sorted(Comparator.comparing(Competition::getName, String.CASE_INSENSITIVE_ORDER))
+                .sorted(Comparator.comparingInt((Competition c) -> FootballCatalog.position(c.getExternalId()))
+                        .thenComparing(Competition::getName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
         // Las fechas de cada torneo de tenis son una consulta a ESPN (en caché): se piden a la vez.
         Map<Long, java.util.Optional<CompetitionDTO.TennisDates>> tennis = syncable.parallelStream()
@@ -542,7 +544,7 @@ public class CompetitionService {
         for (Match m : matchRepository.findByCompetitionId(competitionId)) {
             if (!Boolean.TRUE.equals(m.getFinished()) || m.getHomeScore() == null || m.getAwayScore() == null) continue;
             // Las eliminatorias que siguen a la fase de liga (Champions…) no suman en su tabla.
-            if (EventRounds.isKnockout(m.getRound())) continue;
+            if (EventRounds.isKnockout(m.getRound()) || EventRounds.isGroupPhase(m.getRound())) continue;
             LeagueStandingDTO home = row(table, m.getHomeTeam() != null ? m.getHomeTeam().getName() : "Local",
                     m.getHomeTeam() != null ? m.getHomeTeam().getLogoUrl() : null);
             LeagueStandingDTO away = row(table, m.getAwayTeam() != null ? m.getAwayTeam().getName() : "Visitante",

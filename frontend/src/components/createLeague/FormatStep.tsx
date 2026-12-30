@@ -14,6 +14,7 @@ import { formatMatchDate } from '../../utils/matchday';
 import { useSelectableCalendar } from '../matchSelection/useSelectableCalendar';
 import CalendarImportNotice from '../matchSelection/CalendarImportNotice';
 import { EVENT_SERIES_LABELS } from './draft/competitions';
+import { competitionDetail } from './draft/footballRegions';
 import { formatCopy } from './draft/formatCopy';
 import { formatsOffered, formatUnavailableReason } from './draft/formats';
 import { isFightNights, matchSelectionApplies } from './draft/leagueDraft';
@@ -54,7 +55,11 @@ function MatchesSection({ draft, update, errors, ctx }: StepProps) {
             value={draft.matches}
             onChange={(matches) => update({ matches })}
             primaryCompetition={primary && { id: primary.id, name: primary.name }}
-            otherCompetitions={others.map((item) => ({ id: item.id, name: item.name }))}
+            otherCompetitions={others.map((item) => ({
+              id: item.id,
+              name: item.name,
+              detail: competitionDetail(item),
+            }))}
             loadingCalendar={calendar.isPlaceholderData}
             fieldId={FIELD_IDS.matches}
             errorId={errors.matches ? errorId(FIELD_IDS.matches) : undefined}
