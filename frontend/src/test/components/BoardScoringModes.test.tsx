@@ -157,8 +157,8 @@ describe('maneras nuevas de apuntar una partida', () => {
     type('Bazas que hace Bea', '1');
     type('Bazas que pide Carlos', '0');
     type('Bazas que hace Carlos', '0');
-    expect(screen.getByText('+20 esta ronda')).toBeInTheDocument();
-    expect(screen.getByText('-10 esta ronda')).toBeInTheDocument();
+    expect(screen.getByText('+20')).toBeInTheDocument();
+    expect(screen.getByText('-10')).toBeInTheDocument();
     fireEvent.click(save);
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     expect(sentValues(sheet)).toEqual([

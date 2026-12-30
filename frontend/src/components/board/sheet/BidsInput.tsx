@@ -2,7 +2,7 @@ import type { BoardSide } from '../../../services/endpoints/board';
 import { bidPoints, correctionTitle, signed } from '../boardFormat';
 import EntryButtons from './EntryButtons';
 import KeptDraft from './KeptDraft';
-import SideFaces from './SideFaces';
+import PadSeat from './PadSeat';
 import WrongCell from './WrongCell';
 import { useEntryDraft } from './draft';
 import { FROM_ZERO, parseUpTo, sendEntry, useCells } from './entryValues';
@@ -40,45 +40,34 @@ export default function BidsInput(props: EntryInputProps) {
   if (draft.hidden) return null;
   return (
     <section className="board-input" aria-label="Apuntar">
-      <p className="board-round-title">
+      <p className={editing ? 'board-round-title' : 'sr-only'}>
         {editing ? correctionTitle(match, editing) : `Ronda ${late.next}`}
       </p>
-      {/* Las cabeceras son solo para la vista: cada casilla ya dice de quién es y qué pide. */}
-      <p className="board-bid-head" aria-hidden="true">
-        <span>Pide</span>
-        <span>Hace</span>
-      </p>
-      <ul className="board-points-list board-bids">
+      <ul className="board-pad is-rows">
         {match.sides.map((side) => {
           const result = round(side);
           return (
-            <li key={side.id}>
-              <span className="board-points-name">
-                <SideFaces side={side} size={32} />
-                <span>
-                  <span className="board-points-who">{label(side)}</span>
-                  <span
-                    className={`board-score-sub${result && result.points < 0 ? ' is-miss' : ''}`}
-                  >
-                    {result ? `${signed(result.points)} esta ronda` : ''}
-                  </span>
-                </span>
-              </span>
-              <span className="board-bid-fields">
+            <PadSeat key={side.id} match={match} side={side} label={label(side)} live={!editing}>
+              <span className="board-pad-pair">
                 {(['bid', 'made'] as const).map((key) => (
-                  <input
-                    key={key}
-                    className="glass-input board-small-input"
-                    inputMode="numeric"
-                    aria-label={`Bazas que ${key === 'bid' ? 'pide' : 'hace'} ${label(side)}`}
-                    value={cells.text(side.id, key)}
-                    placeholder="0"
-                    readOnly={closed}
-                    onChange={(event) => cells.set(side.id, key, event.target.value)}
-                  />
+                  <label key={key}>
+                    <span>{key === 'bid' ? 'Pide' : 'Hace'}</span>
+                    <input
+                      className="board-pad-input"
+                      inputMode="numeric"
+                      aria-label={`Bazas que ${key === 'bid' ? 'pide' : 'hace'} ${label(side)}`}
+                      value={cells.text(side.id, key)}
+                      placeholder="0"
+                      readOnly={closed}
+                      onChange={(event) => cells.set(side.id, key, event.target.value)}
+                    />
+                  </label>
                 ))}
               </span>
-            </li>
+              <span className={`board-pad-round${result && result.points < 0 ? ' is-miss' : ''}`}>
+                {result ? signed(result.points) : ''}
+              </span>
+            </PadSeat>
           );
         })}
       </ul>

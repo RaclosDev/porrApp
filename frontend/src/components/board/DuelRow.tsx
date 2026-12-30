@@ -8,7 +8,8 @@ import { sideName } from './boardFormat';
 export default function DuelRow({
   match,
   names,
-  live = 'En juego',
+  // Emparejada y sin un solo apunte, todavía no se está jugando.
+  live = match.entries > 0 ? 'En juego' : 'Por jugar',
 }: {
   match: BoardMatchSummary;
   names: Map<number, string>;

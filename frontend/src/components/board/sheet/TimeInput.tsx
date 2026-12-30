@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { correctionTitle } from '../boardFormat';
 import KeptDraft from './KeptDraft';
 import EntryButtons from './EntryButtons';
-import SideFaces from './SideFaces';
+import PadSeat from './PadSeat';
 import WrongCell from './WrongCell';
 import { keptEntry, useEntryDraft } from './draft';
 import { FROM_ZERO, parseUpTo, savedValue, sendEntry } from './entryValues';
@@ -60,18 +60,15 @@ export default function TimeInput(props: EntryInputProps) {
       <p className="board-round-title">
         {editing && (!closed || onDone) ? correctionTitle(match, editing) : 'Tiempo de cada uno'}
       </p>
-      <ul className="board-points-list">
+      <ul className="board-pad is-wide">
         {match.sides.map((side) => (
-          <li key={side.id}>
-            <span className="board-points-name">
-              <SideFaces side={side} size={32} />
-              <span>{label(side)}</span>
-            </span>
-            <span className="board-bid-fields">
+          <PadSeat key={side.id} match={match} side={side} label={label(side)} live={!onDone}>
+            <span className="board-pad-pair">
               {(['m', 's'] as const).map((part) => (
                 <label key={part}>
+                  <span>{part === 'm' ? 'min' : 's'}</span>
                   <input
-                    className="glass-input board-small-input"
+                    className="board-pad-input"
                     inputMode="numeric"
                     aria-label={`${part === 'm' ? 'Minutos' : 'Segundos'} de ${label(side)}`}
                     value={times[side.id]?.[part] ?? ''}
@@ -79,11 +76,10 @@ export default function TimeInput(props: EntryInputProps) {
                     readOnly={closed}
                     onChange={(event) => setTime(side.id, part, event.target.value)}
                   />
-                  <span>{part === 'm' ? 'min' : 's'}</span>
                 </label>
               ))}
             </span>
-          </li>
+          </PadSeat>
         ))}
       </ul>
       <WrongCell text={wrong} allowed={FROM_ZERO} />

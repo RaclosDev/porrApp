@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { UserPlus } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { boardNew, boardTournamentLink } from './boardRoutes';
 import { Link, useNavigate } from 'react-router-dom';
 import type { useBoardLeague } from '../../hooks/useBoardLeague';
@@ -10,8 +11,12 @@ import {
   type BoardLeague,
   type TournamentFormat,
 } from '../../services/endpoints/board';
-import { RosterAvatar } from '../RosterFaces';
-import GameArt from './GameArt';
+import AnimatedNumber from '../AnimatedNumber';
+import BoardFelt from './BoardFelt';
+import GameStrip from './GameStrip';
+import PlayersSheet from './PlayersSheet';
+import TableSeats from './TableSeats';
+import { nameMap } from './boardFormat';
 import { forgetSetup, readSetup, useKeepSetup } from './keptSetup';
 import { chooseWithArrows } from './radioKeys';
 
@@ -20,6 +25,8 @@ const FORMATS: { value: TournamentFormat; label: string; hint: string }[] = [
   { value: 'LEAGUE', label: 'Liguilla', hint: 'Todos contra todos.' },
   { value: 'KNOCKOUT', label: 'Eliminatoria', hint: 'Quien pierde, fuera.' },
 ];
+
+const MIN_PLAYERS = 3;
 
 /** Lo elegido, que se conserva si se sale sin empezarlo. */
 interface Setup {
@@ -41,6 +48,8 @@ export default function NewTournament({
   const [format, setFormat] = useState<TournamentFormat>(kept?.format ?? 'SWISS');
   const [chosenGame, setGameId] = useState<number | ''>(kept?.gameId ?? '');
   const [chosen, setPlayers] = useState<number[]>(kept?.players ?? []);
+  const [peopleOpen, setPeopleOpen] = useState(false);
+  const names = useMemo(() => nameMap(league.players), [league.players]);
   const games = league.games.filter((game) => game.sheet !== 'COOP');
   // Lo elegido puede haberse borrado mientras tanto; con un solo juego no hay nada que elegir.
   const gameId = games.some((game) => game.id === chosenGame)
@@ -91,8 +100,8 @@ export default function NewTournament({
 
   if (league.tonight?.format)
     return (
-      <section>
-        <h3 className="field-label">Hoy ya hay torneo</h3>
+      <section className="paper-panel album-sheet poker-panel">
+        <h3 className="board-round-title">Hoy ya hay torneo</h3>
         <p className="poker-note">Solo cabe uno al día.</p>
         <Link className="glass-btn primary-btn" to={boardTournamentLink(league.tonight.id)}>
           Ver el torneo
@@ -102,8 +111,8 @@ export default function NewTournament({
 
   if (games.length === 0)
     return (
-      <section>
-        <h3 className="field-label">¿A qué jugáis?</h3>
+      <section className="paper-panel album-sheet poker-panel">
+        <h3 className="board-round-title">¿A qué jugáis?</h3>
         <p className="poker-note">
           {league.games.length === 0
             ? 'La liga aún no tiene juegos.'
@@ -115,36 +124,20 @@ export default function NewTournament({
       </section>
     );
 
+  const game = games.find((item) => item.id === gameId);
+  const ready = players.length >= MIN_PLAYERS;
   return (
-    <div className="board-new">
-      <section aria-labelledby="board-cup-game">
-        <h3 id="board-cup-game" className="field-label">
-          ¿A qué jugáis?
-        </h3>
-        <div className="board-game-tiles" role="radiogroup" aria-label="Juego">
-          {games.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-checked={item.id === gameId}
-              tabIndex={item.id === (gameId || games[0].id) ? 0 : -1}
-              onKeyDown={chooseWithArrows}
-              aria-label={item.name}
-              className={`board-game-tile${item.id === gameId ? ' is-on' : ''}`}
-              onClick={() => setGameId(item.id)}
-            >
-              <GameArt name={item.name} size={56} />
-              <strong>{item.name}</strong>
-            </button>
-          ))}
-        </div>
-      </section>
-      <section aria-labelledby="board-cup-format">
-        <h3 id="board-cup-format" className="field-label">
-          ¿Cómo se juega?
-        </h3>
-        <div className="board-chips board-format-chips" role="radiogroup" aria-label="Formato">
+    <>
+      <GameStrip games={games} value={gameId} onChange={setGameId} />
+      <BoardFelt
+        game={game?.name}
+        heading={game ? `Torneo de ${game.name}` : 'Torneo'}
+        facts={[
+          { label: 'Jugadores', value: <AnimatedNumber value={players.length} /> },
+          { label: 'Mínimo', value: MIN_PLAYERS },
+        ]}
+      >
+        <div className="board-formats" role="radiogroup" aria-label="Formato">
           {FORMATS.map((item) => (
             <button
               key={item.value}
@@ -153,77 +146,55 @@ export default function NewTournament({
               aria-checked={format === item.value}
               tabIndex={format === item.value ? 0 : -1}
               onKeyDown={chooseWithArrows}
-              className={`board-chip${format === item.value ? ' is-on' : ''}`}
               onClick={() => setFormat(item.value)}
             >
               {item.label}
             </button>
           ))}
         </div>
-        <p className="poker-note">{FORMATS.find((item) => item.value === format)?.hint}</p>
-      </section>
-      <section aria-labelledby="board-cup-players">
-        <h3 id="board-cup-players" className="field-label">
-          ¿Quién juega?
-        </h3>
-        <div className="board-face-grid" role="group" aria-label="Jugadores">
-          {league.players.map((player) => (
-            <button
-              key={player.id}
-              type="button"
-              aria-pressed={players.includes(player.id)}
-              aria-label={player.name}
-              className={`board-face-toggle${players.includes(player.id) ? ' is-on' : ''}`}
-              onClick={() =>
-                setPlayers((current) =>
-                  current.includes(player.id)
-                    ? current.filter((id) => id !== player.id)
-                    : [...current, player.id],
-                )
-              }
-            >
-              <RosterAvatar playerId={player.id} name={player.name} size={48} />
-              <span>{player.name}</span>
-            </button>
-          ))}
-        </div>
-        <form
-          className="board-inline-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void newcomer.submit();
-          }}
-        >
-          <input
-            className="glass-input"
-            value={newcomer.name}
-            maxLength={40}
-            onChange={(event) => newcomer.write(event.target.value)}
-            placeholder="Alguien nuevo"
-            aria-label="Nombre de alguien nuevo"
-          />
+        <p className="board-felt-hint">{FORMATS.find((item) => item.value === format)?.hint}</p>
+        <TableSeats
+          players={players}
+          names={names}
+          onOpen={() => setPeopleOpen(true)}
+          free={!!ready}
+        />
+        {ready ? (
           <button
-            type="submit"
-            className="glass-btn create-league-small-btn"
-            disabled={(board.busy && !newcomer.pending) || !newcomer.name.trim()}
+            type="button"
+            className="glass-btn primary-btn board-start"
+            disabled={board.busy || gameId === ''}
+            onClick={() => void start()}
           >
-            Añadir
+            {gameId === '' ? 'Elige un juego' : 'Emparejar ronda 1'}
           </button>
-        </form>
-        <button
-          type="button"
-          className="glass-btn primary-btn board-start"
-          disabled={board.busy || gameId === '' || players.length < 3}
-          onClick={() => void start()}
-        >
-          Emparejar ronda 1
-        </button>
-        {(players.length < 3 || gameId === '') && (
-          <p className="poker-note">
-            {gameId === '' ? 'Elige un juego.' : 'Hacen falta al menos 3 jugadores.'}
-          </p>
+        ) : (
+          <button
+            type="button"
+            className="glass-btn primary-btn board-start"
+            aria-haspopup="dialog"
+            onClick={() => setPeopleOpen(true)}
+          >
+            <UserPlus size={22} aria-hidden="true" />
+            Añadir jugadores
+          </button>
         )}
-      </section>
-    </div>
+      </BoardFelt>
+      {peopleOpen && (
+        <PlayersSheet
+          league={league}
+          selected={players}
+          newcomer={newcomer}
+          busy={board.busy}
+          onToggle={(id) =>
+            setPlayers((current) =>
+              current.includes(id) ? current.filter((one) => one !== id) : [...current, id],
+            )
+          }
+          onClear={() => setPlayers([])}
+          onClose={() => setPeopleOpen(false)}
+        />
+      )}
+    </>
   );
 }

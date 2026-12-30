@@ -78,16 +78,6 @@
     white-space: nowrap;
   }
 
-  .board-team-names {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .board-team-names .glass-input {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-  }
-
   /* Dos caras seguidas no se tocan, tampoco en escritorio. */
   .board-home .board-night-points {
     row-gap: 0.5rem !important;

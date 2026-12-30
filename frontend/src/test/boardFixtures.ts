@@ -5,6 +5,7 @@ import type {
   BoardSheet,
   BoardRules,
 } from '../services/endpoints/board';
+import type { KeptForm, KeptForms, SheetForm } from '../components/board/sheet/sheetTypes';
 
 /** Datos de mentira de la liga de juegos, compartidos por los tests de sus pantallas. */
 const players = [
@@ -178,5 +179,17 @@ export function finished(base: BoardMatch): BoardMatch {
       leaguePoints: index === 0 ? 3 : index === 1 ? 1 : 0,
     })),
     state: { ...base.state, finished: true, reason: 'RESULT' },
+  };
+}
+
+/** Lo escrito sin enviar, como lo guarda la página de la partida, pero en memoria. */
+export function keptInMemory(): KeptForms {
+  const forms: Partial<Record<SheetForm, KeptForm>> = {};
+  return {
+    read: (form) => forms[form],
+    write: (form, text) => {
+      if (text) forms[form] = JSON.parse(text) as KeptForm;
+      else delete forms[form];
+    },
   };
 }

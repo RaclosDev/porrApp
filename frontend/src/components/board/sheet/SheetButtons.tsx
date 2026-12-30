@@ -2,31 +2,17 @@ import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import { isSingleShot, isSolo } from '../boardFormat';
 import type { SheetPartProps } from './sheetTypes';
 
-/** Lo que se puede hacer con la partida entera: terminarla, repetirla, compartirla, reabrirla o borrarla. */
+/** Lo siguiente con la partida: terminarla o, acabada, la revancha. Lo demás está en «···». */
 export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'label'>) {
-  const playing = match.status === 'PLAYING';
-  const manual = match.rules.leagueSystem === 'MANUAL' && !isSolo(match);
-  const single = isSingleShot(match.sheet, match.rules);
-  // Los bandos secretos se saben al acabar: con el resultado ya puesto (reabierta), aún se cambian.
-  // En un torneo, los emparejamientos los pone el torneo.
-  const canRegroup =
-    !match.tournamentRound &&
-    (match.entries.length === 0 || (match.rules.teams === 'FACTIONS' && single));
-  const canReopen = !playing && match.canReopen;
-  // En juego se quita desde la esquina de la mesa.
-  const canDelete = !playing && match.canDelete && !match.tournamentRound;
-  const canFinish =
-    playing &&
-    match.canEdit &&
-    match.entries.length > 0 &&
-    (!match.state.finished || single) &&
-    !manual;
-  const regroup = playing && canRegroup && match.sides.length > 1 ? actions.regroup : undefined;
-  if (playing && !canFinish && !regroup) return null;
-  // Una de un solo resultado, reabierta sin querer, se vuelve a cerrar tal como estaba.
-  return (
-    <div className={`tracker-actions board-sheet-actions${playing ? '' : ' is-done'}`}>
-      {canFinish && (
+  if (match.status === 'PLAYING') {
+    const manual = match.rules.leagueSystem === 'MANUAL' && !isSolo(match);
+    const single = isSingleShot(match.sheet, match.rules);
+    // Una de un solo resultado, reabierta sin querer, se vuelve a cerrar tal como estaba.
+    const canFinish =
+      match.canEdit && match.entries.length > 0 && (!match.state.finished || single) && !manual;
+    if (!canFinish) return null;
+    return (
+      <div className="tracker-actions board-sheet-actions">
         <button
           type="button"
           className="glass-btn"
@@ -38,72 +24,37 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
         >
           Terminar partida
         </button>
-      )}
-      {!playing && (
-        <>
-          <button
-            type="button"
-            className="glass-btn primary-btn"
-            disabled={actions.busy}
-            onClick={(event) => {
-              // El segundo toque caería en quien gana la partida nueva.
-              ignoreDoubleTap(event);
-              actions.rematch();
-            }}
-          >
-            Revancha
-          </button>
-          <button type="button" className="glass-btn" onClick={actions.newGame}>
-            Otro juego
-          </button>
-          <button
-            type="button"
-            className="glass-btn"
-            onClick={(event) => {
-              // Sin menú del sistema, el segundo toque descargaría otra vez la imagen.
-              ignoreDoubleTap(event);
-              actions.share();
-            }}
-          >
-            Compartir
-          </button>
-        </>
-      )}
-      {regroup && (
-        <button type="button" className="glass-btn" onClick={regroup}>
-          {match.rules.teams === 'FACTIONS' ? 'Cambiar bandos' : 'Cambiar equipos'}
-        </button>
-      )}
-      {(canReopen || canDelete) && (
-        <details className="board-more">
-          <summary>{canReopen ? 'Reabrir o borrar' : 'Más opciones'}</summary>
-          <div>
-            {canReopen && (
-              <button
-                type="button"
-                className="glass-btn"
-                disabled={actions.busy}
-                onClick={(event) => {
-                  ignoreDoubleTap(event);
-                  actions.reopen();
-                }}
-              >
-                Reabrir
-              </button>
-            )}
-            {canDelete && (
-              <button
-                type="button"
-                className="glass-btn danger-btn"
-                disabled={actions.busy}
-                onClick={actions.deleteMatch}
-              >
-                Borrar partida
-              </button>
-            )}
-          </div>
-        </details>
-      )}
+      </div>
+    );
+  }
+  return (
+    <div className="tracker-actions board-sheet-actions is-done">
+      <button
+        type="button"
+        className="glass-btn primary-btn"
+        disabled={actions.busy}
+        onClick={(event) => {
+          // El segundo toque caería en quien gana la partida nueva.
+          ignoreDoubleTap(event);
+          actions.rematch();
+        }}
+      >
+        Revancha
+      </button>
+      <button type="button" className="glass-btn" onClick={actions.newGame}>
+        Otro juego
+      </button>
+      <button
+        type="button"
+        className="glass-btn"
+        onClick={(event) => {
+          // Sin menú del sistema, el segundo toque descargaría otra vez la imagen.
+          ignoreDoubleTap(event);
+          actions.share();
+        }}
+      >
+        Compartir
+      </button>
     </div>
   );
 }

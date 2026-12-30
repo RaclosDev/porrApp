@@ -1,10 +1,12 @@
+import { ArrowLeftRight, Eye, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './boardExtras.css';
 import type { BoardMatch, BoardSide } from '../../services/endpoints/board';
 import { confirmAction } from '../../utils/confirmAction';
 import { celebrate } from '../../utils/celebrate';
 import { formatDay, isSingleShot, isSolo, sideName } from './boardFormat';
-import EntryInput, { isTapped } from './sheet/EntryInput';
+import MatchMenu from './MatchMenu';
+import EntryInput from './sheet/EntryInput';
 import EntryList from './sheet/EntryList';
 import FieldsPanel from './sheet/FieldsPanel';
 import MatchFelt from './sheet/MatchFelt';
@@ -136,10 +138,8 @@ export default function MatchSheet({
     newGame: () => void leave(doing.newGame),
   };
 
-  // Tocar a quien gana (o cae) se hace en el tapete, sobre su cara; lo que se escribe, en la hoja.
-  const onFelt = canNote && isTapped(match);
-  // El formulario de un solo resultado ya nombra a cada uno: el tapete no los repite. En equipo no hay filas.
-  const scoreOnFelt = !onFelt && !(canNote && single && match.sheet !== 'COOP');
+  // Se apunta en la mesa, bajo la cara de cada uno; ese formulario ya dice cómo va.
+  const onFelt = canNote;
   const input = actions && (canNote || keeps.entry) && (
     <EntryInput
       key={inputKey}
@@ -153,17 +153,54 @@ export default function MatchSheet({
     />
   );
 
+  const inCup = !!match.tournamentRound;
+  // Los bandos secretos se saben al acabar: con el resultado ya puesto (reabierta), aún se cambian.
+  // En un torneo, los emparejamientos los pone el torneo.
+  const canRegroup =
+    playing &&
+    !inCup &&
+    match.sides.length > 1 &&
+    (match.entries.length === 0 || (match.rules.teams === 'FACTIONS' && single));
+  const menu = actions && (
+    <MatchMenu
+      title={match.gameName}
+      busy={actions.busy}
+      actions={[
+        playing &&
+          !!match.watchToken && {
+            label: 'Enlace para mirar',
+            icon: <Eye size={20} aria-hidden="true" />,
+            onSelect: () => void actions.watchLink(),
+          },
+        canRegroup &&
+          !!actions.regroup && {
+            label: match.rules.teams === 'FACTIONS' ? 'Cambiar bandos' : 'Cambiar equipos',
+            icon: <ArrowLeftRight size={20} aria-hidden="true" />,
+            onSelect: actions.regroup,
+          },
+        !playing &&
+          match.canReopen && {
+            label: 'Reabrir',
+            icon: <RotateCcw size={20} aria-hidden="true" />,
+            onSelect: actions.reopen,
+          },
+        match.canDelete &&
+          !inCup && {
+            label: playing ? 'Quitar partida' : 'Borrar partida',
+            icon: <Trash2 size={20} aria-hidden="true" />,
+            onSelect: actions.deleteMatch,
+            danger: true,
+          },
+      ]}
+    />
+  );
+
   return (
     <div className={`board-sheet${playing ? '' : ' is-done'}`} hidden={hidden}>
       {playing && (
-        <MatchFelt
-          match={match}
-          watchLink={doing?.watchLink}
-          remove={match.canDelete && !match.tournamentRound ? doing?.deleteMatch : undefined}
-          busy={doing?.busy}
-        >
+        <MatchFelt match={match} menu={menu}>
           {onFelt && input}
-          {scoreOnFelt && <SheetScore match={match} names={names} label={label} />}
+          {!onFelt && <SheetScore match={match} names={names} label={label} />}
         </MatchFelt>
       )}
       <section className="paper-panel album-sheet poker-panel board-sheet-panel">
@@ -172,6 +209,7 @@ export default function MatchSheet({
             <header className="home-list-header">
               <h2>{match.gameName}</h2>
               {link}
+              {menu}
             </header>
             <p className="poker-note board-match-when">
               Partida {match.number}
@@ -179,6 +217,7 @@ export default function MatchSheet({
               {match.tournamentRound ? ` · ronda ${match.tournamentRound}` : ''}
             </p>
             <SheetResult match={match} names={names} label={label} />
+            {actions && <SheetButtons match={match} actions={actions} />}
           </>
         )}
 
@@ -262,8 +301,6 @@ export default function MatchSheet({
           />
         )}
 
-        {/* Terminada, lo siguiente es la revancha: los datos extra van detrás. */}
-        {actions && !playing && <SheetButtons match={match} actions={actions} />}
         <FieldsPanel match={match} label={label} actions={actions} onDraft={on.fields} />
         {actions && playing && <SheetButtons match={match} actions={actions} />}
       </section>

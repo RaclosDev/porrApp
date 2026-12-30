@@ -60,6 +60,7 @@ function EditGame({
   return (
     <GameEditor
       initial={{ name: opened.name, sheet: opened.sheet, rules: opened.rules }}
+      known
       submitLabel="Guardar"
       busy={board.busy}
       onSubmit={(value) =>

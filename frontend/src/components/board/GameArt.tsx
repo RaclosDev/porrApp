@@ -1,5 +1,6 @@
 import type { ReactNode, SVGProps } from 'react';
 import './boardMatch.css';
+import './boardSetup.css';
 import { gameLook, type GameDrawing } from './gameLook';
 
 const INK = '#111';

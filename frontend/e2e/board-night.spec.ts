@@ -291,8 +291,10 @@ test('una noche de chinchón: elegir juego, apuntar, terminar y verlo en el rank
   await expect(page.getByRole('radio', { name: 'Chinchón' })).toBeChecked();
 
   // Ana sale marcada; se añaden Bea y Carlos y se empieza.
+  await page.getByRole('button', { name: 'Añadir jugadores' }).click();
   await page.getByRole('button', { name: 'Bea' }).click();
   await page.getByRole('button', { name: 'Carlos' }).click();
+  await page.getByRole('button', { name: /^Listo/ }).click();
   await page.getByRole('button', { name: 'Empezar' }).click();
   await expect(page).toHaveURL(/\/partida\?m=501$/);
 
@@ -302,6 +304,8 @@ test('una noche de chinchón: elegir juego, apuntar, terminar y verlo en el rank
   await expect(page.getByLabel('Puntos de Bea')).toBeFocused();
   await page.getByLabel('Puntos de Bea').fill('25');
   await page.getByLabel('Puntos de Carlos').fill('4');
+  // El robot llega antes de 400 ms al sitio donde estaba «Empezar»: contaría como doble toque.
+  await page.waitForTimeout(450);
   await page.getByRole('button', { name: 'Apuntar' }).click();
   await expect(page.getByLabel('Carlos: 4')).toBeVisible();
   await page.getByLabel('Puntos de Ana').fill('3');

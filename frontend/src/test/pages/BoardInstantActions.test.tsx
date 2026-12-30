@@ -161,6 +161,7 @@ describe('borrar un juego', () => {
 describe('quitar una partida', () => {
   const open = async () => {
     show('/partida?m=501');
+    fireEvent.click(await screen.findByRole('button', { name: 'Más opciones' }));
     return screen.findByRole('button', { name: 'Quitar partida' });
   };
 
@@ -179,7 +180,7 @@ describe('quitar una partida', () => {
     await tap(await open());
     await screen.findByRole('heading', { name: 'Los viernes' });
     await reject(500, 'Error del servidor');
-    expect(await screen.findByRole('button', { name: 'Quitar partida' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Más opciones' })).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledWith('Error del servidor');
     expect(client.getQueryData<BoardLeague>(queryKeys.tracker('9'))?.tonight?.matches).toHaveLength(
       1,
@@ -190,7 +191,7 @@ describe('quitar una partida', () => {
     vi.mocked(confirmAction).mockResolvedValueOnce(false);
     await tap(await open());
     await waitFor(() => expect(confirmAction).toHaveBeenCalled());
-    expect(screen.getByRole('button', { name: 'Quitar partida' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Más opciones' })).toBeInTheDocument();
     expect(deletes).toHaveLength(0);
   });
 });
@@ -308,6 +309,8 @@ describe('hoja con la red a medias o con otro móvil', () => {
     async (_, name) => {
       if (name === 'Reabrir') sheet = finished(sheet);
       show('/partida?m=501');
+      if (name === 'Reabrir')
+        fireEvent.click(await screen.findByRole('button', { name: 'Más opciones' }));
       const button = await screen.findByRole('button', { name });
       const others = [
         queryKeys.boardTournament('9', '1'),

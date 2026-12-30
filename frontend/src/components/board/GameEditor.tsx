@@ -1,6 +1,6 @@
-import { Plus } from 'lucide-react';
+import { ChevronDown, Plus } from 'lucide-react';
 import SelectMenu from '../SelectMenu';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState } from 'react';
 import type {
   BoardField,
   BoardRules,
@@ -19,6 +19,7 @@ import {
 } from './boardFormat';
 import { parseWhole } from './sheet/entryValues';
 import Field from '../Field';
+import StepField from './StepField';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { confirmAction } from '../../utils/confirmAction';
 import { leaveDialog, useUnsavedChanges } from '../../utils/unsavedChanges';
@@ -33,6 +34,8 @@ interface Props {
   initial: GameDraftValue;
   submitLabel: string;
   busy: boolean;
+  /** Un juego que la liga ya tiene: sus reglas primero, y se sale cerrando la hoja. */
+  known?: boolean;
   onSubmit: (value: GameDraftValue) => void;
   onCancel: () => void;
 }
@@ -70,6 +73,13 @@ const BID_FIELDS: BoardField[] = [
 const NUMBERS = ['target', 'rounds', 'setPoints', 'start'] as const;
 type NumberKey = (typeof NUMBERS)[number];
 
+const STEP_NAMES: Record<NumberKey, string> = {
+  target: 'la meta',
+  rounds: 'las rondas',
+  setPoints: 'los puntos del juego',
+  start: 'la salida',
+};
+
 /** En bazas y categorías, los contadores por ronda los pone la propia manera de apuntar. */
 const ownsRoundsIn = (mode: BoardRules['mode']) => mode === 'BIDS' || mode === 'CATEGORIES';
 
@@ -92,7 +102,14 @@ const listOf = (text: string) =>
  * Cómo se apunta un juego: nombre, manera de apuntar, reglas (quién gana, objetivo, rondas, parejas),
  * puntos de liga y datos extra. Todo salvo el nombre y la manera de apuntar es opcional.
  */
-export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCancel }: Props) {
+export default function GameEditor({
+  initial,
+  submitLabel,
+  busy,
+  known = false,
+  onSubmit,
+  onCancel,
+}: Props) {
   const [name, setName] = useState(initial.name);
   const [formId, setFormId] = useState(() => formOf(initial.sheet, initial.rules).id);
   // Sin los contadores de esa manera de apuntar: al guardar se ponen, y al cambiar a otra no se quedan.
@@ -274,17 +291,14 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
   };
 
   const numberProps = (key: NumberKey) => ({
-    className: 'glass-input',
-    inputMode: 'numeric' as const,
+    name: STEP_NAMES[key],
     value: texts[key],
-    onChange: (event: ChangeEvent<HTMLInputElement>) =>
-      setTexts((current) => ({ ...current, [key]: event.target.value })),
+    onChange: (value: string) => setTexts((current) => ({ ...current, [key]: value })),
+    error: Number.isNaN(number(key)) && 'Solo números enteros, desde 1',
   });
-  const numberError = (key: NumberKey) =>
-    Number.isNaN(number(key)) && 'Solo números enteros, desde 1';
 
-  return (
-    <div className="board-editor">
+  const identity = (
+    <>
       <Field label="Nombre">
         <input
           className="glass-input"
@@ -308,7 +322,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
               <span className="board-sheet-name">{form.label}</span>
               <span className="board-sheet-hint">{form.hint}</span>
             </span>
-            <span className="board-form-change">{choosing ? 'Cerrar' : 'Cambiar'}</span>
+            <ChevronDown size={20} className="board-form-chevron" aria-hidden="true" />
           </summary>
           <div className="board-sheet-options">
             {FORMS.map((option) => (
@@ -331,6 +345,12 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
           </div>
         </details>
       </fieldset>
+    </>
+  );
+
+  return (
+    <div className="board-editor">
+      {!known && identity}
 
       <div className="board-grid-2">
         {usesPoints && (
@@ -364,9 +384,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
         )}
         {mode === 'COUNTDOWN' && (
           <>
-            <Field label="Cada uno empieza con" error={numberError('start')}>
-              <input {...numberProps('start')} placeholder="301, 20 vidas…" />
-            </Field>
+            <StepField label="Cada uno empieza con" {...numberProps('start')} placeholder="–" />
             <Field label="Quien llega a cero">
               <SelectMenu
                 className="glass-input"
@@ -392,25 +410,26 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
           </Field>
         )}
         {sheet === 'SETS' && (
-          <Field label="Puntos para cerrar un juego" error={numberError('setPoints')}>
-            <input {...numberProps('setPoints')} placeholder="40 en el mus" />
-          </Field>
+          <StepField
+            label="Puntos para cerrar un juego"
+            {...numberProps('setPoints')}
+            placeholder="–"
+          />
         )}
         {usesTarget && (
-          <Field
-            error={numberError('target')}
+          <StepField
+            {...numberProps('target')}
             label={
               sheet === 'ROUND_POINTS'
                 ? 'Objetivo de puntos'
                 : sheet === 'SETS'
                   ? 'Juegos para ganar'
                   : sheet === 'VERSUS'
-                    ? 'Al mejor de… (partidas para ganar)'
+                    ? 'Partidas para ganar'
                     : 'Rondas para ganar'
             }
-          >
-            <input {...numberProps('target')} placeholder="Opcional" />
-          </Field>
+            placeholder="–"
+          />
         )}
         {usesTarget && sheet === 'ROUND_POINTS' && number('target') ? (
           <Field label="Al llegar al objetivo">
@@ -427,9 +446,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
           </Field>
         ) : null}
         {usesRounds && (
-          <Field label="Rondas fijas" error={numberError('rounds')}>
-            <input {...numberProps('rounds')} placeholder="Opcional" />
-          </Field>
+          <StepField label="Rondas fijas" {...numberProps('rounds')} placeholder="–" />
         )}
       </div>
       {extraCategories > 0 && (
@@ -487,19 +504,23 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
         </div>
         <p className="poker-note">{pointSystemHint(system, sheet)}</p>
         {system !== 'MANUAL' && (
-          <label className="board-check">
+          <label className="board-switch">
+            <span>
+              Punto por venir
+              <small>1 más a todo el que juega</small>
+            </span>
             <input
               type="checkbox"
+              role="switch"
               checked={!!rules.attendancePoint}
               onChange={(event) => set({ attendancePoint: event.target.checked })}
             />
-            Punto por venir: 1 más a todo el que juega
           </label>
         )}
       </fieldset>
 
       <details className="board-fieldset board-extra-data" open={extraOpen}>
-        <summary>Datos extra: color, facción, mazo…</summary>
+        <summary>Datos extra</summary>
         {fields.length > 0 && (
           <ul className="board-chip-list">
             {fields.map((field) => (
@@ -571,6 +592,13 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
         </button>
       </details>
 
+      {known && (
+        <details className="board-fieldset board-extra-data">
+          <summary>Nombre y forma de apuntar</summary>
+          {identity}
+        </details>
+      )}
+
       <div className="tracker-actions board-editor-actions">
         <button
           type="button"
@@ -580,9 +608,11 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
         >
           {submitLabel}
         </button>
-        <button type="button" className="glass-btn" onClick={() => void leave()}>
-          Cancelar
-        </button>
+        {!known && (
+          <button type="button" className="glass-btn" onClick={() => void leave()}>
+            Cancelar
+          </button>
+        )}
       </div>
     </div>
   );

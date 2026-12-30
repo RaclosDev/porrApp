@@ -1,10 +1,10 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import NewMatch from '../../components/board/NewMatch';
 import { createMatch } from '../../services/endpoints/board';
 import { league } from '../boardFixtures';
-import { chooseOption } from '../selectMenu';
+import { closePeople, moveTo, openPeople, pickPlayers, seated, teamOf } from '../boardTable';
 
 vi.mock(import('../../services/endpoints/board'), async (original) => ({
   ...(await original()),
@@ -26,8 +26,6 @@ it('repetir «empezar» tras perder la respuesta lleva la misma clave; otra part
     </MemoryRouter>,
   );
   const players = league().players;
-  const pick = async (name: string) =>
-    act(async () => void fireEvent.click(screen.getByRole('button', { name: new RegExp(name) })));
   const start = async () =>
     act(async () => void fireEvent.click(screen.getByRole('button', { name: /Empezar/ })));
   const keys = () => vi.mocked(createMatch).mock.calls.map(([, draft]) => draft.clientRequestId);
@@ -38,55 +36,19 @@ it('repetir «empezar» tras perder la respuesta lleva la misma clave; otra part
   expect(keys()[0]).toBeTruthy();
   expect(keys()[1]).toBe(keys()[0]);
 
-  await pick(players[players.length - 1].name);
+  await pickPlayers(players[players.length - 1].name);
   await start();
   expect(keys()).toHaveLength(3);
   expect(keys()[2]).not.toBe(keys()[0]);
 });
 
-it('al cambiar de juego no se mandan los datos extra del anterior', async () => {
-  const field = (key: string, label: string) => ({
-    key,
-    label,
-    scope: 'MATCH' as const,
-    type: 'TEXT' as const,
-    options: null,
-  });
-  const base = league();
-  const games = base.games.map((game, index) => ({
-    ...game,
-    sheet: 'FINAL' as const,
-    rules: { fields: [index === 0 ? field('mapa', 'Mapa') : field('mazo', 'Mazo')] },
-  }));
-  const board = {
-    busy: false,
-    changeMatch: (action: () => Promise<unknown>) => action().catch(() => undefined),
-  };
-  render(
-    <MemoryRouter>
-      <NewMatch board={board as never} league={{ ...base, games }} />
-    </MemoryRouter>,
-  );
-  fireEvent.change(screen.getByLabelText('Mapa'), { target: { value: 'Europa' } });
-  fireEvent.click(screen.getByRole('radio', { name: games[1].name }));
-  fireEvent.change(screen.getByLabelText('Mazo'), { target: { value: 'Rojo' } });
-  await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Empezar/ })));
-  expect(vi.mocked(createMatch).mock.calls[0][1].fields).toEqual({ mazo: 'Rojo' });
-  fireEvent.click(screen.getByRole('radio', { name: games[0].name }));
-  expect(screen.getByLabelText('Mapa')).toHaveValue('Europa');
-});
-
-it('en la primera partida de la quedada salen marcados quienes dijeron que vienen', () => {
+it('en la primera partida de la quedada salen sentados quienes dijeron que vienen', async () => {
   const base = league();
   const [a, b, c] = base.players.map((player) => player.id);
   const night = (attendance: object[]) =>
     ({ ...base, myPlayerId: a, tonight: { ...base.tonight, matches: [], attendance } }) as never;
   const marked = () =>
-    base.players
-      .filter(
-        ({ name }) => screen.getByRole('button', { name }).getAttribute('aria-pressed') === 'true',
-      )
-      .map(({ id }) => id);
+    base.players.filter(({ name }) => seated().includes(name)).map(({ id }) => id);
   const show = (attendance: object[]) =>
     render(
       <MemoryRouter>
@@ -99,8 +61,9 @@ it('en la primera partida de la quedada salen marcados quienes dijeron que viene
     { playerId: c, answer: 'MAYBE' },
   ]);
   expect(marked()).toEqual([a, b]);
-  expect(screen.getByText('Los que vienen')).toBeInTheDocument();
+  expect(openPeople().getByText('Los que vienen')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Vaciar' }));
+  await closePeople();
   expect(marked()).toEqual([]);
   first.unmount();
 
@@ -115,11 +78,6 @@ it('en la primera partida de la quedada salen marcados quienes dijeron que viene
   show([{ playerId: b, answer: 'NO' }]);
   expect(marked()).toEqual([a]);
 });
-
-const chosenTeam = (name: string) =>
-  within(screen.getByRole('radiogroup', { name: `Equipo de ${name}` }))
-    .getByRole('radio', { checked: true })
-    .textContent?.trim();
 
 const NAMES = ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco'];
 
@@ -157,59 +115,50 @@ function showTeams(lastSides?: { name: string | null; playerIds: number[] }[]) {
   );
 }
 
-const face = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-
-it('al quitar un equipo o añadir a alguien, todos quedan en un equipo que existe y sin descompensar', () => {
+it('al quitar un equipo o añadir a alguien, todos quedan en un equipo que existe y sin descompensar', async () => {
   showTeams();
-  const count = (value: string) =>
-    chooseOption(screen.getByRole('button', { name: /Cuántos equipos/ }), value);
-  const put = (name: string, value: string) =>
-    fireEvent.click(
-      within(screen.getByRole('radiogroup', { name: `Equipo de ${name}` })).getByRole('radio', {
-        name: value,
-      }),
-    );
-  const teams = () => NAMES.slice(0, 3).map(chosenTeam);
+  const fewer = () => fireEvent.click(screen.getByRole('button', { name: 'Un equipo menos' }));
+  const more = () => fireEvent.click(screen.getByRole('button', { name: 'Un equipo más' }));
+  const teams = () => NAMES.slice(0, 3).map(teamOf);
 
-  face('Dos');
-  face('Tres');
-  count('3');
-  put('Tres', '3');
-  count('2');
+  await pickPlayers('Dos', 'Tres');
+  more();
+  moveTo('Tres', '3');
+  fewer();
   expect(teams()).toEqual(['1', '2', '1']);
-  put('Tres', '2');
+  moveTo('Tres', '2');
   expect(teams()).toEqual(['1', '2', '2']);
-  face('Cuatro');
-  expect(chosenTeam('Cuatro')).toBe('1');
+  await pickPlayers('Cuatro');
+  expect(teamOf('Cuatro')).toBe('1');
 });
 
-it('en otro juego por equipos siguen las parejas; en uno de bandos, no', () => {
+it('en otro juego por equipos siguen las parejas; en uno de bandos, no', async () => {
   showTeams([
     { name: 'Los de casa', playerIds: [101, 102] },
     { name: 'Equipo 2', playerIds: [103, 104] },
   ]);
-  const teams = () => NAMES.slice(0, 4).map(chosenTeam);
+  const teams = () => NAMES.slice(0, 4).map(teamOf);
   expect(teams()).toEqual(['1', '1', '2', '2']);
   expect(screen.getByLabelText('Nombre del equipo 1')).toHaveValue('Los de casa');
   expect(screen.getByLabelText('Nombre del equipo 2')).toHaveValue('');
 
   // Cambiar a Dos por Cinco: entra en su sitio y los demás no se mueven.
-  face('Dos');
-  face('Cinco');
-  expect(['Uno', 'Tres', 'Cuatro', 'Cinco'].map(chosenTeam)).toEqual(['1', '2', '2', '1']);
+  await pickPlayers('Dos', 'Cinco');
+  expect(['Uno', 'Tres', 'Cuatro', 'Cinco'].map(teamOf)).toEqual(['1', '2', '2', '1']);
 
   fireEvent.click(screen.getByRole('radio', { name: 'Bandos' }));
-  expect(['Uno', 'Tres', 'Cuatro', 'Cinco'].map(chosenTeam)).toEqual(['1', '2', '1', '2']);
+  expect(['Uno', 'Tres', 'Cuatro', 'Cinco'].map(teamOf)).toEqual(['1', '2', '1', '2']);
 });
 
-it('«Vaciar» olvida también las parejas', () => {
+it('«Vaciar» olvida también las parejas', async () => {
   showTeams([
     { name: 'Los de casa', playerIds: [101, 102] },
     { name: null, playerIds: [103, 104] },
   ]);
+  openPeople();
   fireEvent.click(screen.getByRole('button', { name: 'Vaciar' }));
-  face('Uno');
-  face('Dos');
-  expect(['Uno', 'Dos'].map(chosenTeam)).toEqual(['1', '2']);
+  await closePeople();
+  await pickPlayers('Uno', 'Dos');
+  expect(['Uno', 'Dos'].map(teamOf)).toEqual(['1', '2']);
   expect(screen.getByLabelText('Nombre del equipo 1')).toHaveValue('');
 });

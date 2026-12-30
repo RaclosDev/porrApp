@@ -34,12 +34,8 @@ export default function FieldsPanel({ match, label, actions, onDraft }: Props) {
   const filled =
     Object.values(match.fields ?? {}).some(Boolean) ||
     match.sides.some((side) => Object.values(side.fields).some(Boolean));
-  // Con muchos campos empieza cerrado: apuntar y terminar la partida tienen que quedar a mano.
-  const inputs = matchFields.length + playerFields.length * match.sides.length;
-  // Solo decide cómo se abre: al guardar el primer dato no debe cerrarse en las manos.
-  const [open] = useState(
-    !!before || (canEdit && !filled && match.status === 'PLAYING' && inputs <= 2),
-  );
+  // Cerrados salvo que quede algo a medias: apuntar manda.
+  const [open] = useState(!!before);
   // Lo escrito que la partida todavía no tiene (vaciar un dato también cuenta).
   const unsaved = [
     ...Object.entries(edits.fields).filter(([key, value]) => value !== (match.fields?.[key] ?? '')),

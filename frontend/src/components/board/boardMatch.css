@@ -38,21 +38,11 @@
 
   /* Los nombres largos («Carcassonne») caben enteros a 360: nunca se parten a media palabra. */
   .board .board-game-tile strong {
-    font-size: 0.9375rem;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 650;
+    text-transform: none;
     overflow-wrap: break-word;
-  }
-
-  .board .board-game-tile.is-on {
-    border-color: var(--felt-gold);
-    background: rgb(212 168 44 / 0.14);
-  }
-
-  .board-game-tile.is-add .board-art {
-    width: 56px;
-    height: 56px;
-    font-size: 1.75rem;
-    border-color: rgb(var(--ink-rgb) / 0.35);
-    border-style: dashed;
   }
 
   .board .board-template {
@@ -519,11 +509,14 @@
     gap: 0.1rem;
   }
 
-  .board-form-change {
-    font-size: 0.875rem;
-    font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+  .board-form-chevron {
+    flex: none;
+    color: var(--text-muted);
+    transition: transform 160ms ease-out;
+  }
+
+  .board-form-choice[open] .board-form-chevron {
+    transform: rotate(180deg);
   }
 
   .board-form-choice .board-sheet-options {
@@ -750,8 +743,6 @@
       align-items: start;
     }
 
-    /* Sin nada que poner al lado, una columna centrada, con su cabecera encima. */
-    .board-play:has(> .board-setup),
     .board-play:has(> .board-sheet.is-done:last-child) {
       display: block;
       max-width: 44rem;
@@ -946,31 +937,6 @@
     margin-left: -6px;
   }
 
-  .board-play-kind {
-    margin-bottom: 0.85rem;
-  }
-
-  /* Las reglas del juego elegido y cómo cambiarlas, en la misma línea. */
-  .board-rules-line {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .board-rules-line > button {
-    flex: none;
-    min-height: 44px;
-    color: var(--text-main);
-    font: inherit;
-    font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    background: none;
-    border: 0;
-    cursor: pointer;
-  }
-
   /* La Mesa: pestañas de lo abierto, el tapete y debajo la hoja. */
   .board-mesa-tabs {
     margin-bottom: 0.85rem;
@@ -1002,16 +968,6 @@
     margin: 0 0 0.85rem;
   }
 
-  /* Empezar algo: apartados de una sola tarjeta, como «Preparar torneo». */
-  .board-setup .board-new {
-    display: grid;
-    gap: 1.25rem;
-  }
-
-  .board-setup .board-new h3 {
-    margin: 0 0 0.6rem;
-  }
-
   /* En los móviles más estrechos manda el nombre: las partidas jugadas se quedan fuera. */
   @media (max-width: 23.4rem) {
     .board-ranking .board-ranking-table .is-extra {
@@ -1020,7 +976,7 @@
   }
 
   .board-history-title {
-    margin: 1.25rem 0 0.25rem;
+    margin: 1.75rem 0 0.25rem;
     font-family: 'Anton', 'Arial Narrow', sans-serif;
     font-size: 1.1rem;
     font-weight: 400;
@@ -1072,9 +1028,11 @@
     }
 
     .board-cup > .poker-felt,
-    .board-sheet:not(.is-done, [hidden]):has(> .board-sheet-panel:empty) {
+    .board-sheet:not(.is-done, [hidden]):has(> .board-sheet-panel:empty),
+    .board-sheet:not(.is-done, [hidden]):has(> .board-sheet-panel > .board-fields:only-child) {
       display: block;
-      max-width: 36rem;
+      width: 100%;
+      max-width: 40rem;
       margin-inline: auto;
     }
 
@@ -1093,11 +1051,12 @@
 
   /* Apuntando manda el marcador: el dibujo es pequeño y las caras quedan a la vista. */
   .board-sheet > .board-table-card .board-scene {
-    width: min(8.5rem, 34vw);
+    width: 5.75rem;
+    margin-top: -0.9rem;
   }
 
   .board-sheet > .poker-felt.board-table-card .poker-empty-stage:has(.poker-empty-row) {
-    --crupier-size: min(8.5rem, 34vw);
+    --crupier-size: 5.75rem;
   }
 
   .board-crown {
@@ -1163,21 +1122,6 @@
     margin: 0;
   }
 
-  /* Mirar a un lado y quitar al otro: el nombre del juego queda en medio. */
-  .board-sheet .poker-empty-corner {
-    left: 0.6rem;
-    display: flex;
-    pointer-events: none;
-  }
-
-  .board-sheet .poker-corner-btn {
-    pointer-events: auto;
-  }
-
-  .board-corner-end {
-    margin-left: auto;
-  }
-
   .board-sheet > .poker-felt.poker-empty.poker-next-card h2 {
     padding-inline: 3.4rem;
   }
@@ -1222,63 +1166,6 @@
     width: 100%;
   }
 
-  .board-duel-switch {
-    min-height: 44px;
-    color: var(--text-main);
-    font: inherit;
-    font-size: 0.875rem;
-    font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    background: none;
-    border: 0;
-    cursor: pointer;
-  }
-
-  /* Un marcador (3-1): cara, nombre y su casilla grande, uno frente a otro. */
-  .board .board-table-card .board-points-list {
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-    gap: 0.75rem;
-  }
-
-  .board .board-table-card .board-points-list > li {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: space-between;
-    justify-items: center;
-    border: 0;
-  }
-
-  .board-table-card .board-points-list .board-points-name {
-    flex-direction: column;
-    text-align: center;
-  }
-
-  .board-table-card .board-points-field {
-    background: #fbf5e4;
-  }
-
-  .board-table-card .board-points-field > .board-points-input {
-    width: 6rem;
-    min-height: 3.75rem;
-    padding: 0;
-    color: #111;
-    font-size: 2rem;
-    text-align: center;
-  }
-
-  .board-table-card .board-points-input::placeholder {
-    color: rgb(17 17 17 / 0.35);
-  }
-
-  /* Con «Gana el juego»: quién, el botón y su casilla, en la misma fila si caben. */
-  .board .board-points-list > li:has(> .create-league-small-btn) {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  .board-points-list > li:has(> .create-league-small-btn) > .board-points-field {
-    order: 1;
-  }
-
   /* Un solo dato por jugador: su nombre y la casilla en la misma línea. */
   .board-fields-single {
     grid-template-columns: minmax(0, 1fr);
@@ -1311,5 +1198,18 @@
     font-family: inherit;
     font-weight: 600;
     text-align: center;
+  }
+
+  /* Sobre el tapete, el botón principal es de papel en los dos temas: en tinta se perdía. */
+  :is(.board, .board-home) .board-table-card .glass-btn.primary-btn {
+    color: #111;
+    background: #fbf5e4;
+    border-color: #fbf5e4;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(.board, .board-home) .board-table-card .glass-btn.primary-btn:not(:disabled):hover {
+      background: #fff;
+    }
   }
 }

@@ -1,10 +1,11 @@
+import { Diff as PlusMinus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import { correctionTitle, isSingleShot } from '../boardFormat';
 import EntryButtons from './EntryButtons';
 import KeptDraft from './KeptDraft';
 import RoundCounters, { CountersToggle } from './RoundCounters';
-import SideFaces from './SideFaces';
+import PadSeat from './PadSeat';
 import { keptEntry, useEntryDraft } from './draft';
 import {
   confirmMissing,
@@ -135,13 +136,19 @@ export default function PointsInput(props: EntryInputProps) {
   };
 
   // Restar solo tiene sentido donde se suman puntos: un 3-1 o una mano de mus no bajan de cero.
+  const [active, setActive] = useState(0);
   const signs = (match.sheet === 'ROUND_POINTS' && mode !== 'COUNTDOWN') || match.sheet === 'FINAL';
   const balance = match.sides.reduce((total, side) => total + (parsed(side.id) || 0), 0);
   const unbalanced = mode === 'CHIPS' && balance !== 0;
   if (draft.hidden) return null;
   return (
     <section className="board-input" aria-label="Apuntar">
-      <p className="board-round-title">
+      {/* La ronda ya está pintada en la pared: aquí solo si dice algo más. */}
+      <p
+        className={
+          !editing && match.sheet === 'ROUND_POINTS' && !mode ? 'sr-only' : 'board-round-title'
+        }
+      >
         {editing && (!closed || onDone)
           ? correctionTitle(match, editing)
           : mode === 'CHIPS'
@@ -156,58 +163,49 @@ export default function PointsInput(props: EntryInputProps) {
                     ? `Juego ${match.state.currentSet ?? 1}: puntos de esta mano`
                     : `Ronda ${late.next}`}
       </p>
-      <ul className="board-points-list">
+      <ul className={`board-pad${extrasOpen ? ' has-counters' : ''}`}>
         {match.sides.map((side, index) => {
           const out = !alive.includes(side);
           return (
-            <li key={side.id} className={out ? 'is-out' : undefined}>
-              <span className="board-points-name">
-                <SideFaces side={side} size={36} />
-                <span className="board-points-who">{label(side)}</span>
-              </span>
-              <span className="board-points-field">
-                {signs && (
-                  <button
-                    type="button"
-                    disabled={closed}
-                    className={`board-sign${(points[side.id] ?? '').trim().startsWith('-') ? ' is-negative' : ''}`}
-                    aria-label={`Cambiar el signo de ${label(side)}`}
-                    onClick={() => invertSign(side.id)}
-                  >
-                    ±
-                  </button>
-                )}
-                <input
-                  ref={(element) => {
-                    inputs.current[index] = element;
-                  }}
-                  className="glass-input board-points-input"
-                  inputMode="numeric"
-                  enterKeyHint={index === match.sides.length - 1 ? 'done' : 'next'}
-                  aria-label={`Puntos de ${label(side)}`}
-                  aria-invalid={(warned && Number.isNaN(parsed(side.id))) || undefined}
-                  value={points[side.id] ?? ''}
-                  readOnly={closed}
-                  placeholder={out ? 'fuera' : '0'}
-                  onChange={(event) =>
-                    setPoints((current) => ({
-                      ...current,
-                      [side.id]: event.target.value,
-                    }))
-                  }
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Enter' || closed) return;
-                    event.preventDefault();
-                    const next = inputs.current[index + 1];
-                    if (next) next.focus();
-                    else if (anyPoints) void saveResult();
-                  }}
-                />
-              </span>
+            <PadSeat
+              key={side.id}
+              match={match}
+              side={side}
+              label={label(side)}
+              live={!onDone}
+              out={out}
+            >
+              <input
+                ref={(element) => {
+                  inputs.current[index] = element;
+                }}
+                className="board-pad-input"
+                inputMode="numeric"
+                enterKeyHint={index === match.sides.length - 1 ? 'done' : 'next'}
+                aria-label={`Puntos de ${label(side)}`}
+                aria-invalid={(warned && Number.isNaN(parsed(side.id))) || undefined}
+                value={points[side.id] ?? ''}
+                readOnly={closed}
+                placeholder={out ? 'fuera' : '0'}
+                onFocus={() => setActive(index)}
+                onChange={(event) =>
+                  setPoints((current) => ({
+                    ...current,
+                    [side.id]: event.target.value,
+                  }))
+                }
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || closed) return;
+                  event.preventDefault();
+                  const next = inputs.current[index + 1];
+                  if (next) next.focus();
+                  else if (anyPoints) void saveResult();
+                }}
+              />
               {match.sheet === 'SETS' && (
                 <button
                   type="button"
-                  className={`glass-btn create-league-small-btn${setWinner === side.id ? ' primary-btn' : ''}`}
+                  className={`board-pad-win${setWinner === side.id ? ' is-on' : ''}`}
                   disabled={waiting || sending.has(side.id) || closed}
                   aria-pressed={editing ? setWinner === side.id : undefined}
                   onClick={(event) => {
@@ -235,15 +233,30 @@ export default function PointsInput(props: EntryInputProps) {
                   disabled={closed}
                 />
               )}
-            </li>
+            </PadSeat>
           );
         })}
       </ul>
-      <CountersToggle
-        match={match}
-        open={extrasOpen}
-        onToggle={() => setExtrasOpen((open) => !open)}
-      />
+      <div className="board-pad-tools">
+        {signs && !closed && (
+          <button
+            type="button"
+            className="board-tool"
+            aria-label={`Cambiar el signo de ${label(match.sides[active])}`}
+            // Sin quitarle el foco a la casilla: el teclado del móvil no se cierra.
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => invertSign(match.sides[active].id)}
+          >
+            <PlusMinus size={18} aria-hidden="true" />
+            {label(match.sides[active])}
+          </button>
+        )}
+        <CountersToggle
+          match={match}
+          open={extrasOpen}
+          onToggle={() => setExtrasOpen((open) => !open)}
+        />
+      </div>
       {warned && wrong >= 0 && (
         <p className="poker-note board-unbalanced" role="alert">
           {notWhole(points[match.sides[wrong].id])}
@@ -267,7 +280,7 @@ export default function PointsInput(props: EntryInputProps) {
       {mode === 'CHIPS' && (
         <p className={`poker-note${unbalanced ? ' board-unbalanced' : ''}`} role="status">
           {!anyPoints
-            ? 'Lo que se pierde va en negativo (botón ±). Entre todos tiene que dar cero.'
+            ? 'Lo que se pierde va en negativo. Entre todos tiene que dar cero.'
             : unbalanced
               ? balance > 0
                 ? `Sobran ${balance}: entre todos tiene que dar cero.`

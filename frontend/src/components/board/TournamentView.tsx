@@ -4,7 +4,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AnimatedNumber from '../AnimatedNumber';
 import PaperLoading from '../PaperLoading';
 import LeagueUnavailable from '../LeagueUnavailable';
+import { Trash2 } from 'lucide-react';
 import BoardFelt from './BoardFelt';
+import MatchMenu from './MatchMenu';
 import { boardMatchLink } from './boardRoutes';
 import { leadersText, nameMap, pointsLabel, sideName } from './boardFormat';
 import { RosterAvatar, RosterName } from '../RosterFaces';
@@ -151,6 +153,12 @@ export default function TournamentView({
       .map((row) => row.name);
   };
 
+  /** La partida que le toca a quien mira. */
+  const mine = data.matches.find(
+    (match) =>
+      match.status === 'PLAYING' &&
+      match.sides.some((side) => side.playerIds.includes(myPlayerId ?? -1)),
+  );
   const left = data.matches.filter((match) => match.status === 'PLAYING').length;
   const roundPanel = (round: number) => (
     <section
@@ -183,6 +191,22 @@ export default function TournamentView({
       <BoardFelt
         heading={`Torneo de ${data.gameName}`}
         game={data.gameName}
+        corner={
+          league.admin && (
+            <MatchMenu
+              title={`Torneo de ${data.gameName}`}
+              busy={board.busy}
+              actions={[
+                {
+                  label: 'Cancelar torneo',
+                  icon: <Trash2 size={20} aria-hidden="true" />,
+                  onSelect: () => void cancel(),
+                  danger: true,
+                },
+              ]}
+            />
+          )
+        }
         facts={[
           { label: 'Ronda', value: data.round || '–' },
           data.finished
@@ -190,11 +214,29 @@ export default function TournamentView({
             : { label: 'Por jugar', value: left },
         ]}
       >
-        <p className="marker-ink poker-state">
-          {data.finished
-            ? `${winners.length > 1 ? 'Ganan' : 'Gana'} ${leadersText(winners)}`
-            : FORMATS[data.format]}
-        </p>
+        {data.finished ? (
+          <p className="marker-ink poker-state">
+            {winners.length > 1 ? 'Ganan' : 'Gana'} {leadersText(winners)}
+          </p>
+        ) : mine ? (
+          <Link className="board-next-duel" to={boardMatchLink(mine.id)}>
+            <span className="board-next-duel-faces">
+              {mine.sides.map((side) => (
+                <span key={side.id}>
+                  <span className="board-score-faces">
+                    {side.playerIds.map((id) => (
+                      <RosterAvatar key={id} playerId={id} name={names.get(id) ?? '?'} size={48} />
+                    ))}
+                  </span>
+                  <span className="board-pad-name">{sideName(side, names)}</span>
+                </span>
+              ))}
+            </span>
+            <span className="glass-btn primary-btn">Jugar mi partida</span>
+          </Link>
+        ) : (
+          <p className="marker-ink poker-state">{FORMATS[data.format]}</p>
+        )}
         {!data.finished && !data.roundOpen && !tied && (
           <div className="poker-next-actions">
             <button
@@ -298,12 +340,6 @@ export default function TournamentView({
           </table>
         </div>
         {!knockout && <p className="poker-note">Ganar, 3 puntos; empatar, 1.</p>}
-        {data.roundOpen && left > 0 && (
-          <p className="poker-note" role="status">
-            {left === 1 ? 'Falta 1 partida' : `Faltan ${left} partidas`} para la ronda{' '}
-            {data.round + 1}
-          </p>
-        )}
         {!data.finished && !data.roundOpen && tied && (
           <>
             <p className="poker-note">
@@ -320,16 +356,6 @@ export default function TournamentView({
       </section>
 
       {(data.finished ? rounds : rounds.slice(1)).map(roundPanel)}
-      {league.admin && (
-        <button
-          type="button"
-          className="board-quiet-danger"
-          disabled={board.busy}
-          onClick={() => void cancel()}
-        >
-          Cancelar torneo
-        </button>
-      )}
     </div>
   );
 }

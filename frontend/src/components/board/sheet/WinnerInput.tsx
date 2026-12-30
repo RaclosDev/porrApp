@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import { correctionTitle, isSingleShot } from '../boardFormat';
 import KeptDraft from './KeptDraft';
+import { aheadIn } from './PadSeat';
 import RoundCounters, { CountersToggle } from './RoundCounters';
 import SideFaces from './SideFaces';
 import SideStatus, { SideTotal } from './SideStatus';
@@ -44,10 +45,7 @@ export default function WinnerInput(props: EntryInputProps) {
     );
   };
   const scored = !editing && !isSingleShot(match.sheet, match.rules);
-  const ahead =
-    scored && match.state.leaderSideIds.length < match.sides.length
-      ? match.state.leaderSideIds
-      : [];
+  const ahead = scored ? aheadIn(match) : [];
   const notice = draft.notice ?? (late.late ? `${takenText(match)}.` : null);
   if (draft.hidden) return null;
   return (

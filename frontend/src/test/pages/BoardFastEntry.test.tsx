@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { openPeople } from '../boardTable';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -134,7 +135,9 @@ const rounds = () => sent.filter(({ path }) => path.endsWith('/entries'));
 
 it('nombres seguidos: el siguiente se escribe mientras viaja el anterior y no se corta', async () => {
   show('/partida?nueva=1');
-  const input = await screen.findByLabelText('Nombre de alguien nuevo');
+  await screen.findByRole('radio', { name: 'Chinchón' });
+  openPeople();
+  const input = box('Nombre de alguien nuevo');
   type(input, 'Rosa');
   fireEvent.submit(input.closest('form')!);
   expect(input).toHaveValue('');
@@ -153,7 +156,9 @@ it('nombres seguidos: el siguiente se escribe mientras viaja el anterior y no se
 
 it('un nombre que falla vuelve a la casilla, sin pisar el que se está escribiendo', async () => {
   show('/partida?nueva=1');
-  const input = await screen.findByLabelText('Nombre de alguien nuevo');
+  await screen.findByRole('radio', { name: 'Chinchón' });
+  openPeople();
+  const input = box('Nombre de alguien nuevo');
   type(input, 'Rosa');
   fireEvent.submit(input.closest('form')!);
   await settle();
@@ -171,36 +176,41 @@ it('un nombre que falla vuelve a la casilla, sin pisar el que se está escribien
   expect(input).toHaveValue('Rosa');
 });
 
-it('no se empieza sin el nombre que ha fallado, aunque el siguiente sí entre', async () => {
+it('la hoja no se cierra sin el nombre que ha fallado, aunque el siguiente sí entre', async () => {
   show('/partida?nueva=1');
-  const input = await screen.findByLabelText('Nombre de alguien nuevo');
+  await screen.findByRole('radio', { name: 'Chinchón' });
+  openPeople();
+  const input = box('Nombre de alguien nuevo');
   type(input, 'Ada');
   fireEvent.submit(input.closest('form')!);
   type(input, 'Eva');
   await settle();
   gates[0].fail();
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Falta Ada'));
-  fireEvent.click(button('Empezar'));
+  fireEvent.click(button(/^Listo/));
   await open(1);
   expect(input).toHaveValue('Ada');
   expect(names()).toEqual(['Ada', 'Eva']);
   expect(sent).toHaveLength(2);
 });
 
-it('empezar con un nombre escrito sin «Añadir»: juega; si no se puede añadir, no se empieza', async () => {
+it('«Listo» con un nombre escrito sin «Añadir»: juega; si no se puede añadir, no se cierra', async () => {
   show('/partida?nueva=1');
-  const input = await screen.findByLabelText('Nombre de alguien nuevo');
+  await screen.findByRole('radio', { name: 'Chinchón' });
+  openPeople();
+  const input = box('Nombre de alguien nuevo');
   type(input, 'Sara');
-  fireEvent.click(button('Empezar'));
+  fireEvent.click(button(/^Listo/));
   await settle();
   gates[0].fail();
   await waitFor(() => expect(input).toHaveValue('Sara'));
   expect(sent).toHaveLength(1);
 
   sheet = empty('ROUND_POINTS');
-  await waitFor(() => expect(button('Empezar')).toBeEnabled());
-  fireEvent.click(button('Empezar'));
+  fireEvent.click(button(/^Listo/));
   await open(1);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  fireEvent.click(button('Empezar'));
   await waitFor(() => expect(sent).toHaveLength(3));
   expect(sent[2].path).toMatch(/\/matches$/);
   const sara = served.players.find((player) => player.name === 'Sara')!;

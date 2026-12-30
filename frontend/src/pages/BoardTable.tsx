@@ -125,10 +125,12 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                 facts={
                   started
                     ? [
-                        {
-                          label: 'Hoy',
-                          value: <AnimatedNumber value={league.tonight?.matches.length ?? 0} />,
-                        },
+                        playing.length > 1
+                          ? { label: 'En juego', value: <AnimatedNumber value={playing.length} /> }
+                          : {
+                              label: 'Hoy',
+                              value: <AnimatedNumber value={league.tonight?.matches.length ?? 0} />,
+                            },
                         leader,
                       ]
                     : undefined
