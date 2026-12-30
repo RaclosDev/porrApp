@@ -67,7 +67,12 @@ export default function EntryList({ match, label, actions, closed, onDraft, writ
     }
     const parts: string[] = [];
     if (mode === 'BIDS') {
-      return `${value.extras?.bid ?? 0}/${value.extras?.made ?? 0} · ${signed(value.points ?? 0)}`;
+      return (
+        <>
+          {value.extras?.bid ?? 0}/{value.extras?.made ?? 0}{' '}
+          <small>{signed(value.points ?? 0)}</small>
+        </>
+      );
     }
     if (mode === 'TIME' && value.points !== null && value.points !== undefined) {
       return formatTime(value.points);

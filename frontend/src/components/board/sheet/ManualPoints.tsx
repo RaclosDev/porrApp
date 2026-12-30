@@ -39,7 +39,7 @@ export default function ManualPoints({
   if (draft.hidden) return null;
   return (
     <section className="board-input board-manual" aria-label="Puntos de liga">
-      <p className="field-label">Puntos de liga de esta partida</p>
+      <p className="board-round-title">Puntos de liga de esta partida</p>
       <ul className="board-points-list">
         {match.sides.map((side) => (
           <li key={side.id}>

@@ -40,25 +40,26 @@ export default function RoundCounters({ match, sideId, sideName, counters, disab
         const amount = counters.of(sideId)?.[field.key] ?? 0;
         return (
           <span key={field.key} className="board-counter">
-            <button
-              type="button"
-              disabled={disabled}
-              aria-label={`Quitar ${field.label} a ${sideName}`}
-              onClick={() => counters.add(sideId, field.key, -1)}
-            >
-              −
-            </button>
-            <span>
-              {field.label} {amount > 0 ? amount : ''}
+            <span className="board-counter-name">{field.label}</span>
+            <span className={`board-stepper${amount > 0 ? ' is-set' : ''}`}>
+              <button
+                type="button"
+                disabled={disabled || amount === 0}
+                aria-label={`Quitar ${field.label} a ${sideName}`}
+                onClick={() => counters.add(sideId, field.key, -1)}
+              >
+                <Minus size={16} aria-hidden="true" />
+              </button>
+              <strong>{amount}</strong>
+              <button
+                type="button"
+                disabled={disabled}
+                aria-label={`Sumar ${field.label} a ${sideName}`}
+                onClick={() => counters.add(sideId, field.key, 1)}
+              >
+                <Plus size={16} aria-hidden="true" />
+              </button>
             </span>
-            <button
-              type="button"
-              disabled={disabled}
-              aria-label={`Sumar ${field.label} a ${sideName}`}
-              onClick={() => counters.add(sideId, field.key, 1)}
-            >
-              +
-            </button>
           </span>
         );
       })}

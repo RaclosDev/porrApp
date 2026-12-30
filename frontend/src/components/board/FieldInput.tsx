@@ -8,10 +8,18 @@ interface Props {
   /** Texto del campo; por defecto, el nombre del dato. */
   label?: string;
   disabled?: boolean;
+  placeholder?: string;
 }
 
 /** Un dato extra de partida o de jugador, con el control que pide su tipo. */
-export default function FieldInput({ field, value, onChange, label, disabled }: Props) {
+export default function FieldInput({
+  field,
+  value,
+  onChange,
+  label,
+  disabled,
+  placeholder,
+}: Props) {
   const text = label ?? field.label;
   if (field.type === 'BOOL') {
     return (
@@ -57,6 +65,7 @@ export default function FieldInput({ field, value, onChange, label, disabled }: 
       <input
         className="glass-input"
         inputMode={field.type === 'NUMBER' ? 'decimal' : undefined}
+        placeholder={field.type === 'NUMBER' ? undefined : placeholder}
         value={value}
         maxLength={60}
         disabled={disabled}

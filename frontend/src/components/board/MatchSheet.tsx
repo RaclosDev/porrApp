@@ -70,8 +70,7 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
     // Con la partida ya decidida solo queda terminarla (o corregir un apunte de la lista).
     !(match.state.finished && !single);
   // Si cada uno se apunta en la fila que ya dice cómo va, no hace falta otro marcador encima.
-  const scoredInForm =
-    canNote && (single || !['ELIMINATION', 'BIDS'].includes(match.rules.mode ?? ''));
+  const scoredInForm = canNote;
   // Con algo escrito sin guardar, el formulario sigue siendo el mismo aunque otro cierre la partida o la reabra.
   const { pending, on } = useDrafts(doing?.kept);
   const inputKey = useFormKey(pending.entry, entryKey(reopened));

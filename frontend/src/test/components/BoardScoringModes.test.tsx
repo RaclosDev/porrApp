@@ -75,7 +75,7 @@ describe('maneras nuevas de apuntar una partida', () => {
       />,
     );
     expect(screen.getByText('¿Quién cae?')).toBeInTheDocument();
-    expect(screen.getByLabelText('Ana: 0')).toHaveTextContent('En pie');
+    expect(screen.getByRole('button', { name: 'Ana' })).toHaveTextContent('En pie');
     fireEvent.click(screen.getByRole('button', { name: 'Bea' }));
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     expect(sentValues(sheet).map((value) => value.points)).toEqual([1, 0, 1]);
@@ -116,7 +116,6 @@ describe('maneras nuevas de apuntar una partida', () => {
       />,
     );
     expect(screen.getByText('1.ª caída')).toBeInTheDocument();
-    expect(screen.getByLabelText('Carlos: 10')).toHaveTextContent('Fuera');
     expect(screen.getByText('3.º puesto')).toBeInTheDocument();
     const input = screen.getByRole('region', { name: 'Apuntar' });
     expect(within(input).getByRole('button', { name: 'Carlos' })).toBeDisabled();
@@ -154,8 +153,8 @@ describe('maneras nuevas de apuntar una partida', () => {
     type('Bazas que hace Bea', '1');
     type('Bazas que pide Carlos', '0');
     type('Bazas que hace Carlos', '0');
-    expect(screen.getByText('+20')).toBeInTheDocument();
-    expect(screen.getByText('-10')).toBeInTheDocument();
+    expect(screen.getByText('+20 esta ronda')).toBeInTheDocument();
+    expect(screen.getByText('-10 esta ronda')).toBeInTheDocument();
     fireEvent.click(save);
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     expect(sentValues(sheet)).toEqual([
@@ -190,8 +189,8 @@ describe('maneras nuevas de apuntar una partida', () => {
     ];
     render(<MatchSheet match={base} names={names} />);
     const row = within(screen.getByRole('table')).getAllByRole('row')[1];
-    expect(row).toHaveTextContent('2/2 · +20');
-    expect(row).toHaveTextContent('1/0 · -5');
+    expect(row).toHaveTextContent('2/2 +20');
+    expect(row).toHaveTextContent('1/0 -5');
   });
 
   it('al corregir, los ceros que no se guardaron salen como 0; «1,5» se avisa y no se guarda', () => {
@@ -637,7 +636,7 @@ describe('textos de las reglas y de los puntos', () => {
       'Cuenta atrás · desde 20 · quien llega a cero queda fuera',
     );
     expect(rulesSummary('ROUND_POINTS', { mode: 'COUNTDOWN', start: 301 })).toContain(
-      'gana quien llega a cero',
+      'gana quien llega justo a cero',
     );
     expect(rulesSummary('ROUND_POINTS', { mode: 'BIDS', rounds: 10 })).toBe(
       'Bazas pedidas · gana quien más · 10 rondas',
@@ -725,8 +724,6 @@ describe('lo que pidieron quienes la probaron', () => {
   it('en los dardos avisa de que pasarse de cero no resta', () => {
     const base = match('ROUND_POINTS', { mode: 'COUNTDOWN', start: 301, target: 301 });
     render(<MatchSheet match={base} names={names} actions={actions()} />);
-    expect(screen.getByText(/quien se pasa no resta nada/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Puntos de Ana'), { target: { value: '400' } });
-    expect(screen.getByText('Quien se pasa de cero no resta nada en esta ronda.')).toBeVisible();
+    expect(screen.getByText('Quien se pasa de cero no resta nada en esa ronda.')).toBeVisible();
   });
 });

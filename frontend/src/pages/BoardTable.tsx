@@ -9,6 +9,7 @@ import ParticipantsPill from '../components/league/ParticipantsPill';
 import WhoAmI from '../components/league/WhoAmI';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import DateTile from '../components/board/DateTile';
+import WinnerFaces from '../components/board/WinnerFaces';
 import DuelRow from '../components/board/DuelRow';
 import GameArt from '../components/board/GameArt';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
@@ -347,12 +348,9 @@ function Tonight({
       </header>
       <ul className="board-results">
         {matches.slice(0, TONIGHT_SHOWN).map((match) => {
-          const winners =
-            match.sheet === 'COOP'
-              ? []
-              : match.sides
-                  .filter((side) => side.placement === 1)
-                  .flatMap((side) => side.playerIds);
+          const winners = match.sides
+            .filter((side) => side.placement === 1)
+            .flatMap((side) => side.playerIds);
           return (
             <li key={match.id}>
               <Link to={`/partida?m=${match.id}`} className="board-result-row">
@@ -361,11 +359,7 @@ function Tonight({
                   <strong>{match.gameName}</strong>
                   <small>{winnerText(match, names)}</small>
                 </span>
-                <span className="poker-champion-faces">
-                  {winners.slice(0, 3).map((id) => (
-                    <RosterAvatar key={id} playerId={id} name={names.get(id) ?? '?'} size={36} />
-                  ))}
-                </span>
+                <WinnerFaces ids={winners} names={names} />
               </Link>
             </li>
           );

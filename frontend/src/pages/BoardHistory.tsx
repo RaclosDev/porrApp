@@ -5,6 +5,7 @@ import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import GameArt from '../components/board/GameArt';
+import WinnerFaces from '../components/board/WinnerFaces';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import { nightCard } from '../components/board/boardCards';
 import { ignoreDoubleTap } from '../utils/ignoreDoubleTap';
@@ -159,7 +160,7 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
               <ul className="board-results board-history-matches">
                 {night.matches.map((match) => {
                   const first =
-                    match.status !== 'FINISHED' || match.sheet === 'COOP'
+                    match.status !== 'FINISHED'
                       ? []
                       : match.sides
                           .filter((side) => side.placement === 1)
@@ -172,16 +173,7 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
                           <strong>{match.gameName}</strong>
                           <small>{winnerText(match, names)}</small>
                         </span>
-                        <span className="poker-champion-faces">
-                          {first.slice(0, 3).map((id) => (
-                            <RosterAvatar
-                              key={id}
-                              playerId={id}
-                              name={names.get(id) ?? '?'}
-                              size={36}
-                            />
-                          ))}
-                        </span>
+                        <WinnerFaces ids={first} names={names} />
                       </Link>
                     </li>
                   );

@@ -1309,7 +1309,7 @@ describe('lo elegido y sin empezar sigue ahí al volver', () => {
     chooseOption(getSelectMenu('Juego'), '301');
     for (const name of ['Ana', 'Bea', 'Dani'])
       fireEvent.click(
-        within(screen.getByRole('group', { name: 'Jugadores del torneo' })).getByRole('button', {
+        within(screen.getByRole('group', { name: 'Jugadores' })).getByRole('button', {
           name,
         }),
       );
@@ -1319,10 +1319,10 @@ describe('lo elegido y sin empezar sigue ahí al volver', () => {
     const format = await screen.findByRole('radio', { name: 'Eliminatoria' });
     expect(format).toBeChecked();
     expect(format).not.toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Emparejar la primera ronda' })).toBeDisabled();
-    const group = screen.getByRole('group', { name: 'Jugadores del torneo' });
+    expect(screen.getByRole('button', { name: 'Emparejar ronda 1' })).toBeDisabled();
+    const group = screen.getByRole('group', { name: 'Jugadores' });
     fireEvent.click(within(group).getByRole('button', { name: 'Carlos' }));
-    expect(screen.getByRole('button', { name: 'Emparejar la primera ronda' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Emparejar ronda 1' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     second.unmount();
     show('/liga-juegos');
@@ -1629,13 +1629,13 @@ describe('Ajustes de la liga', () => {
     expect(screen.getByRole('radio', { name: 'Liguilla' })).toHaveFocus();
     expect(screen.getByText('Todos contra todos.')).toBeInTheDocument();
     chooseOption(getSelectMenu('Juego'), '301');
-    const group = screen.getByRole('group', { name: 'Jugadores del torneo' });
+    const group = screen.getByRole('group', { name: 'Jugadores' });
     for (const name of ['Ana', 'Bea', 'Carlos'])
       fireEvent.click(within(group).getByRole('button', { name }));
     fireEvent.click(within(group).getByRole('button', { name: 'Carlos' }));
     expect(screen.getByText('Hacen falta al menos 3 jugadores.')).toBeInTheDocument();
     fireEvent.click(within(group).getByRole('button', { name: 'Carlos' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Emparejar la primera ronda' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Emparejar ronda 1' }));
     await waitFor(() => expect(sent('POST', '/board/9/tournaments')).toBeDefined());
     expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
   });
@@ -1644,7 +1644,7 @@ describe('Ajustes de la liga', () => {
     show('/liga-juegos');
     fireEvent.click(await screen.findByRole('button', { name: 'Empezar un torneo hoy' }));
     chooseOption(getSelectMenu('Juego'), '301');
-    const group = screen.getByRole('group', { name: 'Jugadores del torneo' });
+    const group = screen.getByRole('group', { name: 'Jugadores' });
     for (const name of ['Ana', 'Bea', 'Carlos'])
       fireEvent.click(within(group).getByRole('button', { name }));
     // Lo de volver a pedir la liga no contesta nunca.
@@ -1653,7 +1653,7 @@ describe('Ajustes de la liga', () => {
         ? new Promise(() => undefined)
         : fakeServer(path, options as { method?: string; json?: unknown }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Emparejar la primera ronda' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Emparejar ronda 1' }));
     expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
   });
 
@@ -1663,7 +1663,7 @@ describe('Ajustes de la liga', () => {
     chooseOption(getSelectMenu('Juego'), '301');
     for (const name of ['Ana', 'Bea', 'Carlos'])
       fireEvent.click(
-        within(screen.getByRole('group', { name: 'Jugadores del torneo' })).getByRole('button', {
+        within(screen.getByRole('group', { name: 'Jugadores' })).getByRole('button', {
           name,
         }),
       );
@@ -1674,7 +1674,7 @@ describe('Ajustes de la liga', () => {
       }
       return fakeServer(path, options as { method?: string; json?: unknown });
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Emparejar la primera ronda' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Emparejar ronda 1' }));
     expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
   });
 

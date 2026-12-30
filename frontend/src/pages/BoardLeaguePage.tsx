@@ -124,7 +124,7 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
               <SelectMenu
                 className="glass-input"
                 label="Juntar con"
-                placeholder="Es la misma persona que…"
+                placeholder="Juntar con…"
                 value={String(mergeInto)}
                 onChange={(value) => setMergeInto(Number(value))}
                 items={mergeable.map((player) => ({
@@ -505,7 +505,7 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
             value={title}
             maxLength={80}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="Catán del viernes"
+            placeholder="Noche Catán"
           />
         </Field>
         <button
@@ -679,13 +679,17 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
               items={games.map((game) => ({ value: String(game.id), label: game.name }))}
             />
           </Field>
-          <div className="board-chips" role="group" aria-label="Jugadores del torneo">
+          <p className="field-label" id="board-tournament-players">
+            Jugadores
+          </p>
+          <div className="board-face-grid" role="group" aria-labelledby="board-tournament-players">
             {league.players.map((player) => (
               <button
                 key={player.id}
                 type="button"
                 aria-pressed={players.includes(player.id)}
-                className={`board-chip${players.includes(player.id) ? ' is-on' : ''}`}
+                aria-label={player.name}
+                className={`board-face-toggle${players.includes(player.id) ? ' is-on' : ''}`}
                 onClick={() =>
                   setPlayers((current) =>
                     current.includes(player.id)
@@ -694,11 +698,13 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
                   )
                 }
               >
-                {player.name}
+                <RosterAvatar playerId={player.id} name={player.name} size={48} />
+                <span>{player.name}</span>
               </button>
             ))}
           </div>
-          <div className="tracker-actions">
+          {players.length < 3 && <p className="poker-note">Hacen falta al menos 3 jugadores.</p>}
+          <div className="tracker-actions board-editor-actions">
             <button
               type="button"
               className="glass-btn primary-btn"
@@ -725,7 +731,7 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
                 void board.refresh();
               }}
             >
-              Emparejar la primera ronda
+              Emparejar ronda 1
             </button>
             <button
               type="button"
@@ -738,7 +744,6 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
               Cancelar
             </button>
           </div>
-          {players.length < 3 && <p className="poker-note">Hacen falta al menos 3 jugadores.</p>}
         </div>
       )}
     </section>
