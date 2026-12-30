@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AnimatedNumber from '../components/AnimatedNumber';
 import PaperLoading from '../components/PaperLoading';
@@ -11,6 +11,8 @@ import { PlaceBadge } from '../components/PlaceBadge';
 import BackToTable from '../components/board/BackToTable';
 import DuelRow from '../components/board/DuelRow';
 import GameArt from '../components/board/GameArt';
+import NewTournament from '../components/board/NewTournament';
+import PlayKind from '../components/board/PlayKind';
 import RosterPodium from '../components/RosterPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
@@ -26,19 +28,49 @@ import { confirmAction } from '../utils/confirmAction';
 
 const FORMATS = { SWISS: 'Suizo', LEAGUE: 'Liguilla', KNOCKOUT: 'Eliminatoria' } as const;
 
-/** Torneo de una quedada: emparejamientos de cada ronda, clasificación 3-1-0 y pasar de ronda. */
+/** Torneo: con `?n=` el de esa quedada; sin nada, empezar uno. */
 export default function BoardTournament({ leagueId }: { leagueId: string }) {
+  const [params] = useSearchParams();
+  const nightId = params.get('n');
+  return nightId ? (
+    <TournamentView leagueId={leagueId} nightId={nightId} />
+  ) : (
+    <TournamentSetup leagueId={leagueId} />
+  );
+}
+
+function TournamentSetup({ leagueId }: { leagueId: string }) {
+  const board = useBoardLeague(leagueId);
+  const { league, query } = board;
+  if (query.isPending) return <PaperLoading label="Cargando la liga" />;
+  if (!league) return <LeagueUnavailable error={query.error} onRetry={() => query.refetch()} />;
+  return (
+    <BoardPeople league={league}>
+      <section className="poker board board-play">
+        <header className="board-game-head">
+          <BackToTable />
+          <div>
+            <h1 className="m-0 poster-title">Nuevo torneo</h1>
+            <p>{league.name}</p>
+          </div>
+        </header>
+        <PlayKind current="/torneo" />
+        <NewTournament key={league.id} board={board} league={league} />
+      </section>
+    </BoardPeople>
+  );
+}
+
+/** Torneo de una quedada: emparejamientos de cada ronda, clasificación 3-1-0 y pasar de ronda. */
+function TournamentView({ leagueId, nightId }: { leagueId: string; nightId: string }) {
   const board = useBoardLeague(leagueId);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const nightId = params.get('n') ?? '';
   const names = useMemo(() => nameMap(board.league?.players ?? []), [board.league?.players]);
   const poll = useLivePollInterval();
   const tournament = useQuery({
     queryKey: queryKeys.boardTournament(board.id, nightId),
     queryFn: () => fetchTournament(board.id, nightId),
-    enabled: nightId !== '',
     retry: false,
     // Con el canal abierto los avisos llegan solos; sin él, un torneo sin acabar se vuelve a pedir.
     refetchInterval: ({ state }) =>
@@ -63,8 +95,6 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
     });
   }, [finished, board.id, nightId]);
 
-  // Sin quedada en la dirección no hay torneo que pedir: una consulta apagada no termina nunca.
-  if (nightId === '') return <Navigate to="/liga-juegos" replace />;
   if (board.query.isPending || tournament.isPending)
     return <PaperLoading label="Cargando el torneo" />;
   if (!board.league)

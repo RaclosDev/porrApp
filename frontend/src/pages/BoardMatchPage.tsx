@@ -13,6 +13,7 @@ import { keptForms } from '../components/board/sheet/keptForms';
 import type { SheetActions } from '../components/board/sheet/sheetTypes';
 import { chooseWithArrows } from '../components/board/radioKeys';
 import NewMatch from '../components/board/NewMatch';
+import PlayKind from '../components/board/PlayKind';
 import { matchCard } from '../components/board/boardCards';
 import { nameMap } from '../components/board/boardFormat';
 import { withoutMatch } from '../components/board/boardOptimistic';
@@ -64,6 +65,7 @@ export default function BoardMatchPage({ leagueId }: { leagueId: string }) {
                 <p>{league.name}</p>
               </div>
             </header>
+            <PlayKind current="/partida" />
             <NewMatch key={league.id} board={board} league={league} />
           </>
         )}

@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { beforeEach, expect, it, vi } from 'vitest';
-import BoardLeaguePage from '../../pages/BoardLeaguePage';
 import BoardMatchPage from '../../pages/BoardMatchPage';
 import { ApiError } from '../../services/apiError';
 import type {
@@ -116,7 +115,6 @@ function show(path: string) {
         <Link to="/partida?m=501">Volver</Link>
         <Routes>
           <Route path="/partida" element={<BoardMatchPage leagueId="9" />} />
-          <Route path="/liga-juegos" element={<BoardLeaguePage leagueId="9" />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -135,8 +133,8 @@ const names = () => sent.filter(({ path }) => path.endsWith('/players')).map((r)
 const rounds = () => sent.filter(({ path }) => path.endsWith('/entries'));
 
 it('nombres seguidos: el siguiente se escribe mientras viaja el anterior y no se corta', async () => {
-  show('/liga-juegos');
-  const input = await screen.findByLabelText('Nombre del jugador nuevo');
+  show('/partida');
+  const input = await screen.findByLabelText('Nombre de alguien nuevo');
   type(input, 'Rosa');
   fireEvent.submit(input.closest('form')!);
   expect(input).toHaveValue('');
@@ -154,8 +152,8 @@ it('nombres seguidos: el siguiente se escribe mientras viaja el anterior y no se
 });
 
 it('un nombre que falla vuelve a la casilla, sin pisar el que se está escribiendo', async () => {
-  show('/liga-juegos');
-  const input = await screen.findByLabelText('Nombre del jugador nuevo');
+  show('/partida');
+  const input = await screen.findByLabelText('Nombre de alguien nuevo');
   type(input, 'Rosa');
   fireEvent.submit(input.closest('form')!);
   await settle();

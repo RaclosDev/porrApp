@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import LeagueHero from '../components/league/LeagueHero';
+import LeagueInviteDialog from '../components/league/LeagueInviteDialog';
 import AnimatedNumber from '../components/AnimatedNumber';
 import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
@@ -13,7 +15,10 @@ import WinnerFaces from '../components/board/WinnerFaces';
 import DuelRow from '../components/board/DuelRow';
 import GameArt from '../components/board/GameArt';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
+import BoardPlayersDialog from '../components/board/BoardPlayersDialog';
 import BoardScene from '../components/board/BoardScene';
+import PlanNight from '../components/board/PlanNight';
+import { withoutNight } from '../components/board/boardOptimistic';
 import { moveWithArrows } from '../components/board/radioKeys';
 import ShownTotal from '../components/board/ShownTotal';
 import {
@@ -33,9 +38,13 @@ import PokerFreeTable from '../components/poker/PokerFreeTable';
 import RosterPodium from '../components/RosterPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
+import { confirmAction } from '../utils/confirmAction';
+import { listUndoToast } from '../utils/listUndoToast';
 import {
   answerNight,
   claimBoardPlayer,
+  deleteNight,
+  scheduleNight,
   type BoardAttendance,
   type BoardLeague,
   type BoardMatchSummary,
@@ -61,6 +70,7 @@ type Board = ReturnType<typeof useBoardLeague>;
 export default function BoardTable({ leagueId }: { leagueId: string | null }) {
   const board = useBoardLeague(leagueId);
   const navigate = useNavigate();
+  const [showPlayers, setShowPlayers] = useState(false);
   const { league, query } = board;
   const standings = useQuery({
     ...boardSeasonStandingsQuery(board.id),
@@ -101,9 +111,13 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
           <ParticipantsPill
             count={league.players.length}
             noun={['jugador', 'jugadores']}
-            onOpen={() => navigate('/liga-juegos')}
+            onOpen={() => setShowPlayers(true)}
           />
         </LeagueHero>
+
+        {showPlayers && (
+          <BoardPlayersDialog league={league} onClose={() => setShowPlayers(false)} />
+        )}
 
         <div className="home-dashboard-grid poker-home-grid">
           <div className="poker-next-column">
@@ -272,6 +286,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                 </section>
               </div>
             )}
+            <PlanNight board={board} league={league} />
           </div>
         </div>
       </section>
@@ -421,6 +436,37 @@ function NightCard({
         if (!next && previous) queryClient.setQueryData(key, previous);
       });
   }
+  // Un torneo o una partida jugada no se pierden por quitar la quedada.
+  const removable = night.canDelete !== false && !night.format && night.matches.length === 0;
+  const remove = async () => {
+    // Sin respuestas, programarla otra vez la deja igual: se deshace. Si las hay, se confirma antes.
+    const restorable = night.attendance.length === 0;
+    if (
+      !restorable &&
+      !(await confirmAction({
+        title: '¿Quitar la quedada?',
+        message: 'Se pierden las respuestas de quien ya ha contestado.',
+        confirmLabel: 'Quitar',
+      }))
+    )
+      return;
+    const next = await board.changeOptimistic(
+      () => deleteNight(league.id, night.id),
+      'No se pudo quitar',
+      (current) => withoutNight(current, night.id),
+    );
+    if (next && restorable) {
+      listUndoToast(
+        `Quedada «${night.title || formatDay(night.playedOn)}» quitada`,
+        () =>
+          board.change(
+            () => scheduleNight(league.id, night.playedOn, night.title ?? ''),
+            'No se pudo deshacer',
+          ),
+        `board-night-${night.id}`,
+      );
+    }
+  };
   const mine = night.attendance.find((row) => row.playerId === league.myPlayerId)?.answer;
   const going = night.attendance.filter((row) => row.answer === 'YES');
   const names = new Map(league.players.map((player) => [player.id, player.name]));
@@ -438,6 +484,16 @@ function NightCard({
           </h2>
           <p className="poker-note first-letter:uppercase">{formatDay(night.playedOn)}</p>
         </div>
+        {removable && (
+          <button
+            type="button"
+            className="home-link-btn board-night-remove"
+            disabled={board.busy}
+            onClick={() => void remove()}
+          >
+            Quitar
+          </button>
+        )}
       </header>
       {going.length === 0 ? (
         <p className="poker-note">Nadie ha dicho que va todavía.</p>
@@ -481,15 +537,21 @@ function NightCard({
 
 /** Hasta terminar la primera partida, en vez de tarjetas vacías: qué falta para estrenar la liga. */
 function FirstSteps({ league }: { league: BoardLeague }) {
+  const [inviting, setInviting] = useState(false);
   const steps = [
     {
       done: league.players.length > 1,
       title: 'Apunta a la gente',
-      text: 'Por enlace, QR o por su nombre.',
+      text: 'Por enlace o QR. Sin cuenta, al empezar la partida.',
       action: (
-        <Link className="glass-btn" to="/liga-juegos">
+        <button
+          type="button"
+          className="glass-btn"
+          aria-haspopup="dialog"
+          onClick={() => setInviting(true)}
+        >
           Invitar
-        </Link>
+        </button>
       ),
     },
     {
@@ -531,6 +593,13 @@ function FirstSteps({ league }: { league: BoardLeague }) {
           </li>
         ))}
       </ol>
+      {inviting && league.joinCode && (
+        <LeagueInviteDialog
+          name={league.name}
+          joinCode={league.joinCode}
+          onClose={() => setInviting(false)}
+        />
+      )}
     </section>
   );
 }

@@ -17,7 +17,6 @@ type WarmUpScreen =
   | 'pokerHallOfFame'
   | 'boardMatch'
   | 'boardHistory'
-  | 'boardLeague'
   | 'boardTournament'
   | 'boardRanking'
   | 'home'
@@ -37,7 +36,6 @@ const SCREEN_OF_PATH: Record<string, WarmUpPage> = {
   [pokerRoutes.hallOfFame.to]: 'pokerHallOfFame',
   '/partida': 'boardMatch',
   '/historico': 'boardHistory',
-  '/liga-juegos': 'boardLeague',
   '/torneo': 'boardTournament',
 };
 
@@ -49,7 +47,6 @@ const KIND_OF_SCREEN: Record<WarmUpPage, Exclude<LeagueHint, 'other'>> = {
   pokerHallOfFame: 'poker',
   boardMatch: 'scoreboard',
   boardHistory: 'scoreboard',
-  boardLeague: 'scoreboard',
   boardTournament: 'scoreboard',
   boardRanking: 'scoreboard',
 };

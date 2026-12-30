@@ -132,28 +132,6 @@
     cursor: pointer;
   }
 
-  .board-player-list {
-    display: grid;
-    gap: 8px;
-    margin: 10px 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .board-player-list > li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-  }
-
-  /* Fila que se está borrando: atenuada hasta que contesta el servidor. */
-  .board-player-list > li.is-removing {
-    opacity: 0.55;
-    pointer-events: none;
-  }
-
   .board-edit {
     margin: 10px 0;
     padding: 12px;
@@ -1113,20 +1091,6 @@
     margin-top: 1.4rem;
   }
 
-  /* ---- Ajustes, torneo y ver sin cuenta ---- */
-  .board-settings {
-    display: grid;
-    gap: 0.85rem;
-  }
-
-  .board-settings > .poker-panel {
-    margin: 0;
-  }
-
-  .board-settings .board-player-list > li {
-    gap: 0.6rem;
-  }
-
   .board-watch {
     max-width: 34rem;
     margin-inline: auto;
@@ -1181,23 +1145,6 @@
   .board-ranking tr.is-out th,
   .board-ranking tr.is-out td {
     opacity: 0.55;
-  }
-
-  .board-settings .board-grid-2 > * {
-    min-width: 0;
-  }
-
-  .board-settings .board-grid-2 .glass-input {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .board-settings [aria-labelledby='board-games-title'] .board-player-list > li {
-    display: grid;
-    gap: 0.1rem;
-    justify-items: start;
-    min-height: 0;
-    padding: 0.35rem 0;
   }
 
   /* ---- Maneras de apuntar y orden del ranking ---- */
@@ -1310,11 +1257,6 @@
     width: 100%;
     max-width: 100%;
     min-width: 0;
-  }
-
-  .board-tournament-form {
-    display: grid;
-    gap: 14px;
   }
 
   .board-watch-cta {
