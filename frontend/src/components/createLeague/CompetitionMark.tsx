@@ -24,7 +24,7 @@ export default function CompetitionMark({
   }
   const onError = () => setFailed(true);
   return (
-    <span className="create-league-option-mark">
+    <span className={`create-league-option-mark${logo.plate ? ' has-plate' : ''}`}>
       <img
         className="is-light"
         src={logo.light}

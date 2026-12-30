@@ -280,7 +280,7 @@ describe('crear con pocos toques', () => {
     renderAt();
     fireEvent.click(await screen.findByRole('radio', { name: 'Fútbol' }));
     next();
-    fireEvent.click(screen.getByRole('radio', { name: 'Champions' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Champions League' }));
     next();
     screen.getAllByRole('radio').forEach((mode) => {
       if ((mode as HTMLInputElement).name !== 'cl-format') return;

@@ -3,7 +3,9 @@ package app.porrapp.service.tournament;
 import app.porrapp.service.sync.EventRounds;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.model.Competition;
+import app.porrapp.model.FootballCatalog;
 import app.porrapp.model.Match;
+import app.porrapp.model.MatchStatusNormalized;
 import app.porrapp.repository.CompetitionRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.sports.FootballDataClient;
@@ -276,7 +278,8 @@ public class OfficialMatchdayService {
         if (changed == NOT_COVERED) {
             Integer inferred = new TransactionTemplate(transactionManager).execute(status -> {
                 int count = 0;
-                for (var assigned : inferMatchdays(matchRepository.findByCompetitionId(competition.getId())).entrySet()) {
+                for (var assigned : inferMatchdays(matchRepository.findByCompetitionId(competition.getId()),
+                        fillsGaps(competition)).entrySet()) {
                     String round = EventRounds.MATCHDAY_PREFIX + assigned.getValue();
                     Match match = assigned.getKey();
                     if (!round.equals(match.getRound())) {
@@ -306,15 +309,31 @@ public class OfficialMatchdayService {
      * volvería a jugar o ya tiene todos sus partidos (la mitad de los equipos). Los partidos de antes del último parón largo son de otra temporada y no se numeran.
      */
     static Map<Match, Integer> inferMatchdays(List<Match> matches) {
+        return inferMatchdays(matches, false);
+    }
+
+    /**
+     * En las ligas de América, donde cada equipo juega una vez por jornada, un aplazado publicado ya con su fecha
+     * nueva ocupa el hueco que dejó. La MLS no: sus equipos descansan y juegan entre semana sin orden.
+     */
+    static boolean fillsGaps(Competition competition) {
+        FootballCatalog.Entry entry = FootballCatalog.of(competition.getExternalId());
+        return entry != null && entry.gradual() || competition.shortTournament() != null;
+    }
+
+    static Map<Match, Integer> inferMatchdays(List<Match> matches, boolean fillGaps) {
         List<Match> dated = matches.stream()
                 // Las eliminatorias de una competición de liga (Champions…) llevan su ronda, no una jornada.
-                .filter(m -> !EventRounds.isKnockout(m.getRound()))
-                .filter(m -> m.getMatchDate() != null && m.getHomeTeam() != null && m.getAwayTeam() != null
-                        && m.getHomeTeam().getId() != null && m.getAwayTeam().getId() != null
-                        && !app.porrapp.model.Team.isPlaceholder(m.getHomeTeam())
-                        && !app.porrapp.model.Team.isPlaceholder(m.getAwayTeam()))
-                .sorted(Match.BY_BRACKET)
+                .filter(m -> !EventRounds.isKnockout(m.getRound()) && !EventRounds.isGroupPhase(m.getRound()))
+                .filter(m -> m.getMatchDate() != null && hasTeams(m))
                 .toList();
+        // Un partido aplazado que el proveedor vuelve a dar con otro identificador va en la jornada del original.
+        Map<String, Match> replaced = new HashMap<>();
+        dated.stream().filter(OfficialMatchdayService::calledOff).forEach(m -> replaced.put(pair(m), m));
+        Map<Match, Match> originals = new IdentityHashMap<>();
+        dated.stream().filter(m -> !calledOff(m) && replaced.containsKey(pair(m)))
+                .forEach(m -> originals.put(replaced.get(pair(m)), m));
+        dated = dated.stream().filter(m -> !originals.containsValue(m)).sorted(Match.BY_BRACKET).toList();
         int seasonStart = 0;
         for (int i = 1; i < dated.size(); i++) {
             if (Duration.between(originalDate(dated.get(i - 1)), originalDate(dated.get(i))).compareTo(NEW_SEASON_GAP) > 0) {
@@ -327,22 +346,88 @@ public class OfficialMatchdayService {
             teams.add(m.getHomeTeam().getId());
             teams.add(m.getAwayTeam().getId());
         });
-        int perRound = Math.max(1, teams.size() / 2);
+        Map<Match, Integer> matchdays = numberByDate(season, teams.size() / 2, fillGaps);
+        originals.forEach((original, again) -> {
+            if (matchdays.containsKey(original)) matchdays.put(again, matchdays.get(original));
+        });
+        return matchdays;
+    }
+
+    private static boolean calledOff(Match match) {
+        return match.getStatus() == MatchStatusNormalized.POSTPONED || match.getStatus() == MatchStatusNormalized.CANCELLED
+                || match.getStatus() == MatchStatusNormalized.ABANDONED;
+    }
+
+    private static String pair(Match match) {
+        return match.getHomeTeam().getId() + "-" + match.getAwayTeam().getId();
+    }
+
+    /**
+     * Numera los partidos por fecha original, con como mucho {@code perRound} por jornada y uno por equipo.
+     *
+     * @param fillGaps si un partido va a la primera jornada en la que faltan sus dos equipos, y no siempre a la última:
+     *                 así uno aplazado vuelve a la suya
+     */
+    private static Map<Match, Integer> numberByDate(List<Match> matches, int perRound, boolean fillGaps) {
         Map<Match, Integer> result = new IdentityHashMap<>();
-        Set<Long> playing = new HashSet<>();
-        int round = 1;
-        for (Match match : season) {
+        List<Set<Long>> rounds = new ArrayList<>();
+        for (Match match : matches.stream().sorted(Match.BY_BRACKET).toList()) {
             Long home = match.getHomeTeam().getId();
             Long away = match.getAwayTeam().getId();
-            if (playing.contains(home) || playing.contains(away) || playing.size() / 2 >= perRound) {
-                round++;
-                playing.clear();
-            }
-            playing.add(home);
-            playing.add(away);
-            result.put(match, round);
+            int round = fillGaps ? 0 : Math.max(0, rounds.size() - 1);
+            while (round < rounds.size() && (rounds.get(round).contains(home) || rounds.get(round).contains(away)
+                    || rounds.get(round).size() / 2 >= Math.max(1, perRound))) round++;
+            if (round == rounds.size()) rounds.add(new HashSet<>());
+            rounds.get(round).addAll(List.of(home, away));
+            result.put(match, round + 1);
         }
         return result;
+    }
+
+    /**
+     * Fecha de cada partido de las eliminatorias que en realidad son grupos: en Colombia los cuadrangulares llegan
+     * como «semifinales», con ocho equipos y todos contra todos. Cada fecha se predice y se cierra por separado, como
+     * una jornada.
+     *
+     * @return partidos cuya ronda ha cambiado
+     */
+    public int labelGroupPhases(Competition competition) {
+        int changed = 0;
+        for (var labelled : groupPhases(matchRepository.findByCompetitionId(competition.getId())).entrySet()) {
+            Match match = labelled.getKey();
+            if (labelled.getValue().equals(match.getRound())) continue;
+            match.setRound(labelled.getValue());
+            matchRepository.save(match);
+            changed++;
+        }
+        return changed;
+    }
+
+    static Map<Match, String> groupPhases(List<Match> matches) {
+        // Los ya numerados van con los que aún llegan como semifinales.
+        List<Match> phase = matches.stream().filter(match -> match.getMatchDate() != null && hasTeams(match)
+                && ("sf".equals(match.getRound()) || EventRounds.isGroupPhase(match.getRound()))).toList();
+        Map<Long, Set<Long>> rivals = new HashMap<>();
+        for (Match match : phase) {
+            rivals.computeIfAbsent(match.getHomeTeam().getId(), id -> new HashSet<>()).add(match.getAwayTeam().getId());
+            rivals.computeIfAbsent(match.getAwayTeam().getId(), id -> new HashSet<>()).add(match.getHomeTeam().getId());
+        }
+        // Unas semifinales son dos cruces: cuatro equipos y un solo rival cada uno.
+        boolean groups = rivals.size() > 4 || rivals.values().stream().anyMatch(teams -> teams.size() > 1)
+                || phase.stream().anyMatch(match -> EventRounds.isGroupPhase(match.getRound()));
+        if (!groups) return Map.of();
+        boolean three = phase.stream().anyMatch(match -> match.getRound().startsWith(EventRounds.TRIANGULAR));
+        Map<Match, String> result = new IdentityHashMap<>();
+        numberByDate(phase, rivals.size() / (three ? 3 : 2), true).forEach((match, date) ->
+                result.put(match, (three ? EventRounds.TRIANGULAR : EventRounds.QUADRANGULAR) + " · Fecha " + date));
+        return result;
+    }
+
+    private static boolean hasTeams(Match match) {
+        return match.getHomeTeam() != null && match.getAwayTeam() != null
+                && match.getHomeTeam().getId() != null && match.getAwayTeam().getId() != null
+                && !app.porrapp.model.Team.isPlaceholder(match.getHomeTeam())
+                && !app.porrapp.model.Team.isPlaceholder(match.getAwayTeam());
     }
 
     private static Instant originalDate(Match match) {

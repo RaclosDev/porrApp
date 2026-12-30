@@ -195,11 +195,12 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
                           @Param("competition") app.porrapp.model.Competition competition);
 
     /**
-     * Por competición: partidos, partidos sin terminar y partidos de fase de grupos. Sirve para saber al
-     * crear una liga si la competición ya acabó y si tiene grupos que pronosticar.
+     * Por competición: partidos, partidos por jugar (un aplazado sin fecha nueva no lo está) y partidos de fase de
+     * grupos. Sirve para saber al crear una liga si la competición ya acabó y si tiene grupos que pronosticar.
      */
-    @Query("SELECT m.competition.id, COUNT(m), SUM(CASE WHEN m.finished = true OR m.status = "
-            + "app.porrapp.model.MatchStatusNormalized.CANCELLED THEN 0 ELSE 1 END), "
+    @Query("SELECT m.competition.id, COUNT(m), SUM(CASE WHEN m.finished = true OR m.status IN ("
+            + "app.porrapp.model.MatchStatusNormalized.CANCELLED, app.porrapp.model.MatchStatusNormalized.POSTPONED, "
+            + "app.porrapp.model.MatchStatusNormalized.ABANDONED) THEN 0 ELSE 1 END), "
             + "SUM(CASE WHEN m.groupName IS NOT NULL AND m.groupName <> '' THEN 1 ELSE 0 END) "
             + "FROM Match m WHERE m.competition IS NOT NULL GROUP BY m.competition.id")
     List<Object[]> calendarStatsByCompetition();

@@ -47,6 +47,8 @@ public class Edition {
         if (competition.getOwnerLeague() != null || competition.getExternalId() == null
                 || competition.getExternalId().isBlank()) return false;
         if (Sport.ofExternalId(competition.getExternalId()) != Sport.FOOTBALL) return false;
+        FootballCatalog.Entry entry = FootballCatalog.of(competition.getExternalId());
+        if (entry != null && !entry.scorers()) return false;
         return format == PoolFormat.MATCH_DAY || isGroupTournamentBracket(competition, format);
     }
 

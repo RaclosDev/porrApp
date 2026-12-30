@@ -8,6 +8,7 @@ import type { Group } from '../../types/api';
 import { confirmAction } from '../../utils/confirmAction';
 import { errorMessage } from '../../utils/errors';
 import { plural } from '../../utils/format';
+import { competitionDetail } from '../createLeague/draft/footballRegions';
 import MatchSelectionPicker from '../matchSelection/MatchSelectionPicker';
 import {
   addableCompetitions,
@@ -86,6 +87,7 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
       ? addableCompetitions(competitions.data, primaryId, view.competitionIds).map((item) => ({
           id: item.id,
           name: item.name,
+          detail: competitionDetail(item),
           locked: view.competitions.some((saved) => saved.id === item.id && saved.locked),
         }))
       : undefined;

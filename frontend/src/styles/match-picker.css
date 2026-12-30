@@ -223,6 +223,14 @@
     overflow-wrap: anywhere;
   }
 
+  .match-picker-team small {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
   .match-picker-matches {
     display: flex;
     flex-direction: column;

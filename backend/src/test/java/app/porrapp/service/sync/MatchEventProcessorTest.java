@@ -754,6 +754,40 @@ class MatchEventProcessorTest {
     }
 
     @Test
+    @DisplayName("Un ascendido que aún no está en la lista de equipos nace con su partido; un hueco por decidir, no")
+    void aPromotedClubIsBornWithItsFirstMatchAndAnUndecidedSlotIsNot() throws Exception {
+        Competition brazil = Competition.builder().id(18L).name("Brasileirão").externalId("bra.1")
+                .formatType("LEAGUE").season("2026").build();
+        Team placeholder = Team.builder().id(99L).name(Team.PLACEHOLDER_NAME).nameEn(Team.PLACEHOLDER_NAME_EN).build();
+        when(teamRepository.findByExternalId(any())).thenReturn(Optional.empty());
+        when(teamRepository.findCatalogByName(Team.PLACEHOLDER_NAME)).thenReturn(Optional.of(placeholder));
+        when(teamRepository.save(any(Team.class))).thenAnswer(inv -> {
+            Team saved = inv.getArgument(0);
+            saved.setId(500L);
+            return saved;
+        });
+        when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
+        JsonNode event = JSON.readTree("""
+                {"id": "401", "date": "2026-06-15T19:00Z", "competitions": [{
+                   "status": {"type": {"state": "pre", "completed": false}},
+                   "competitors": [
+                     {"homeAway": "home", "team": {"displayName": "Fortaleza", "id": "6272", "isActive": true,
+                                                   "logo": "https://example.test/6272.png"}},
+                     {"homeAway": "away", "team": {"displayName": "Semifinal 1 Winner", "id": "131554", "isActive": false}}
+                   ]}]}
+                """);
+
+        processor.process(event, cache, new SyncBatch(brazil));
+
+        Match match = savedMatch();
+        assertEquals("Fortaleza", match.getHomeTeam().getName());
+        assertEquals("soccer-6272", match.getHomeTeam().getExternalId());
+        assertEquals("https://example.test/6272.png", match.getHomeTeam().getLogoUrl());
+        assertSame(placeholder, match.getAwayTeam());
+        verify(competitionTeamRepository).link(18L, 500L);
+    }
+
+    @Test
     @DisplayName("Un equipo de fútbol guardado con el id sin prefijo se reconoce y recibe el id nuevo")
     void aFootballTeamSavedBeforeThePrefixIsRecognisedAndUpgraded() throws Exception {
         Team legacy = Team.builder().id(3L).name("Francia").nameEn("France").externalId("478").build();

@@ -184,7 +184,7 @@ final class EspnEvent {
         String round = EventRounds.fromSlug(seasonSlug);
         if (comp != null && "LEAGUE".equalsIgnoreCase(comp.getFormatType())) {
             // La fase de liga va por jornadas; las eliminatorias que la siguen (Champions…) guardan su ronda.
-            return new MatchMetadata(group, EventRounds.isKnockout(round) ? round : null);
+            return new MatchMetadata(group, EventRounds.isKnockout(round) || EventRounds.isGroupPhase(round) ? round : null);
         }
 
         if (round != null) {

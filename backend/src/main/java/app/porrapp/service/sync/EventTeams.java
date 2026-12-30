@@ -1,6 +1,7 @@
 package app.porrapp.service.sync;
 
 import app.porrapp.model.Competition;
+import app.porrapp.model.FootballCatalog;
 import app.porrapp.model.Team;
 import app.porrapp.model.TeamExternalIds;
 import app.porrapp.repository.CompetitionTeamRepository;
@@ -122,6 +123,14 @@ public class EventTeams {
             link(team, batch);
             return team;
         }
+        if (team == null && isNewClub(competitor, batch.competition)) {
+            // Un ascendido: el calendario de la temporada nueva sale antes que su lista de equipos.
+            String logo = competitor.node().path("team").path("logo").asText("");
+            team = teamRepository.save(Team.builder().name(competitor.nameEn()).nameEn(competitor.nameEn())
+                    .externalId(competitor.espnId()).logoUrl(logo.isBlank() ? null : logo).build());
+            cache.put(competitor.espnId(), team);
+            batch.teamsUpdated++;
+        }
         if (team == null) return placeholderTeam(cache);
 
         boolean changed = false;
@@ -153,6 +162,17 @@ public class EventTeams {
         }
         link(team, batch);
         return team;
+    }
+
+    /**
+     * Si es un club de verdad que aún no está en el catálogo. Los huecos por decidir («Ganador semifinal 1») llegan
+     * como equipos sin actividad, y en un torneo con grupos los equipos salen de su sorteo.
+     */
+    private static boolean isNewClub(EspnEvent.Competitor competitor, Competition competition) {
+        return competitor != null && competition != null && !competition.isGroupTournament()
+                && FootballCatalog.of(competition.getExternalId()) != null
+                && !isPlaceholderName(competitor.nameEn())
+                && competitor.node().path("team").path("isActive").asBoolean(false);
     }
 
     /**

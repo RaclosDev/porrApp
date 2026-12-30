@@ -36,7 +36,7 @@ public final class MatchRound {
     private static final Map<String, String> KNOCKOUT_LABELS = Map.ofEntries(
             Map.entry("playoff", "Playoff"), Map.entry("r32", "Dieciseisavos"), Map.entry("r16", "Octavos de final"),
             Map.entry("qf", "Cuartos de final"), Map.entry("sf", "Semifinales"), Map.entry("third", "Tercer puesto"),
-            Map.entry("final", "Final"), Map.entry("roundrobin", "Fase de grupos"), Map.entry("playin", "Play-in"),
+            Map.entry("final", "Final"), Map.entry("grandfinal", "Gran final"), Map.entry("roundrobin", "Fase de grupos"), Map.entry("playin", "Play-in"),
             // Rondas de la Copa del Rey antes de dieciseisavos.
             Map.entry("qualifying", "Ronda previa"), Map.entry("round1", "Primera ronda"),
             Map.entry("round2", "Segunda ronda"));

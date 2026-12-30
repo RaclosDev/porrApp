@@ -39,7 +39,7 @@ class CompetitionServiceTest {
     @InjectMocks private CompetitionService service;
 
     @Test
-    void onlyCompetitionsWithAProviderAreSyncableSortedByName() {
+    void onlyCompetitionsWithAProviderAreSyncable() {
         when(competitions.findAll()).thenReturn(List.of(
                 Competition.builder().id(1L).name("premier").externalId("eng.1").build(),
                 Competition.builder().id(2L).name("Mi copa").externalId(" ").build(),
@@ -47,6 +47,33 @@ class CompetitionServiceTest {
 
         assertThat(service.findSyncableCompetitions()).extracting(CompetitionDTO::name)
                 .containsExactly("LaLiga", "premier");
+    }
+
+    @Test
+    void footballFollowsTheOrderOfItsCatalogAndSaysWhereItIsPlayed() {
+        when(competitions.findAll()).thenReturn(List.of(
+                Competition.builder().id(1L).name("Bundesliga").externalId("ger.1").build(),
+                Competition.builder().id(2L).name("Liga AUF Uruguaya").externalId("uru.1").season("Apertura 2027").build(),
+                Competition.builder().id(3L).name("LaLiga").externalId("esp.1").build(),
+                Competition.builder().id(4L).name("Fórmula 1").externalId("f1").build()));
+        when(matches.calendarStatsByCompetition()).thenReturn(List.<Object[]>of(new Object[]{2L, 120L, 120L, 0L}));
+
+        var found = service.findSyncableCompetitions();
+
+        assertThat(found).extracting(CompetitionDTO::id).containsExactly(3L, 1L, 2L, 4L);
+        assertThat(found.get(2).football().country()).isEqualTo("Uruguay");
+        assertThat(found.get(2).football().scorers()).isFalse();
+        assertThat(found.get(3).football()).isNull();
+    }
+
+    @Test
+    void anAmericanLeagueIsNotOfferedUntilItsCalendarIsPublished() {
+        when(competitions.findAll()).thenReturn(List.of(
+                Competition.builder().id(1L).name("Liga 1 de Perú").externalId("per.1").build(),
+                Competition.builder().id(2L).name("LaLiga").externalId("esp.1").build()));
+
+        assertThat(service.findSyncableCompetitions()).extracting(CompetitionDTO::finished)
+                .containsExactly(false, true);
     }
 
     @Test

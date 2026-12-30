@@ -8,6 +8,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Nombres de las rondas y jornadas con las que se guardan los partidos. */
 public final class EventRounds {
@@ -15,9 +17,31 @@ public final class EventRounds {
     private EventRounds() {
     }
 
+    /** Final del año entre los campeones de sus torneos (Costa Rica, Venezuela), aparte de la de cada torneo. */
+    static final String GRAND_FINAL = "grandfinal";
+
     /** Rondas eliminatorias, que una competición de liga (Champions…) también guarda. */
     private static final Set<String> KNOCKOUT_ROUNDS =
-            Set.of("playoff", "r32", "r16", "qf", "sf", "third", "final");
+            Set.of("playoff", "r32", "r16", "qf", "sf", "third", "final", GRAND_FINAL);
+
+    /** Fases en grupos que en América sustituyen a las semifinales: cuatro o tres equipos, todos contra todos. */
+    public static final String QUADRANGULAR = "Cuadrangulares";
+    public static final String TRIANGULAR = "Triangulares";
+
+    /** Fase de una eliminatoria de liga en la que juega cada partido: ni jornada de la fase regular ni cruce. */
+    public static boolean isGroupPhase(String round) {
+        return round != null && (round.startsWith(QUADRANGULAR) || round.startsWith(TRIANGULAR));
+    }
+
+    /**
+     * Fase de un torneo corto: «torneo-clausura-2022-23» (la regular, sin nada detrás), «clausura---playoff-finals»,
+     * «apertura-playoffs--quarterfinals», «intermedio-final», «apertura-quadrangular».
+     */
+    private static final Pattern TOURNAMENT_PHASE = Pattern.compile("(?:torneo-)?(?:apertura|clausura|intermedio|inicial)"
+            + "(?:-\\d{4}(?:-\\d{2})?)?(?:-playoffs)?(?:-+(.+))?");
+    /** Eliminatorias del año sin nombre de torneo: «playoffs---finals», «championship-playoff-semifinal», «grand-final». */
+    private static final Pattern YEAR_PHASE = Pattern.compile(
+            "(?:championship-)?playoffs?-+((?:quarter|semi)?finals?|first-round)(?:-+.+)?|(finals|grand-finals?)");
 
     public static boolean isKnockout(String round) {
         return round != null && KNOCKOUT_ROUNDS.contains(round);
@@ -26,14 +50,13 @@ public final class EventRounds {
     /** Ronda que ESPN indica en {@code season.slug}; null si el evento no la trae o no se reconoce. */
     static String fromSlug(String slug) {
         String key = slug == null ? "" : slug.toLowerCase();
-        // Playoffs con prefijo de la fase: «eastern-conference-playoffs---round-one» (MLS),
-        // «apertura---quarterfinals» (Liga MX).
+        Matcher tournament = TOURNAMENT_PHASE.matcher(key);
+        if (tournament.matches()) return tournament.group(1) == null ? null : leagueStage(tournament.group(1));
+        Matcher year = YEAR_PHASE.matcher(key);
+        if (year.matches()) return leagueStage(year.group(1) != null ? year.group(1) : year.group(2));
+        // Playoffs con prefijo de la fase: «eastern-conference-playoffs---round-one» (MLS).
         int phase = key.indexOf("---");
-        if (phase >= 0) {
-            String round = phasedRound(key.substring(0, phase), key.substring(phase + 3));
-            // Una repesca con nombre propio («clausura-2026---7th-seed-game») no es una jornada más.
-            return round == null && key.matches("(torneo-)?(apertura|clausura|intermedio|inicial)-.*") ? "playoff" : round;
-        }
+        if (phase >= 0) return phasedRound(key.substring(0, phase), key.substring(phase + 3));
         return switch (key) {
             case "play-in" -> "playin";
             case "group-stage" -> "group";
@@ -45,7 +68,7 @@ public final class EventRounds {
             case "first-stage", "second-stage", "third-stage" -> "qualifying";
             // Final de la MLS: las de conferencia llegan con prefijo.
             case "mls-cup" -> "final";
-            case "first-round" -> "round1";
+            case "first-round", "round-one" -> "round1";
             case "second-round" -> "round2";
             case "knockout-round-playoffs" -> "playoff";
             case "round-of-32" -> "r32";
@@ -59,17 +82,33 @@ public final class EventRounds {
     }
 
     /**
+     * Eliminatoria de una liga americana. Una con nombre propio («7th-seed-game», «semifinal-qualifiers») es una
+     * repesca, nunca una jornada más.
+     */
+    private static String leagueStage(String stage) {
+        if (stage.contains("quadrangular")) return QUADRANGULAR;
+        if (stage.contains("triangular")) return TRIANGULAR;
+        return switch (stage.replaceFirst("^playoffs?-+", "").replaceFirst("s$", "")) {
+            case "round-of-32" -> "r32";
+            case "round-of-16" -> "r16";
+            case "quarterfinal" -> "qf";
+            case "semifinal" -> "sf";
+            case "final" -> "final";
+            case "grand-final" -> GRAND_FINAL;
+            default -> "playoff";
+        };
+    }
+
+    /**
      * Ronda de unos playoffs divididos en fases. Los de conferencia de la MLS terminan en una final de
      * conferencia que es la semifinal del torneo (la final es la MLS Cup): wild card, primera ronda (8 series),
-     * semifinales de conferencia (cuartos), final de conferencia (semis). La liguilla de la Liga MX va de
-     * cuartos a la final; el play-in que la precedía, como playoff.
+     * semifinales de conferencia (cuartos), final de conferencia (semis).
      */
     private static String phasedRound(String prefix, String stage) {
         boolean conference = prefix.contains("conference");
         return switch (stage) {
             case "wild-card", "play-in" -> "playoff";
-            case "round-of-32" -> "r32";
-            case "round-one", "round-of-16" -> "r16";
+            case "round-one" -> "r16";
             case "quarterfinals" -> "qf";
             case "semifinals" -> conference ? "qf" : "sf";
             case "final", "finals" -> conference ? "sf" : "final";

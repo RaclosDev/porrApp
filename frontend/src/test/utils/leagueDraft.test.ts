@@ -315,7 +315,7 @@ describe('borrador de liga', () => {
         }),
       ],
     };
-    expect(competitionUnavailableReason(withData.competitions[0])).toMatch(/terminado/);
+    expect(competitionUnavailableReason(withData.competitions[0])).toMatch(/no tiene partidos/);
     // Las terminadas no se ofrecen: ni en su deporte ni como deporte si no queda ninguna abierta.
     expect(competitionsOfSport(withData, 'FOOTBALL').map((item) => item.id)).toEqual([6, 7]);
     expect(

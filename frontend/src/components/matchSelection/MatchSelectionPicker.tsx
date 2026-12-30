@@ -1,7 +1,9 @@
 import { useId, useMemo, useState } from 'react';
-import { Lock, Search } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import AnimatedNumber from '../AnimatedNumber';
+import SearchField from '../SearchField';
 import type { SelectableMatch, SelectableTeam } from '../../types/api';
+import { foldText } from '../../utils/text';
 import { displayRoundLabel, formatMatchDate } from '../../utils/matchday';
 import {
   MAX_COMPETITIONS,
@@ -23,6 +25,8 @@ import {
 interface CompetitionOption {
   id: number;
   name: string;
+  /** País y torneo, para saber cuál es («México · Clausura 2027»). */
+  detail?: string | null;
   /** Tiene partidos cerrados con predicciones en la liga: no se puede quitar. */
   locked?: boolean;
 }
@@ -64,6 +68,7 @@ export default function MatchSelectionPicker({
   const uid = useId();
   const [teamQuery, setTeamQuery] = useState('');
   const [matchQuery, setMatchQuery] = useState('');
+  const [competitionQuery, setCompetitionQuery] = useState('');
   const [showPlayed, setShowPlayed] = useState(false);
   const [competitionFilter, setCompetitionFilter] = useState<number | null>(null);
   const multi = isMultiCompetition(value);
@@ -111,6 +116,10 @@ export default function MatchSelectionPicker({
   const upcoming = rounds.filter((group) => !group.closed);
   const visible = showPlayed ? rounds : upcoming;
   const visibleTeams = teams.filter((team) => teamsQuery(team, teamQuery));
+
+  const visibleCompetitions = (otherCompetitions ?? []).filter((item) =>
+    foldText(`${item.name} ${item.detail ?? ''}`).includes(foldText(competitionQuery.trim())),
+  );
 
   const changeMode = (mode: PickMode) => onChange(switchMode(value, mode, matches));
 
@@ -169,12 +178,20 @@ export default function MatchSelectionPicker({
             <p className="match-picker-hint">
               Las jornadas pasan a ser semanas, de lunes a domingo.
             </p>
+            {otherCompetitions.length > 8 && (
+              <SearchField
+                id={`${uid}-competition-search`}
+                label="Buscar país o competición"
+                value={competitionQuery}
+                onChange={setCompetitionQuery}
+              />
+            )}
             <div className="match-picker-team-list">
               <label className="match-picker-team is-checked">
                 <input type="checkbox" checked disabled />
                 <span>{primaryCompetition.name}</span>
               </label>
-              {otherCompetitions.map((competition) => {
+              {visibleCompetitions.map((competition) => {
                 const checked = value.competitionIds.includes(competition.id);
                 const full =
                   !checked && Math.max(1, value.competitionIds.length) >= MAX_COMPETITIONS;
@@ -202,7 +219,10 @@ export default function MatchSelectionPicker({
                       }
                     />
                     {locked && <Lock size={12} aria-hidden="true" />}
-                    <span>{competition.name}</span>
+                    <span>
+                      {competition.name}
+                      {competition.detail && <small>{competition.detail}</small>}
+                    </span>
                   </label>
                 );
               })}
@@ -409,35 +429,5 @@ function MatchRow({
         </span>
       </label>
     </li>
-  );
-}
-
-function SearchField({
-  id,
-  label,
-  value,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div className="match-picker-search">
-      <label htmlFor={id} className="sr-only">
-        {label}
-      </label>
-      <Search size={16} aria-hidden="true" />
-      <input
-        id={id}
-        type="search"
-        className="glass-input"
-        placeholder={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        autoComplete="off"
-      />
-    </div>
   );
 }
