@@ -4,7 +4,7 @@ import MatchSheet from '../../components/board/MatchSheet';
 import type { SheetActions } from '../../components/board/sheet/sheetTypes';
 import type { BoardMatch, BoardRules } from '../../services/endpoints/board';
 import { confirmAction } from '../../utils/confirmAction';
-import { finished, match, names } from '../boardFixtures';
+import { finished, keptInMemory, match, names } from '../boardFixtures';
 
 vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn(async () => false) }));
 
@@ -16,16 +16,18 @@ const rules: BoardRules = {
   ],
 };
 const open = match('FINAL', rules, { entries: [] });
+let kept = keptInMemory();
 const add = vi.fn<SheetActions['add']>();
 const edit = vi.fn<SheetActions['edit']>();
 const sheet = (current: BoardMatch, busy = false) => (
-  <MatchSheet match={current} names={names} actions={{ busy, add, edit } as never} />
+  <MatchSheet match={current} names={names} actions={{ busy, add, edit, kept } as never} />
 );
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 beforeEach(() => {
+  kept = keptInMemory();
   add.mockReset().mockResolvedValue(true);
   edit.mockReset().mockResolvedValue(true);
   vi.mocked(confirmAction).mockReset().mockResolvedValue(false);
@@ -76,6 +78,7 @@ describe('puntos por apartados', () => {
     press('Borrar lo escrito');
     expect(screen.queryByLabelText('Militar de Ana')).not.toBeInTheDocument();
     unmount();
+    kept = keptInMemory();
 
     const again = render(sheet(open));
     again.rerender(sheet(closed));

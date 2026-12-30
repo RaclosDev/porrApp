@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import MatchSheet from '../../components/board/MatchSheet';
 import type { SheetActions } from '../../components/board/sheet/sheetTypes';
 import { finished, match, names } from '../boardFixtures';
+import { fromMenu } from '../boardTable';
 import { confirmAction } from '../../utils/confirmAction';
 
 vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn(async () => false) }));
@@ -251,21 +252,19 @@ describe('hoja de una partida', () => {
     render(
       <MatchSheet match={{ ...duel('Ajedrez'), canDelete: true }} names={names} actions={sheet} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar partida' }));
+    fromMenu('Quitar partida');
     expect(sheet.deleteMatch).toHaveBeenCalledOnce();
   });
 
   it('cooperativo: se gana o se pierde todos juntos', async () => {
     const sheet = actions();
     render(<MatchSheet match={match('COOP', {}, { entries: [] })} names={names} actions={sheet} />);
-    const save = screen.getByRole('button', { name: 'Guardar resultado' });
-    expect(save).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Hemos perdido' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Hemos ganado' }));
-    fireEvent.change(screen.getByLabelText('Puntuación o nivel (opcional)'), {
+    fireEvent.click(screen.getByRole('button', { name: 'Poner puntuación' }));
+    fireEvent.change(screen.getByLabelText('Puntuación o nivel'), {
       target: { value: '12' },
     });
-    fireEvent.click(save);
+    // Un toque y queda apuntado: no hay un «Guardar» aparte.
+    fireEvent.click(screen.getByRole('button', { name: 'Hemos ganado' }));
     await waitFor(() =>
       expect(sheet.add).toHaveBeenCalledWith(
         [{ sideId: 701, points: 12, won: true, extras: null }],
@@ -295,14 +294,11 @@ describe('hoja de una partida', () => {
           actions={sheet}
         />,
       );
-    // En la mesa, los juegos y lo que lleva cada uno en este; en la hoja, solo lo que se apunta.
-    const seats = within(screen.getByRole('list', { name: 'Marcador' })).getAllByRole('listitem');
+    // Bajo cada cara, los juegos y lo que lleva en este; y ahí mismo, su casilla.
+    const seats = within(screen.getByRole('region', { name: 'Apuntar' })).getAllByRole('listitem');
     ['Ana', 'Bea', 'Carlos'].forEach((name, index) =>
       expect(seats[index]).toHaveTextContent(new RegExp(`${name}.*${index} / 40`)),
     );
-    expect(
-      within(screen.getByRole('region', { name: 'Apuntar' })).queryByLabelText('Bea: 1'),
-    ).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Gana el juego' })[0]);
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     // Si otro apunta detrás, deshacer borraría lo suyo: no se ofrece.
@@ -431,9 +427,9 @@ describe('hoja de una partida', () => {
         actions={sheet}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Enlace para mirar' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cambiar equipos' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar partida' }));
+    fromMenu('Enlace para mirar');
+    fromMenu('Cambiar equipos');
+    fromMenu('Quitar partida');
     expect(sheet.watchLink).toHaveBeenCalled();
     expect(sheet.regroup).toHaveBeenCalled();
     expect(sheet.deleteMatch).toHaveBeenCalled();
@@ -444,10 +440,12 @@ describe('hoja de una partida', () => {
     render(<MatchSheet match={finished(match('ROUND_POINTS'))} names={names} actions={sheet} />);
     expect(screen.getByText('Gana Ana')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Resultado' })).toHaveTextContent('+3 puntos');
-    expect(screen.getByText('Reabrir o borrar').closest('details')).not.toHaveAttribute('open');
-    for (const name of ['Revancha', 'Otro juego', 'Compartir', 'Reabrir', 'Borrar partida']) {
+    expect(screen.queryByRole('button', { name: 'Borrar partida' })).not.toBeInTheDocument();
+    for (const name of ['Revancha', 'Otro juego', 'Compartir']) {
       fireEvent.click(screen.getByRole('button', { name }));
     }
+    fromMenu('Reabrir');
+    fromMenu('Borrar partida');
     expect(sheet.rematch).toHaveBeenCalled();
     expect(sheet.newGame).toHaveBeenCalled();
     expect(sheet.share).toHaveBeenCalled();

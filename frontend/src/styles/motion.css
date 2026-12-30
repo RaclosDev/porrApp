@@ -44,9 +44,8 @@
   .poker-corner-btn,
   .poker-link-btn,
   .board-chip,
-  .board-face-toggle,
+  .board-tool,
   .board-game-tile,
-  .board-team-btn,
   .board-counter button,
   .board-sign,
   .board-template,
@@ -104,9 +103,8 @@
     .poker-corner-btn,
     .poker-link-btn,
     .board-chip,
-    .board-face-toggle,
+    .board-tool,
     .board-game-tile,
-    .board-team-btn,
     .board-counter button,
     .board-sign,
     .board-template,
@@ -219,12 +217,6 @@
 
 .poker-prize-mode.has-slider {
   --slider-bg: color-mix(in srgb, var(--accent-cyan) 16%, transparent);
-}
-
-.board-format-chips.has-slider {
-  --slider-bg: var(--ink);
-  --slider-border: var(--ink);
-  --slider-radius: 999px;
 }
 
 .admin-kind-filter.has-slider {

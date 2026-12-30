@@ -2,6 +2,7 @@ import type { BoardMatch, BoardSide } from '../../../services/endpoints/board';
 import { RosterAvatar } from '../../RosterFaces';
 import { hasScore } from '../boardFormat';
 import Crown from './Crown';
+import { aheadIn } from './PadSeat';
 import SideStatus, { SideTotal } from './SideStatus';
 import { roundFieldsOf } from './entryValues';
 
@@ -14,11 +15,7 @@ interface Props {
 /** El marcador sobre el tapete: la cara de cada uno, lo que lleva y la corona de quien va primero. */
 export default function SheetScore({ match, names, label }: Props) {
   const counted = match.rules.mode === 'ELIMINATION' || hasScore(match);
-  // Si todos van igual, nadie va primero.
-  const ahead =
-    match.entries.length > 0 && match.state.leaderSideIds.length < match.sides.length
-      ? match.state.leaderSideIds
-      : [];
+  const ahead = aheadIn(match);
   const roundFields = roundFieldsOf(match);
   return (
     <ol className="board-scoreline board-live-score" aria-label="Marcador">

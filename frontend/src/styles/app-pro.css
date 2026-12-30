@@ -594,10 +594,6 @@ body:has(.offline-wait, .create-league-nav .form-error) .offline-pill {
   padding-inline: 0;
 }
 
-.board-prefilled button {
-  min-height: 44px;
-}
-
 @media (max-width: 359px) {
   .standings-table .standings-position-column {
     width: 34px;

@@ -4,7 +4,7 @@ import MatchSheet from '../../components/board/MatchSheet';
 import type { SheetActions } from '../../components/board/sheet/sheetTypes';
 import type { BoardMatch, BoardRules, BoardSheet } from '../../services/endpoints/board';
 import { confirmAction } from '../../utils/confirmAction';
-import { finished, match, names } from '../boardFixtures';
+import { finished, keptInMemory, match, names } from '../boardFixtures';
 
 vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn(async () => false) }));
 
@@ -24,8 +24,11 @@ const act: SheetActions = {
   saveFields: vi.fn(),
 };
 const sheet = (current: BoardMatch) => <MatchSheet match={current} names={names} actions={act} />;
-const type = (label: string | RegExp, value: string) =>
+const type = (label: string | RegExp, value: string) => {
+  const score = screen.queryByRole('button', { name: 'Poner puntuación' });
+  if (score) fireEvent.click(score);
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+};
 /** Otro cierra la partida: quien escribía ya no puede guardar. */
 const closed = (base: BoardMatch): BoardMatch => ({ ...finished(base), canEdit: false });
 /** Un apunte con los puntos que se digan, en el orden de los lados. */
@@ -43,7 +46,10 @@ const withPoints = (base: BoardMatch, points: (number | null)[]): BoardMatch => 
 });
 const lost = /no está guardado/;
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  act.kept = keptInMemory();
+});
 
 describe('lo escrito cuando otro cierra la partida', () => {
   it.each<[string, BoardSheet, BoardRules, string | RegExp, (number | null)[]]>([
@@ -62,6 +68,7 @@ describe('lo escrito cuando otro cierra la partida', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Borrar lo escrito' }));
     expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
     unmount();
+    act.kept = keptInMemory();
 
     const again = render(sheet(open));
     type(label, '7');
@@ -78,6 +85,7 @@ describe('lo escrito cuando otro cierra la partida', () => {
     expect(screen.getByLabelText('Puntos de liga de Ana')).toHaveValue('9');
     expect(screen.getByText(/Otro ya ha repartido los puntos/)).toBeInTheDocument();
     unmount();
+    act.kept = keptInMemory();
 
     const again = render(sheet(base));
     type('Puntos de liga de Ana', '3');
@@ -193,6 +201,7 @@ describe('terminar o salir con algo escrito', () => {
     press('Repartir y terminar');
     await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
     unmount();
+    act.kept = keptInMemory();
 
     const base = match('ROUND_POINTS', { target: 100 });
     const decided = {

@@ -4,7 +4,7 @@ import type { BoardMatch } from '../../services/endpoints/board';
 import { boardSeasonStandingsQuery } from '../../services/leagueScreenQueries';
 import { PlaceBadge } from '../PlaceBadge';
 import { RosterAvatar } from '../RosterFaces';
-import { pointsLabel, standingRanks } from './boardFormat';
+import { pointsLabel, signed, standingRanks } from './boardFormat';
 
 /** Tras una partida, cómo va la liga: los cinco primeros y, si no están, quienes la han jugado. */
 export default function LeagueAfter({ leagueId, match }: { leagueId: string; match: BoardMatch }) {
@@ -13,6 +13,9 @@ export default function LeagueAfter({ leagueId, match }: { leagueId: string; mat
   if (!data?.rows?.length || !match.playedOn?.startsWith(data.season)) return null;
   const ranks = standingRanks(data.rows, data.mode);
   const played = new Set(match.sides.flatMap((side) => side.playerIds));
+  /** Lo que ha sumado con esta partida. */
+  const gained = (id: number) =>
+    match.sides.find((side) => side.playerIds.includes(id))?.leaguePoints ?? 0;
   const rows = data.rows
     .map((row, index) => ({ row, rank: ranks[index], index }))
     .filter(({ row, index }) => index < 5 || played.has(row.playerId));
@@ -27,10 +30,13 @@ export default function LeagueAfter({ leagueId, match }: { leagueId: string; mat
       </header>
       <ol className="board-rest">
         {rows.map(({ row, rank }) => (
-          <li key={row.playerId} className={played.has(row.playerId) ? undefined : 'is-away'}>
+          <li key={row.playerId}>
             <PlaceBadge place={rank} />
             <RosterAvatar playerId={row.playerId} name={row.name} size={32} />
             <span className="board-rest-name">{row.name}</span>
+            {gained(row.playerId) !== 0 && (
+              <span className="board-gain">{signed(gained(row.playerId))}</span>
+            )}
             <strong>{pointsLabel(row.leaguePoints)}</strong>
           </li>
         ))}

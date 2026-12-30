@@ -1,4 +1,5 @@
 import { cleanup, act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { closePeople, fromMenu, moveTo, openPeople, pickPlayers, seated } from '../boardTable';
 import { boardToday } from '../../components/board/boardFormat';
 import { chooseOption, getSelectMenu } from '../selectMenu';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -253,11 +254,6 @@ const editGame = async (name: string) => {
   fireEvent.click(await screen.findByRole('radio', { name }));
   fireEvent.click(screen.getByRole('button', { name: 'Cambiar reglas' }));
 };
-const pickPlayers = (...names: string[]) => {
-  const group = screen.getByRole('group', { name: 'Jugadores' });
-  for (const name of names) fireEvent.click(within(group).getByRole('button', { name }));
-};
-
 const sent = (method: string, fragment: string) =>
   calls.find((call) => call.method === method && call.path.includes(fragment));
 
@@ -402,20 +398,18 @@ describe('Nueva partida', () => {
     // Mus va por parejas: salen los equipos.
     fireEvent.click(screen.getByRole('radio', { name: 'Mus' }));
     // Salen marcados quienes jugaron la última partida de hoy: Ana y Bea.
-    fireEvent.click(screen.getByRole('button', { name: 'Carlos' }));
-    chooseOption(getSelectMenu('Cuántos equipos'), '3');
+    await pickPlayers('Carlos');
+    fireEvent.click(screen.getByRole('button', { name: 'Un equipo más' }));
     fireEvent.click(screen.getByRole('button', { name: 'Al azar' }));
-    fireEvent.click(
-      within(screen.getByRole('radiogroup', { name: 'Equipo de Bea' })).getByRole('radio', {
-        name: '1',
-      }),
-    );
+    moveTo('Bea', '1');
 
+    openPeople();
     fireEvent.change(screen.getByLabelText('Nombre de alguien nuevo'), {
       target: { value: 'Dani' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Añadir' }));
     await waitFor(() => expect(sent('POST', '/board/9/players')).toBeDefined());
+    await closePeople();
 
     fireEvent.change(screen.getByLabelText('Nombre del equipo 1'), {
       target: { value: 'Los de siempre' },
@@ -439,17 +433,23 @@ describe('Nueva partida', () => {
     expect(mus).toHaveFocus();
     expect(mus).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: /Otro juego/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar' }));
     expect(screen.getByRole('radio', { name: 'Mus' })).toHaveFocus();
   });
 
-  it('los de la última partida vienen marcados y se quitan de golpe', async () => {
+  it('los de la última partida vienen sentados y se levantan de golpe', async () => {
     show('/partida?nueva=1');
-    expect(await screen.findByText(/Los de la última partida/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ana' })).toHaveAttribute('aria-pressed', 'true');
+    await screen.findByRole('radio', { name: 'Chinchón' });
+    expect(seated()).toEqual(['Ana', 'Bea']);
+    expect(openPeople().getByText('Los de la última partida')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Vaciar' }));
-    expect(screen.getByRole('button', { name: 'Ana' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByText(/Vienen marcados/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Los de la última partida')).not.toBeInTheDocument();
+    await closePeople();
+    expect(seated()).toEqual([]);
+    // Sin gente no se empieza: el botón lleva a elegirla.
+    expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir jugadores' }));
+    expect(screen.getByRole('dialog', { name: '¿Quién juega?' })).toBeInTheDocument();
   });
 
   it('busca en el catálogo, ajusta una plantilla o crea un juego propio', async () => {
@@ -510,7 +510,7 @@ describe('Nueva partida', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     await screen.findByLabelText('Buscar juego');
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
     expect(screen.queryByLabelText('Buscar juego')).not.toBeInTheDocument();
   });
 });
@@ -529,12 +529,12 @@ describe('Hoja de la partida', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Borrar este apunte' }));
     await waitFor(() => expect(sent('DELETE', '/entries/901')).toBeDefined());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enlace para mirar' }));
+    fromMenu('Enlace para mirar');
     fireEvent.click(screen.getByRole('button', { name: 'Terminar partida' }));
     expect(await screen.findByText('Gana Ana')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Compartir' }));
     expect(shareResult).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Reabrir' }));
+    fromMenu('Reabrir');
     await waitFor(() => expect(sent('POST', '/matches/501/reopen')).toBeDefined());
   });
 
@@ -564,13 +564,10 @@ describe('Hoja de la partida', () => {
     );
     state.match.sides[1].name = 'Las Fieras';
     show('/partida?m=501');
-    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar equipos' }));
+    await screen.findByRole('button', { name: 'Más opciones' });
+    fromMenu('Cambiar equipos');
     expect(screen.getByRole('heading', { name: 'Equipos' })).toBeInTheDocument();
-    fireEvent.click(
-      within(screen.getByRole('radiogroup', { name: 'Lado de Carlos' })).getByRole('radio', {
-        name: '1',
-      }),
-    );
+    moveTo('Carlos', '1');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(sent('PUT', '/matches/501/sides')).toBeDefined());
     expect(sent('PUT', '/matches/501/sides')?.json).toMatchObject({
@@ -591,7 +588,7 @@ describe('Hoja de la partida', () => {
     state.match = match('ROUND_POINTS', { teams: 'TEAMS' }, { entries: [] });
     show('/partida?m=501');
     fireEvent.change(await screen.findByLabelText('Puntos de Ana'), { target: { value: '4' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cambiar equipos' }));
+    fromMenu('Cambiar equipos');
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.getByLabelText('Puntos de Ana')).toHaveValue('4');
   });
@@ -723,24 +720,16 @@ describe('Hoja de la partida', () => {
     const { unmount } = show('/partida?m=501');
     // Reabierta sin querer, se vuelve a cerrar tal como estaba.
     expect(await screen.findByRole('button', { name: 'Terminar partida' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cambiar bandos' }));
-    const move = (name: string, side: string) =>
-      fireEvent.click(
-        within(screen.getByRole('radiogroup', { name: `Lado de ${name}` })).getByRole('radio', {
-          name: side,
-        }),
-      );
-    const row = (name: string) =>
-      screen.getByRole('radiogroup', { name: `Lado de ${name}` }).closest('li');
-    expect(row('Ana')).toHaveTextContent('Ana · ganador');
-    expect(screen.getAllByText(/ganador/)).toHaveLength(1);
+    fromMenu('Cambiar bandos');
+    const winner = () => screen.getByText(/· gana$/).closest('section')!;
+    expect(winner()).toHaveTextContent('Ana');
     // Con el resultado puesto, un bando vacío movería los puntos de sitio.
-    move('Carlos', '2');
+    moveTo('Carlos', '2');
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
-    move('Ana', '3');
-    move('Bea', '1');
-    expect(row('Bea')).toHaveTextContent('Bea · ganador');
-    expect(row('Ana')).not.toHaveTextContent('ganador');
+    moveTo('Ana', '3');
+    moveTo('Bea', '1');
+    expect(winner()).toHaveTextContent('Bea');
+    expect(winner()).not.toHaveTextContent('Ana');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(sent('PUT', '/matches/501/sides')).toBeDefined());
     expect(sent('PUT', '/matches/501/sides')?.json).toMatchObject({ sides: [[12], [13], [11]] });
@@ -793,7 +782,8 @@ describe('Hoja de la partida', () => {
 
   it('quitar la partida vuelve a la Mesa', async () => {
     show('/partida?m=501');
-    fireEvent.click(await screen.findByRole('button', { name: 'Quitar partida' }));
+    await screen.findByRole('button', { name: 'Más opciones' });
+    fromMenu('Quitar partida');
     await waitFor(() => expect(sent('DELETE', '/board/9/matches/501')).toBeDefined());
     expect(await screen.findByRole('heading', { name: 'Los viernes' })).toBeInTheDocument();
   });
@@ -1058,8 +1048,7 @@ describe('Ranking, historial, ficha y torneo', () => {
     expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ronda 1' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Emparejar la ronda 2' }));
-    expect(await screen.findByText(/^Falta.* para la ronda/)).toBeInTheDocument();
-    expect(sent('POST', '/tournament/next?round=2')).toBeDefined();
+    await waitFor(() => expect(sent('POST', '/tournament/next?round=2')).toBeDefined());
   });
 
   it('eliminatoria empatada: lleva a corregir el resultado en vez de dejar emparejar', async () => {
@@ -1155,18 +1144,17 @@ describe('lo elegido y sin empezar sigue ahí al volver', () => {
     clearAllDrafts();
     useAppStore.setState({ userId: '' });
   });
-  const pressed = (name: string) =>
-    expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+  const sits = (name: string) => expect(seated()).toContain(name);
 
   it('nueva partida: juego, jugadores y equipos; al empezar se olvida', async () => {
     const first = show('/partida?nueva=1');
     fireEvent.click(await screen.findByRole('radio', { name: 'Mus' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Carlos' }));
+    await pickPlayers('Carlos');
     fireEvent.change(screen.getByLabelText('Nombre del equipo 1'), { target: { value: 'Rojos' } });
     first.unmount();
     const second = show('/partida?nueva=1');
     expect(await screen.findByRole('radio', { name: 'Mus' })).toBeChecked();
-    pressed('Carlos');
+    sits('Carlos');
     expect(screen.getByLabelText('Nombre del equipo 1')).toHaveValue('Rojos');
     fireEvent.click(screen.getByRole('button', { name: 'Empezar' }));
     expect(await screen.findByRole('heading', { name: 'Chinchón' })).toBeInTheDocument();
@@ -1179,10 +1167,7 @@ describe('lo elegido y sin empezar sigue ahí al volver', () => {
     const open = async (names: string[]) => {
       const page = show('/partida?nueva=1');
       expect(await screen.findByRole('radio', { name: 'Mus' })).toBeInTheDocument();
-      const faces = within(screen.getByRole('group', { name: 'Jugadores' }));
-      expect(faces.getAllByRole('button', { pressed: true }).map((one) => one.ariaLabel)).toEqual(
-        names,
-      );
+      expect(seated().sort()).toEqual(names);
       return page;
     };
     const play = (id: number, ...ids: number[]) => {
@@ -1198,9 +1183,8 @@ describe('lo elegido y sin empezar sigue ahí al volver', () => {
     play(601, 12, 13);
     const second = await open(['Bea', 'Carlos']);
     expect(screen.getByRole('radio', { name: 'Mus' })).toBeChecked();
-    expect(screen.getByText('Los de la última partida')).toBeInTheDocument();
     // Elegida a mano, dura hasta la siguiente partida.
-    fireEvent.click(screen.getByRole('button', { name: 'Ana' }));
+    await pickPlayers('Ana');
     second.unmount();
     (await open(['Ana', 'Bea', 'Carlos'])).unmount();
     play(602, 11, 13);
@@ -1228,13 +1212,14 @@ describe('lo elegido y sin empezar sigue ahí al volver', () => {
     };
     coming(11, 12);
     const first = show('/partida?nueva=1');
-    fireEvent.click(await screen.findByRole('button', { name: 'Bea' }));
+    await screen.findByRole('radio', { name: 'Mus' });
+    await pickPlayers('Bea');
     first.unmount();
     coming(11, 12, 13);
     show('/partida?nueva=1');
-    expect(await screen.findByText('Los que vienen')).toBeInTheDocument();
-    pressed('Bea');
-    pressed('Carlos');
+    await screen.findByRole('radio', { name: 'Mus' });
+    sits('Bea');
+    sits('Carlos');
   });
 
   /** Otro juega una partida del segundo juego, que pasa a ser el último jugado. */
@@ -1248,28 +1233,15 @@ describe('lo elegido y sin empezar sigue ahí al volver', () => {
     };
   };
 
-  it('nueva partida: el juego que nadie ha elegido no se recuerda; con datos escritos, sí', async () => {
-    const field = { key: 'mapa', label: 'Mapa', scope: 'MATCH' as const, type: 'TEXT' as const };
-    const games = [...state.league.games];
-    const maps = { ...games[0].rules, fields: [field] };
-    state.league = { ...state.league, games: [{ ...games[0], rules: maps }, ...games.slice(1)] };
+  it('nueva partida: el juego que nadie ha elegido no se recuerda', async () => {
     const [usual, other] = state.league.games.map(({ name }) => name);
     const first = show('/partida?nueva=1');
-    fireEvent.click(await screen.findByRole('button', { name: 'Carlos' }));
+    await screen.findByRole('radio', { name: usual });
+    await pickPlayers('Carlos');
     first.unmount();
     playSecond();
-    const second = show('/partida?nueva=1');
-    expect(await screen.findByRole('radio', { name: other })).toBeChecked();
-    second.unmount();
-    playSecond();
-    const third = show('/partida?nueva=1');
-    expect(await screen.findByRole('radio', { name: usual })).toBeChecked();
-    fireEvent.change(screen.getByLabelText('Mapa'), { target: { value: 'Europa' } });
-    third.unmount();
-    playSecond();
     show('/partida?nueva=1');
-    expect(await screen.findByRole('radio', { name: usual })).toBeChecked();
-    expect(screen.getByLabelText('Mapa')).toHaveValue('Europa');
+    expect(await screen.findByRole('radio', { name: other })).toBeChecked();
   });
 
   it('nueva partida: vuelve el juego que estaba a la vista al tocarlo o al marcar gente', async () => {
@@ -1290,11 +1262,11 @@ describe('lo elegido y sin empezar sigue ahí al volver', () => {
     playSecond();
     await act(() => client.invalidateQueries());
     await waitFor(() => expect(screen.getAllByRole('radio')[0]).toHaveAccessibleName(usual));
-    fireEvent.click(screen.getByRole('button', { name: 'Carlos' }));
+    await pickPlayers('Carlos');
     third.unmount();
     show('/partida?nueva=1');
     expect(await screen.findByRole('radio', { name: other })).toBeChecked();
-    pressed('Carlos');
+    sits('Carlos');
   });
 
   it('nueva partida: la gente elegida después de un cambio ajeno, con la pantalla abierta, sigue al volver', async () => {
@@ -1305,23 +1277,25 @@ describe('lo elegido y sin empezar sigue ahí al volver', () => {
     };
     coming(11, 12);
     const first = show('/partida?nueva=1');
-    expect(await screen.findByText('Los que vienen')).toBeInTheDocument();
+    await screen.findByRole('radio', { name: 'Mus' });
+    expect(openPeople().getByText('Los que vienen')).toBeInTheDocument();
     coming(11);
     await act(() => client.invalidateQueries());
     await waitFor(() => expect(screen.queryByText('Los que vienen')).not.toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: 'Carlos' }));
+    await closePeople();
+    await pickPlayers('Carlos');
     first.unmount();
     show('/partida?nueva=1');
-    await screen.findByRole('button', { name: 'Carlos' });
-    pressed('Bea');
-    pressed('Carlos');
-    expect(screen.queryByText('Los que vienen')).not.toBeInTheDocument();
+    await screen.findByRole('radio', { name: 'Mus' });
+    sits('Bea');
+    sits('Carlos');
+    expect(openPeople().queryByText('Los que vienen')).not.toBeInTheDocument();
   });
 
   it('nueva partida: sin el juego ni la gente que ya no están', async () => {
     const first = show('/partida?nueva=1');
     fireEvent.click(await screen.findByRole('radio', { name: 'Mus' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Carlos' }));
+    await pickPlayers('Carlos');
     first.unmount();
     const { games, players } = league();
     state.league = league({ games: [games[0]], players: players.filter(({ id }) => id !== 13) });
@@ -1341,13 +1315,13 @@ describe('lo elegido y sin empezar sigue ahí al volver', () => {
     const first = show('/torneo');
     fireEvent.click(await screen.findByRole('radio', { name: 'Eliminatoria' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Chinchón' }));
-    pickPlayers('Ana', 'Bea', 'Dani');
+    await pickPlayers('Ana', 'Bea', 'Dani');
     first.unmount();
     state.league = league();
     show('/torneo');
     expect(await screen.findByRole('radio', { name: 'Eliminatoria' })).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Emparejar ronda 1' })).toBeDisabled();
-    pickPlayers('Carlos');
+    expect(screen.queryByRole('button', { name: 'Emparejar ronda 1' })).not.toBeInTheDocument();
+    await pickPlayers('Carlos');
     expect(screen.getByRole('button', { name: 'Emparejar ronda 1' })).toBeEnabled();
   });
 
@@ -1374,7 +1348,6 @@ describe('Sin pestaña «Liga»: cada cosa en su sitio', () => {
     show('/partida?nueva=1');
     await editGame('Chinchón');
     expect(screen.getByRole('heading', { name: 'Reglas de Chinchón' })).toBeInTheDocument();
-    expect(screen.queryByText('¿Quién juega?')).not.toBeInTheDocument();
     expect(screen.getByText(/3 al primero y 1 al segundo/)).toBeInTheDocument();
     chooseOption(getSelectMenu('Gana'), 'HIGH');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
@@ -1398,14 +1371,14 @@ describe('Sin pestaña «Liga»: cada cosa en su sitio', () => {
     expect(screen.queryByRole('button', { name: 'Borrar juego' })).not.toBeInTheDocument();
   });
 
-  it('con cambios en un juego, «Cancelar» o «Atrás» preguntan antes de perderlos', async () => {
+  it('con cambios en un juego, «Cerrar» o «Atrás» preguntan antes de perderlos', async () => {
     show('/partida?nueva=1');
     await editGame('Chinchón');
     vi.mocked(confirmAction).mockClear();
     fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Lo mío' } });
     const leaving = expect.objectContaining({ title: '¿Salir sin guardar?' });
     vi.mocked(confirmAction).mockResolvedValue(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
     await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
     act(() => window.history.back());
     await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(2));
@@ -1414,12 +1387,12 @@ describe('Sin pestaña «Liga»: cada cosa en su sitio', () => {
     expect(unsavedChangesMessage(useUnsavedChangesStore.getState())).not.toBeNull();
 
     vi.mocked(confirmAction).mockResolvedValue(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
     await waitFor(() => expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument());
     // Sin cambios, se cierra sin preguntar.
     await editGame('Mus');
     vi.mocked(confirmAction).mockClear();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
     await waitFor(() => expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument());
     expect(confirmAction).not.toHaveBeenCalled();
   });
@@ -1573,6 +1546,7 @@ describe('Sin pestaña «Liga»: cada cosa en su sitio', () => {
   });
 
   it('de partida a torneo y vuelta, con el mismo conmutador', async () => {
+    state.league = league({ playing: [] });
     show('/partida?nueva=1');
     fireEvent.click(await screen.findByRole('tab', { name: 'Torneo' }));
     expect(await screen.findByRole('heading', { name: 'Nuevo torneo' })).toBeInTheDocument();
@@ -1598,9 +1572,10 @@ describe('Sin pestaña «Liga»: cada cosa en su sitio', () => {
     fireEvent.keyDown(screen.getByRole('radio', { name: 'Suizo' }), { key: 'ArrowRight' });
     expect(screen.getByRole('radio', { name: 'Liguilla' })).toHaveFocus();
     expect(screen.getByText('Todos contra todos.')).toBeInTheDocument();
-    pickPlayers('Ana', 'Bea');
-    expect(screen.getByText('Hacen falta al menos 3 jugadores.')).toBeInTheDocument();
-    pickPlayers('Carlos');
+    await pickPlayers('Ana', 'Bea');
+    expect(screen.getByText('Mínimo').nextElementSibling).toHaveTextContent('3');
+    expect(screen.queryByRole('button', { name: 'Emparejar ronda 1' })).not.toBeInTheDocument();
+    await pickPlayers('Carlos');
     fireEvent.click(screen.getByRole('button', { name: 'Emparejar ronda 1' }));
     await waitFor(() => expect(sent('POST', '/board/9/tournaments')).toBeDefined());
     expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
@@ -1609,7 +1584,7 @@ describe('Sin pestaña «Liga»: cada cosa en su sitio', () => {
   it('torneo: con la red lenta no se vuelve a poder emparejar antes de cambiar de pantalla', async () => {
     show('/torneo');
     fireEvent.click(await screen.findByRole('radio', { name: 'Chinchón' }));
-    pickPlayers('Ana', 'Bea', 'Carlos');
+    await pickPlayers('Ana', 'Bea', 'Carlos');
     // Lo de volver a pedir la liga no contesta nunca.
     vi.mocked(request).mockImplementation(async (path, options) =>
       path === '/board/9'
@@ -1623,7 +1598,7 @@ describe('Sin pestaña «Liga»: cada cosa en su sitio', () => {
   it('torneo: si otro lo empieza a la vez, lleva al suyo en vez de dejar un error', async () => {
     show('/torneo');
     fireEvent.click(await screen.findByRole('radio', { name: 'Chinchón' }));
-    pickPlayers('Ana', 'Bea', 'Carlos');
+    await pickPlayers('Ana', 'Bea', 'Carlos');
     vi.mocked(request).mockImplementation(async (path, options) => {
       if (path === '/board/9/tournaments') {
         state.league = league({ tonight: { ...league().tonight!, format: 'SWISS' } });

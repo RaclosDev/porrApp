@@ -1,90 +1,94 @@
+import { Hash, Skull, Trophy } from 'lucide-react';
 import { useState } from 'react';
-import Field from '../../Field';
+import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import { correctionTitle } from '../boardFormat';
 import KeptDraft from './KeptDraft';
+import SideFaces from './SideFaces';
 import { keptEntry, useEntryDraft } from './draft';
 import { notWhole, parseWhole, savedValue, sendEntry } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
 
-/** Cooperativo: si el grupo ha ganado o perdido y, si se quiere, la puntuación. */
+/** Cooperativo: un toque en si el grupo ha ganado o perdido y, si se quiere, antes la puntuación. */
 export default function CoopInput(props: EntryInputProps) {
-  const { match, actions, editing, onDone, closed } = props;
+  const { match, label, actions, editing, onDone, closed } = props;
   const side = match.sides[0];
-  const [before] = useState(
-    () => keptEntry(props)?.value as { won: boolean | null; points: string } | undefined,
-  );
-  const [won, setWon] = useState<boolean | null>(
-    () => (before ?? savedValue(editing, side.id))?.won ?? null,
-  );
-  const [points, setPoints] = useState(
-    () => (before ?? savedValue(editing, side.id))?.points?.toString() ?? '',
-  );
+  const saved = savedValue(editing, side.id);
+  const [before] = useState(() => keptEntry(props)?.value as { points: string } | undefined);
+  const [points, setPoints] = useState(() => (before ?? saved)?.points?.toString() ?? '');
+  const [scoring, setScoring] = useState(points !== '');
   const [warned, setWarned] = useState(false);
   const total = parseWhole(points);
   const wrong = Number.isNaN(total);
-  const values = [{ sideId: side.id, points: total, won: won === true, extras: null }];
-  const draft = useEntryDraft(props, { won, points }, values);
+  const values = (won: boolean) => [{ sideId: side.id, points: total, won, extras: null }];
+  const draft = useEntryDraft(props, { points }, values(saved?.won === true));
   const clear = () => {
-    setWon(null);
     setPoints('');
+    setScoring(false);
     draft.done();
+  };
+  const save = (won: boolean) => {
+    setWarned(wrong);
+    if (!wrong) void sendEntry(props, values(won), clear);
   };
   if (draft.hidden) return null;
   return (
     <section className="board-input" aria-label="Apuntar">
+      <span className="board-coop-faces">
+        <SideFaces side={side} size={44} />
+        <span className="board-pad-name">{label(side)}</span>
+      </span>
       <p className="board-round-title">
         {editing && (!closed || onDone) ? correctionTitle(match, editing) : '¿Cómo ha ido?'}
       </p>
       <div className="board-winner-grid">
-        <button
-          type="button"
-          aria-pressed={won === true}
-          className={`glass-btn board-winner-btn${won === true ? ' primary-btn' : ''}`}
-          disabled={closed}
-          onClick={() => setWon(true)}
-        >
-          Hemos ganado
-        </button>
-        <button
-          type="button"
-          aria-pressed={won === false}
-          className={`glass-btn board-winner-btn${won === false ? ' primary-btn' : ''}`}
-          disabled={closed}
-          onClick={() => setWon(false)}
-        >
-          Hemos perdido
-        </button>
+        {[true, false].map((won) => (
+          <button
+            key={String(won)}
+            type="button"
+            aria-pressed={saved ? saved.won === won : undefined}
+            className="glass-btn board-winner-btn"
+            disabled={actions.busy || closed}
+            onClick={(event) => {
+              ignoreDoubleTap(event);
+              save(won);
+            }}
+          >
+            {won ? <Trophy size={34} aria-hidden="true" /> : <Skull size={34} aria-hidden="true" />}
+            {won ? 'Hemos ganado' : 'Hemos perdido'}
+          </button>
+        ))}
       </div>
-      <Field label="Puntuación o nivel" optional>
-        <input
-          className="glass-input"
-          inputMode="numeric"
-          value={points}
-          readOnly={closed}
-          aria-invalid={(warned && wrong) || undefined}
-          onChange={(event) => setPoints(event.target.value)}
-        />
-      </Field>
+      {scoring ? (
+        <span className="board-points-field board-coop-score">
+          <input
+            className="glass-input board-points-input"
+            inputMode="numeric"
+            aria-label="Puntuación o nivel"
+            placeholder="Puntuación o nivel"
+            value={points}
+            readOnly={closed}
+            aria-invalid={(warned && wrong) || undefined}
+            onChange={(event) => setPoints(event.target.value)}
+          />
+        </span>
+      ) : (
+        !closed && (
+          <button type="button" className="board-tool" onClick={() => setScoring(true)}>
+            <Hash size={18} aria-hidden="true" />
+            Poner puntuación
+          </button>
+        )
+      )}
       {warned && wrong && (
         <p className="poker-note board-unbalanced" role="alert">
           {notWhole(points)}
         </p>
       )}
       {draft.notice && <KeptDraft text={draft.notice} onClear={onDone ?? clear} />}
-      {!closed && (
-        <div className="tracker-actions">
-          <button
-            type="button"
-            className="glass-btn primary-btn"
-            disabled={actions.busy || won === null}
-            onClick={() => {
-              setWarned(wrong);
-              if (!wrong) void sendEntry(props, values, clear);
-            }}
-          >
-            Guardar resultado
-          </button>
-        </div>
+      {onDone && !closed && (
+        <button type="button" className="glass-btn" onClick={onDone}>
+          Cancelar
+        </button>
       )}
     </section>
   );

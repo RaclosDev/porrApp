@@ -32,7 +32,7 @@ export default function SheetResult({ match, names, label }: Props) {
         style={crowned ? { backgroundColor: gameLook(match.gameName).color } : undefined}
       >
         <span className="board-winner-faces">
-          {crowned && <Crown />}
+          {crowned && winners.length === 1 && <Crown />}
           {people.slice(0, 5).map((id) => (
             <RosterAvatar
               key={id}

@@ -1,3 +1,4 @@
+import { Hash, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { gameLook } from '../gameLook';
 import PointsInput from './PointsInput';
@@ -23,13 +24,14 @@ export default function DuelInput(props: EntryInputProps) {
       {!closed && (
         <button
           type="button"
-          className="board-duel-switch"
+          className="board-tool"
           onClick={() => {
             props.actions.kept?.write('entry', null);
             props.onDraft?.(false);
             setScored(!scored);
           }}
         >
+          {scored ? <Trophy size={18} aria-hidden="true" /> : <Hash size={18} aria-hidden="true" />}
           {scored ? 'Solo quién gana' : 'Poner marcador'}
         </button>
       )}

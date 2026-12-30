@@ -169,7 +169,6 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
           className="glass-input"
           type="search"
           value={search}
-          autoFocus
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Catán, mus, No Thanks, Magic…"
         />

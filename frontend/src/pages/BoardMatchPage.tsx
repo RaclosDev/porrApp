@@ -14,9 +14,9 @@ import LeagueAfter from '../components/board/LeagueAfter';
 import MatchSheet from '../components/board/MatchSheet';
 import { keptForms } from '../components/board/sheet/keptForms';
 import type { SheetActions } from '../components/board/sheet/sheetTypes';
-import { chooseWithArrows } from '../components/board/radioKeys';
+import BoardFelt from '../components/board/BoardFelt';
+import { TeamSeats } from '../components/board/TableSeats';
 import NewMatch from '../components/board/NewMatch';
-import PlayKind from '../components/board/PlayKind';
 import { matchCard } from '../components/board/boardCards';
 import { nameMap } from '../components/board/boardFormat';
 import { withoutMatch } from '../components/board/boardOptimistic';
@@ -78,14 +78,16 @@ export default function BoardMatchPage({ leagueId }: { leagueId: string }) {
       : `m-${matchId}`
     : cup && cup !== 'nuevo'
       ? `t-${cup}`
-      : 'nueva';
+      : cup
+        ? 'torneo'
+        : 'nueva';
 
   return (
     <BoardPeople league={league}>
       <section className="poker board board-play">
         <h1 className="sr-only">Mesa</h1>
         {/* Lo ya terminado se mira solo: las pestañas son de lo que está en la mesa. */}
-        {(tab === 'nueva' || open.some(({ id }) => id === tab)) && (
+        {(tab === 'nueva' || tab === 'torneo' || open.some(({ id }) => id === tab)) && (
           <BoardMesaTabs league={league} current={tab} />
         )}
         {matchId ? (
@@ -93,9 +95,10 @@ export default function BoardMatchPage({ leagueId }: { leagueId: string }) {
         ) : cup && cup !== 'nuevo' ? (
           <TournamentView key={cup} board={board} league={league} nightId={cup} />
         ) : (
-          <section className="paper-panel album-sheet poker-panel board-setup">
-            <h2>{cup ? 'Nuevo torneo' : 'Nueva partida'}</h2>
-            <PlayKind current={cup ? 'tournament' : 'match'} />
+          <section className="board-setup" aria-labelledby="board-setup-title">
+            <h2 id="board-setup-title" className="sr-only">
+              {cup ? 'Nuevo torneo' : 'Nueva partida'}
+            </h2>
             {cup ? (
               <NewTournament key={league.id} board={board} league={league} />
             ) : (
@@ -443,6 +446,7 @@ function Regroup({
 }) {
   const players = match.sides.flatMap((side) => side.playerIds);
   const count = Math.max(2, match.sides.length);
+  const factions = match.rules.teams === 'FACTIONS';
   const [teamOf, setTeamOf] = useState<Record<number, number>>(() =>
     Object.fromEntries(
       match.sides.flatMap((side, index) => side.playerIds.map((id) => [id, index])),
@@ -450,47 +454,37 @@ function Regroup({
   );
   // Con el resultado puesto, quién se lo lleva según el bando que se le va dando a cada uno.
   const winners = match.entries.length > 0 ? match.state.leaderSideIds : [];
-  const wins = (id: number) =>
-    winners.length === 1 && match.sides[teamOf[id] ?? 0]?.id === winners[0];
   const teams = Array.from({ length: count }, (_, index) => ({
     name: match.sides[index]?.name ?? '',
     ids: players.filter((id) => (teamOf[id] ?? 0) === index),
   })).filter((team) => team.ids.length > 0);
 
   return (
-    <section className="paper-panel album-sheet tracker-section">
-      <h2 className="tracker-heading">{match.rules.teams === 'FACTIONS' ? 'Bandos' : 'Equipos'}</h2>
-      <ul className="board-team-list">
-        {players.map((id) => (
-          <li key={id}>
-            <span>
-              {names.get(id)}
-              {wins(id) && <span className="poker-note"> · ganador</span>}
-            </span>
-            <div
-              className="board-team-buttons"
-              role="radiogroup"
-              aria-label={`Lado de ${names.get(id)}`}
-            >
-              {Array.from({ length: count }, (_, index) => (
-                <button
-                  key={index}
-                  type="button"
-                  role="radio"
-                  aria-checked={(teamOf[id] ?? 0) === index}
-                  tabIndex={(teamOf[id] ?? 0) === index ? 0 : -1}
-                  onKeyDown={chooseWithArrows}
-                  className={`board-team-btn team-${index}${(teamOf[id] ?? 0) === index ? ' is-on' : ''}`}
-                  onClick={() => setTeamOf((current) => ({ ...current, [id]: index }))}
-                >
-                  {index + 1}
-                </button>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className="tracker-actions">
+    <BoardFelt game={match.gameName} heading={factions ? 'Bandos' : 'Equipos'}>
+      <TeamSeats
+        players={players}
+        names={names}
+        teamOf={(id) => teamOf[id] ?? 0}
+        count={count}
+        noun={factions ? 'bando' : 'equipo'}
+        title={(index) => {
+          const won = winners.length === 1 && match.sides[index]?.id === winners[0];
+          return (
+            <p className="board-side-name">
+              {match.sides[index]?.name || `${factions ? 'Bando' : 'Equipo'} ${index + 1}`}
+              {won && ' · gana'}
+            </p>
+          );
+        }}
+        onMove={(id, team) => setTeamOf((current) => ({ ...current, [id]: team }))}
+      />
+      <p className="board-felt-hint">
+        Toca una cara para cambiarla de {factions ? 'bando' : 'equipo'}.
+      </p>
+      <div className="board-felt-actions">
+        <button type="button" className="glass-btn" onClick={onCancel}>
+          Cancelar
+        </button>
         <button
           type="button"
           className="glass-btn primary-btn"
@@ -505,10 +499,7 @@ function Regroup({
         >
           Guardar
         </button>
-        <button type="button" className="glass-btn" onClick={onCancel}>
-          Cancelar
-        </button>
       </div>
-    </section>
+    </BoardFelt>
   );
 }

@@ -1,7 +1,6 @@
-import SelectMenu from '../SelectMenu';
+import { SlidersHorizontal, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { boardMatchLink } from './boardRoutes';
-import { useFlip } from '../../hooks/useFlip';
 import { useNavigate } from 'react-router-dom';
 import {
   addBoardGame,
@@ -11,14 +10,22 @@ import {
   type BoardLeague,
 } from '../../services/endpoints/board';
 import type { useBoardLeague } from '../../hooks/useBoardLeague';
-import GameArt from './GameArt';
+import { confirmAction } from '../../utils/confirmAction';
+import {
+  leaveDialog,
+  unsavedChangesMessage,
+  useUnsavedChangesStore,
+} from '../../utils/unsavedChanges';
+import AnimatedNumber from '../AnimatedNumber';
+import SheetDialog from '../SheetDialog';
+import BoardFelt from './BoardFelt';
 import GamePicker from './GamePicker';
+import GameStrip from './GameStrip';
+import PlayersSheet from './PlayersSheet';
+import TableSeats, { TeamSeats } from './TableSeats';
+import { winFact } from './wallFacts';
 import GameSettings from './GameSettings';
-import { rulesHint } from './boardFormat';
 import { forgetSetup, readSetup, useKeepSetup } from './keptSetup';
-import { chooseWithArrows, focusOnMount } from './radioKeys';
-import { RosterAvatar } from '../RosterFaces';
-import FieldInput from './FieldInput';
 import { useNameQueue } from '../../hooks/useNameQueue';
 import { newRequestId } from '../../utils/requestId';
 
@@ -67,7 +74,6 @@ interface People {
 interface Setup {
   /** El que alguien ha tocado; sin tocar ninguno, sale el último jugado, que puede ser ya otro. */
   gameId?: number;
-  fields: Record<number, Record<string, string>>;
   /** Solo si se ha tocado, con el juego que había a la vista, y para la `night` del último toque. */
   people?: People & { night: string; gameId?: number };
 }
@@ -151,13 +157,11 @@ export default function NewMatch({ board, league }: Props) {
   const [ownGame, setOwnGame] = useState(inLeague(kept?.gameId));
   const [shownGame] = useState(inLeague(people.gameId) ?? league.games[0]?.id);
   const gameId = ownGame ?? shownGame;
-  const [wantsPicker, setPicking] = useState(false);
-  // Sin juegos no hay otra cosa que hacer: el catálogo.
-  const picking = wantsPicker || league.games.length === 0;
+  const [picking, setPicking] = useState(false);
   // El juego cuyas reglas se están cambiando.
   const [settings, setSettings] = useState<BoardGame | null>(null);
   // Al cerrar el catálogo, el foco va al juego elegido.
-  const [picked, setPicked] = useState(picking);
+  const [picked, setPicked] = useState(false);
   const closeSettings = useCallback(() => {
     setSettings(null);
     setPicked(true);
@@ -172,10 +176,10 @@ export default function NewMatch({ board, league }: Props) {
   const [prefilled, setPrefilled] = useState(people.prefilled);
   const [teamsBy, setTeamsBy] = useState(people.teamsBy);
   const [starting, setStarting] = useState(false);
-  // Por juego: al cambiar de uno a otro no se cuelan los datos del anterior.
-  const [fields, setFields] = useState(kept?.fields ?? {});
+  // La hoja abierta: quién juega, el catálogo o las reglas del juego.
+  const [peopleOpen, setPeopleOpen] = useState(false);
   const chosen: People = { players: selected, prefilled, teamsBy };
-  const setup: Setup = { gameId: ownGame, fields };
+  const setup: Setup = { gameId: ownGame };
   if (JSON.stringify(chosen) !== JSON.stringify(usual)) setup.people = { ...chosen, night, gameId };
   useKeepSetup('boardmatch', league.id, setup.people || ownGame ? setup : null);
   // A quien ya no está en la liga no se le ve para quitarlo: sale solo.
@@ -196,7 +200,6 @@ export default function NewMatch({ board, league }: Props) {
     setNight(nightOf(league));
     setTeamsBy((current) => ({ ...current, [kind]: { ...current[kind], ...change } }));
   };
-  const matchFields = (game?.rules.fields ?? []).filter((field) => field.scope === 'MATCH');
   const names = useMemo(
     () => new Map(league.players.map((player) => [player.id, player.name])),
     [league.players],
@@ -210,7 +213,6 @@ export default function NewMatch({ board, league }: Props) {
     );
   };
 
-  const teamListRef = useFlip<HTMLUListElement>(selected.join(','));
   const assigned = assignTeams(selected, teamOf, teamCount);
   const team = (id: number) => assigned.get(id) ?? 0;
 
@@ -273,8 +275,9 @@ export default function NewMatch({ board, league }: Props) {
   const start = async () => {
     if (!game || starting) return;
     setStarting(true);
-    // Un nombre escrito sin pulsar «Añadir» también juega; si no se puede añadir, no se empieza sin él.
-    if ((await newcomer.submit()) && sides(players.current).length >= minSides) await create(game);
+    // Si falta alguien por añadir (sin red), no se empieza sin él: se vuelve a su nombre.
+    if (!(await newcomer.submit())) setPeopleOpen(true);
+    else if (sides(players.current).length >= minSides) await create(game);
     setStarting(false);
   };
 
@@ -288,7 +291,6 @@ export default function NewMatch({ board, league }: Props) {
               (group, index) => teamNames[group.index]?.trim() || `Equipo ${index + 1}`,
             )
           : undefined,
-      fields: fields[game.id] ?? {},
     };
     // Si se pierde la respuesta y se vuelve a pulsar, la misma partida lleva la misma clave y no se duplica.
     const content = JSON.stringify(draft);
@@ -306,247 +308,186 @@ export default function NewMatch({ board, league }: Props) {
 
   const minSides =
     game?.sheet === 'COOP' || game?.sheet === 'FINAL' || game?.sheet === 'ROUND_POINTS' ? 1 : 2;
-  // El nombre a medio añadir cuenta como uno más.
-  const playing = newcomer.name.trim() ? [...selected, -1] : selected;
-  const ready = game && sides(playing).length >= minSides;
+  const ready = game && sides(selected).length >= minSides;
+  const factions = kind === 'FACTIONS';
+  const noun = factions ? 'bando' : 'equipo';
+
+  const closeRules = async () => {
+    const written = unsavedChangesMessage(useUnsavedChangesStore.getState());
+    if (!written || (await confirmAction(leaveDialog(written)))) closeSettings();
+  };
+
+  // La primera vez no hay mesa que poner: antes hace falta un juego.
+  if (league.games.length === 0)
+    return (
+      <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-first-game">
+        <h3 id="board-first-game" className="board-round-title">
+          ¿A qué jugáis?
+        </h3>
+        <GamePicker busy={board.busy} taken={[]} onPick={(draft) => void addGame(draft)} />
+      </section>
+    );
 
   return (
-    <div className="board-new">
-      <section aria-labelledby="board-new-game">
-        <h3 id="board-new-game" className="field-label">
-          {settings ? `Reglas de ${settings.name}` : '¿A qué jugáis?'}
-        </h3>
-        {settings ? (
-          <GameSettings board={board} league={league} game={settings} onDone={closeSettings} />
-        ) : picking ? (
-          <GamePicker
-            busy={board.busy}
-            taken={league.games.map((item) => item.name)}
-            onPick={(draft) => void addGame(draft)}
-            onCancel={league.games.length > 0 ? () => setPicking(false) : undefined}
-          />
+    <>
+      <GameStrip
+        games={league.games}
+        value={game?.id}
+        onChange={setOwnGame}
+        onAdd={() => {
+          setPicking(true);
+          setPicked(true);
+        }}
+        focusChosen={picked && !picking && !settings}
+      />
+      <BoardFelt
+        game={game?.name}
+        heading={game?.name ?? 'Elige juego'}
+        facts={
+          game && [
+            { label: 'Jugadores', value: <AnimatedNumber value={selected.length} /> },
+            winFact(game.sheet, game.rules),
+          ]
+        }
+        corner={
+          game && (
+            <button
+              type="button"
+              className="poker-corner-btn"
+              aria-haspopup="dialog"
+              aria-label="Cambiar reglas"
+              title="Cambiar reglas"
+              onClick={() => setSettings(game)}
+            >
+              <SlidersHorizontal size={18} strokeWidth={2.25} aria-hidden="true" />
+            </button>
+          )
+        }
+      >
+        {!game ? (
+          <p className="board-felt-hint" role="status">
+            Ese juego ya no está en la liga: elige otro.
+          </p>
         ) : (
           <>
-            <div className="board-game-tiles" role="radiogroup" aria-label="Juego">
-              {league.games.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={item.id === gameId}
-                  tabIndex={item.id === (game?.id ?? league.games[0].id) ? 0 : -1}
-                  ref={picked && item.id === gameId ? focusOnMount : undefined}
-                  onKeyDown={chooseWithArrows}
-                  aria-label={item.name}
-                  className={`board-game-tile${item.id === gameId ? ' is-on' : ''}`}
-                  onClick={() => setOwnGame(item.id)}
-                >
-                  <GameArt name={item.name} size={56} />
-                  <strong>{item.name}</strong>
-                </button>
-              ))}
-              <button
-                type="button"
-                className="board-game-tile is-add"
-                onClick={() => {
-                  setPicking(true);
-                  setPicked(true);
-                }}
-              >
-                <span className="board-art" aria-hidden="true">
-                  +
-                </span>
-                <strong>Otro juego</strong>
-              </button>
-            </div>
-            <p className="poker-note board-rules-line" role={game ? undefined : 'status'}>
-              {game
-                ? rulesHint(game.sheet, game.rules)
-                : 'Ese juego ya no está en la liga: elige otro.'}
-              {game && (
-                <button type="button" onClick={() => setSettings(game)}>
-                  Cambiar reglas
-                </button>
-              )}
-            </p>
-          </>
-        )}
-      </section>
-
-      {!picking && !settings && game && (
-        <section aria-labelledby="board-new-players">
-          <h3 id="board-new-players" className="field-label">
-            ¿Quién juega?
-          </h3>
-          <div className="board-face-grid" role="group" aria-label="Jugadores">
-            {league.players.map((player) => (
-              <button
-                key={player.id}
-                type="button"
-                aria-pressed={selected.includes(player.id)}
-                aria-label={player.name}
-                className={`board-face-toggle${selected.includes(player.id) ? ' is-on' : ''}`}
-                onClick={() => toggle(player.id)}
-              >
-                <RosterAvatar playerId={player.id} name={player.name} size={48} />
-                <span>{player.name}</span>
-              </button>
-            ))}
-          </div>
-          {prefilled && selected.length > 1 && nightOf(league) === opened && (
-            <p className="poker-note board-prefilled">
-              {initialPlayers(league).from}
-              <button
-                type="button"
-                onClick={() => {
-                  setNight(nightOf(league));
-                  choose(() => []);
-                  setTeamsBy({ TEAMS: NO_TEAMS, FACTIONS: NO_TEAMS });
-                  setPrefilled(false);
-                }}
-              >
-                Vaciar
-              </button>
-            </p>
-          )}
-          <form
-            className="board-inline-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void newcomer.submit();
-            }}
-          >
-            <input
-              className="glass-input"
-              value={newcomer.name}
-              maxLength={40}
-              onChange={(event) => newcomer.write(event.target.value)}
-              placeholder="Alguien nuevo"
-              aria-label="Nombre de alguien nuevo"
-            />
-            <button
-              type="submit"
-              className="glass-btn create-league-small-btn"
-              disabled={(board.busy && !newcomer.pending) || !newcomer.name.trim()}
-            >
-              Añadir
-            </button>
-          </form>
-
-          {teams && selected.length > 1 && (
-            <div className="board-teams">
-              <div className="board-teams-head">
-                <span className="field-label">
-                  {game.rules.teams === 'FACTIONS' ? 'Bandos' : 'Equipos'}
-                </span>
-                <SelectMenu
-                  className="glass-input board-inline"
-                  label="Cuántos equipos"
-                  value={String(teamCount)}
-                  onChange={(value) => editTeams({ count: Number(value) })}
-                  items={[2, 3, 4].map((count) => ({ value: String(count), label: String(count) }))}
-                />
-                <button
-                  type="button"
-                  className="glass-btn create-league-small-btn"
-                  onClick={shuffleTeams}
-                >
-                  Al azar
-                </button>
-              </div>
-              {game.rules.teams === 'FACTIONS' && (
-                <p className="poker-note">¿Bandos secretos? Cámbialos al acabar.</p>
-              )}
-              <ul ref={teamListRef} className="board-team-list">
-                {selected.map((id) => (
-                  <li key={id} data-flip-key={id}>
-                    <span className="poker-player">
-                      <RosterAvatar playerId={id} name={names.get(id) ?? '?'} size={28} />
-                      {names.get(id)}
-                    </span>
-                    <div
-                      className="board-team-buttons"
-                      role="radiogroup"
-                      aria-label={`Equipo de ${names.get(id)}`}
-                    >
-                      {Array.from({ length: teamCount }, (_, index) => (
-                        <button
-                          key={index}
-                          type="button"
-                          role="radio"
-                          aria-checked={team(id) === index}
-                          tabIndex={team(id) === index ? 0 : -1}
-                          onKeyDown={chooseWithArrows}
-                          className={`board-team-btn team-${index}${team(id) === index ? ' is-on' : ''}`}
-                          onClick={() =>
-                            editTeams({ of: { ...Object.fromEntries(assigned), [id]: index } })
-                          }
-                        >
-                          {index + 1}
-                        </button>
-                      ))}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              {game.rules.teams === 'TEAMS' && (
-                <div className="board-team-names">
-                  {Array.from({ length: teamCount }, (_, index) => (
+            {teams && selected.length > 1 ? (
+              <TeamSeats
+                players={selected}
+                names={names}
+                onOpen={() => setPeopleOpen(true)}
+                teamOf={team}
+                count={teamCount}
+                max={MAX_TEAMS}
+                noun={noun}
+                title={(index) =>
+                  factions ? (
+                    <p className="board-side-name">Bando {index + 1}</p>
+                  ) : (
                     <input
-                      key={index}
-                      className="glass-input"
+                      className="board-side-name"
                       value={teamNames[index] ?? ''}
                       maxLength={30}
-                      placeholder={`Nombre del equipo ${index + 1} `}
+                      placeholder={`Equipo ${index + 1}`}
                       aria-label={`Nombre del equipo ${index + 1}`}
                       onChange={(event) =>
                         editTeams({ names: { ...teamNames, [index]: event.target.value } })
                       }
                     />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+                  )
+                }
+                onCount={(count) => editTeams({ count })}
+                onMove={(id, to) =>
+                  editTeams({ of: { ...Object.fromEntries(assigned), [id]: to } })
+                }
+                onShuffle={shuffleTeams}
+              />
+            ) : (
+              <TableSeats
+                players={selected}
+                names={names}
+                onOpen={() => setPeopleOpen(true)}
+                free={!!ready}
+              />
+            )}
+            {teams && selected.length > 1 && (
+              <p className="board-felt-hint">
+                Toca una cara para cambiarla de {noun}.{factions && ' Si son secretos, al acabar.'}
+              </p>
+            )}
+            {ready ? (
+              <button
+                type="button"
+                className="glass-btn primary-btn board-start"
+                disabled={starting || (board.busy && !newcomer.pending)}
+                onClick={() => void start()}
+              >
+                Empezar
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="glass-btn primary-btn board-start"
+                aria-haspopup="dialog"
+                onClick={() => setPeopleOpen(true)}
+              >
+                <UserPlus size={22} aria-hidden="true" />
+                Añadir jugadores
+              </button>
+            )}
+            {ready && game.sheet !== 'COOP' && sides(selected).length === 1 && (
+              <p className="board-felt-hint">En solitario no cuenta en el ranking.</p>
+            )}
+          </>
+        )}
+      </BoardFelt>
 
-          {matchFields.length > 0 && (
-            <div className="board-grid-2">
-              {matchFields.map((field) => (
-                <FieldInput
-                  key={field.key}
-                  field={field}
-                  value={fields[game.id]?.[field.key] ?? ''}
-                  onChange={(value) => {
-                    // Escribir los datos de un juego también es elegirlo.
-                    setOwnGame(game.id);
-                    setFields((current) => ({
-                      ...current,
-                      [game.id]: { ...current[game.id], [field.key]: value },
-                    }));
-                  }}
-                />
-              ))}
-            </div>
-          )}
-
-          {ready && game.sheet !== 'COOP' && sides(playing).length === 1 && (
-            <p className="poker-note">En solitario: se guarda, pero no cuenta en el ranking.</p>
-          )}
-          <button
-            type="button"
-            className="glass-btn primary-btn board-start"
-            disabled={starting || (board.busy && !newcomer.pending) || !ready}
-            onClick={() => void start()}
-          >
-            Empezar
-          </button>
-          {!ready && (
-            <p className="poker-note">
-              {minSides > 1 ? 'Elige al menos dos jugadores o equipos.' : 'Elige quién juega.'}
-            </p>
-          )}
-        </section>
+      {peopleOpen && (
+        <PlayersSheet
+          league={league}
+          selected={selected}
+          from={
+            prefilled && selected.length > 1 && nightOf(league) === opened
+              ? initialPlayers(league).from
+              : null
+          }
+          newcomer={newcomer}
+          busy={board.busy}
+          onToggle={toggle}
+          onClear={() => {
+            setNight(nightOf(league));
+            choose(() => []);
+            setTeamsBy({ TEAMS: NO_TEAMS, FACTIONS: NO_TEAMS });
+            setPrefilled(false);
+          }}
+          onClose={() => setPeopleOpen(false)}
+        />
       )}
-    </div>
+      {picking && (
+        <SheetDialog
+          title="Otro juego"
+          className="board-form-sheet"
+          onClose={() => setPicking(false)}
+        >
+          <div className="sheet-dialog-body board">
+            <GamePicker
+              busy={board.busy}
+              taken={league.games.map((item) => item.name)}
+              onPick={(draft) => void addGame(draft)}
+            />
+          </div>
+        </SheetDialog>
+      )}
+      {settings && (
+        <SheetDialog
+          title={`Reglas de ${settings.name}`}
+          className="board-form-sheet"
+          onClose={() => void closeRules()}
+        >
+          <div className="sheet-dialog-body board">
+            <GameSettings board={board} league={league} game={settings} onDone={closeSettings} />
+          </div>
+        </SheetDialog>
+      )}
+    </>
   );
 }
