@@ -1,7 +1,7 @@
 import type { ReactNode, SVGProps } from 'react';
 import './boardMatch.css';
 import './boardSetup.css';
-import { gameLook, type GameDrawing } from './gameLook';
+import { gameLook, type GameDrawing, type GameLook } from './gameLook';
 
 const INK = '#111';
 const CREAM = '#fff6df';
@@ -315,6 +315,12 @@ const DRAWINGS: Record<GameDrawing, ReactNode> = {
   ),
 };
 
+/** El dibujo propio del juego o, si no tiene, el de su familia. */
+const drawn = ({ mark, drawing }: GameLook) =>
+  mark?.map(([fill, path, width], index) => (
+    <path key={index} d={path} fill={fill || 'none'} strokeWidth={width} />
+  )) ?? DRAWINGS[drawing];
+
 /** Solo el dibujo, para meterlo en otra ilustración con su sitio y su tamaño. */
 export const GameDrawingIn = ({ name, ...box }: { name: string } & SVGProps<SVGSVGElement>) => (
   <svg
@@ -326,15 +332,15 @@ export const GameDrawingIn = ({ name, ...box }: { name: string } & SVGProps<SVGS
     strokeLinejoin="round"
     {...box}
   >
-    {DRAWINGS[gameLook(name).drawing]}
+    {drawn(gameLook(name))}
   </svg>
 );
 
 /** La ficha de un juego: su dibujo sobre su color. El nombre va siempre escrito al lado. */
 export default function GameArt({ name, size = 44 }: { name: string; size?: number }) {
-  const { drawing, color } = gameLook(name);
+  const look = gameLook(name);
   return (
-    <span className="board-art" style={{ width: size, height: size, background: color }}>
+    <span className="board-art" style={{ width: size, height: size, background: look.color }}>
       <svg
         viewBox="0 0 48 48"
         aria-hidden="true"
@@ -344,7 +350,7 @@ export default function GameArt({ name, size = 44 }: { name: string; size?: numb
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        {DRAWINGS[drawing]}
+        {drawn(look)}
       </svg>
     </span>
   );
