@@ -25,9 +25,7 @@ import {
 import { tieNote } from '../../utils/matchday';
 import { isUnpickedTie } from '../../utils/knockoutRounds';
 
-const SPAIN = 'Europe/Madrid';
 const DATE = new Intl.DateTimeFormat('es-ES', {
-  timeZone: SPAIN,
   weekday: 'short',
   day: 'numeric',
   month: 'short',

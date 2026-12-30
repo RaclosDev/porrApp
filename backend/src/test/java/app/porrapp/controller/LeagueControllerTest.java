@@ -167,7 +167,8 @@ class LeagueControllerTest {
                 app.porrapp.scoring.ScoringRuleSet.builder().correctSignPoints(4).scorePrediction(0).build(),
                 app.porrapp.model.PredictionLockMode.FIXED_DATE, null,
                 java.time.Instant.parse("2026-12-01T19:00:00Z"));
-        Mockito.when(leagueSetupService.create(new NewLeague("Liga Nueva", "user@test.com", 1L, PoolFormat.MATCH_DAY, false, null, null), expected))
+        Mockito.when(leagueSetupService.create(new NewLeague("Liga Nueva", "user@test.com", 1L, PoolFormat.MATCH_DAY, false, null, null)
+                        .withTimeZone("America/Mexico_City"), expected))
                 .thenReturn(createdGroup);
         Mockito.when(leagueService.toResponse(createdGroup, true))
                 .thenReturn(LeagueResponseDTO.builder().id(32L).name("Liga Nueva").joinCode("NUEVA32").build());
@@ -175,7 +176,7 @@ class LeagueControllerTest {
         String json = """
             {"name": "Liga Nueva", "competitionId": 1, "poolFormat": "MATCH_DAY", "pichichi": false,
              "rules": "Bizum a Ana", "entryFee": true, "scoring": {"correctSignPoints": 4},
-             "lockMode": "FIXED_DATE", "lockDate": "2026-12-01T20:00:00"}
+             "lockMode": "FIXED_DATE", "lockDate": "2026-12-01T19:00:00.000Z", "timeZone": "America/Mexico_City"}
             """;
 
         mockMvc.perform(post("/api/groups")

@@ -30,10 +30,12 @@ public class AuthSessionController {
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(
             @CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken,
-            @RequestHeader(name = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+            @RequestHeader(name = HttpHeaders.USER_AGENT, required = false) String userAgent,
+            @RequestHeader(name = "X-Time-Zone", required = false) String timeZone) {
         return sessionService.refresh(refreshToken)
                 .<ResponseEntity<?>>map(tokens -> {
                     sessionService.recordPhone(tokens.user(), userAgent);
+                    sessionService.recordTimeZone(tokens.user(), timeZone);
                     return withSession(tokens);
                 })
                 .orElseGet(() -> unauthorized().header(HttpHeaders.SET_COOKIE, RefreshTokenCookie.cleared())

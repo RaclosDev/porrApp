@@ -9,12 +9,12 @@ import { isFightNights, pichichiApplies, scoringEditable } from './draft/leagueD
 import { lockModesFor } from './draft/lock';
 import { draftScoring } from './draft/scoring';
 import { errorId, FIELD_IDS } from './draft/validation';
-import { toMadridLocal } from '../../utils/madridTime';
+import { toLocalInput } from '../../utils/deviceTime';
 import { FieldError, OptionCard, StepSection } from './parts';
 import type { StepProps } from './useLeagueDraft';
 
-/** `YYYY-MM-DDTHH:mm` de ahora en hora de Madrid (la del cierre), para el mínimo del selector de fecha. */
-const nowLocal = () => toMadridLocal();
+/** `YYYY-MM-DDTHH:mm` de ahora, para el mínimo del selector de fecha. */
+const nowLocal = () => toLocalInput(new Date());
 
 function LockSection({ draft, update, errors, ctx }: StepProps) {
   const modes = lockModesFor(draft, ctx);

@@ -81,7 +81,7 @@ public class UserDataExportService {
                 user.getLastActiveAt(), user.getAvatarKey() != null, user.isMatchRemindersEnabled(), user.isMemberJoinedAlertsEnabled(),
                 user.isMatchdayFinishedAlertsEnabled(), user.isPokerAlertsEnabled(), user.isBoardGameAlertsEnabled(),
                 user.getAndroidAppVersion(), user.getAndroidAppSeenAt(),
-                user.getIphoneSeenAt(), user.getAndroidSeenAt());
+                user.getIphoneSeenAt(), user.getAndroidSeenAt(), user.getZone().getId());
 
         var leagues = membershipRepository.findByUserId(user.getId()).stream()
                 .map(m -> new UserDataExport.LeagueMembership(m.getLeague().getId(), m.getLeague().getName(),

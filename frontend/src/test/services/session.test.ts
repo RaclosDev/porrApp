@@ -67,6 +67,8 @@ describe('sesión con refresh token', () => {
     ]);
     // El refresh token va en la cookie: la petición de refresco no lleva Authorization.
     expect(authHeader(fetchMock.mock.calls[1][1])).toBeUndefined();
+    // Con la zona del dispositivo, para la hora de los avisos.
+    expect(fetchMock.mock.calls[1][1]?.headers).toEqual({ 'X-Time-Zone': 'Europe/Madrid' });
     expect(getAuthToken()).toBe('nuevo');
   });
 

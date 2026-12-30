@@ -101,6 +101,20 @@ class MatchReminderServiceTest {
     }
 
     @Test
+    void eachMemberReadsTheClosingTimeInTheirOwnZone() {
+        luis.setTimeZone("America/Mexico_City");
+        Instant lock = Instant.parse("2026-01-11T03:00:00Z");
+        Instant now = lock.minus(30, ChronoUnit.MINUTES);
+        when(matches.findUnfinishedStartingBetween(eq(9L), eq(now), any())).thenReturn(List.of(match(100L, lock)));
+
+        Map<Long, String> bodies = service.findPending(now).stream().collect(java.util.stream.Collectors.toMap(
+                MatchReminderService.Pending::userId, p -> service.message(List.of(p), p.lockAt()).body()));
+
+        assertThat(bodies.get(1L)).endsWith("cierra a las 04:00");
+        assertThat(bodies.get(2L)).endsWith("cierra a las 21:00");
+    }
+
+    @Test
     void whoeverMovedAClosedMatchIsNotRemindedOfIt() {
         when(matches.findUnfinishedStartingBetween(eq(9L), eq(NOW), any()))
                 .thenReturn(List.of(match(100L, NOW.plus(45, ChronoUnit.MINUTES))));

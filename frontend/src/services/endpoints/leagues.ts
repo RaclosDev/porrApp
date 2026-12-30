@@ -22,6 +22,7 @@ import type {
 } from '../../types/api';
 import { request, imageForm } from '../http';
 import { trackEvent } from '../analytics';
+import { deviceTimeZone } from '../../utils/deviceTime';
 
 export const fetchMyGroups = () => request<Group[]>('/groups/mine');
 
@@ -53,7 +54,7 @@ export interface CreateGroupRequest {
   scoring?: ScoringRules;
   lockMode?: CustomLockMode;
   lockOffsetMinutes?: number;
-  /** Fecha y hora de Madrid (`YYYY-MM-DDTHH:mm`), solo con `lockMode = FIXED_DATE`. */
+  /** Instante de cierre (ISO), solo con `lockMode = FIXED_DATE`. */
   lockDate?: string;
   /** Partidos que entran en una liga por jornadas; sin él, todos. */
   matchSelection?: MatchSelectionRequest;
@@ -69,7 +70,7 @@ export const fetchSelectableMatches = (competitionId: number) =>
 export const fetchSelectableMatchesOf = (competitionIds: number[]) =>
   competitionIds.length > 1
     ? request<MatchSelectionView>(
-        `/competitions/selectable-matches?ids=${competitionIds.join(',')}`,
+        `/competitions/selectable-matches?ids=${competitionIds.join(',')}&timeZone=${encodeURIComponent(deviceTimeZone())}`,
       )
     : fetchSelectableMatches(competitionIds[0]);
 
@@ -87,7 +88,8 @@ export const saveMatchSelection = (groupId: number, selection: MatchSelectionReq
 export const createGroup = (league: CreateGroupRequest, idempotencyKey?: string) =>
   request<Group>('/groups', {
     method: 'POST',
-    json: league,
+    // Los días y las semanas de la liga van en la hora de quien la crea.
+    json: { ...league, timeZone: deviceTimeZone() },
     headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
     fallbackError: 'Error al crear la liga',
   }).then((group) => {

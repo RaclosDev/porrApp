@@ -40,7 +40,6 @@ import InkStamp from '../components/InkStamp';
 import BracketSaveStatus from '../components/tournament/BracketSaveStatus';
 
 const START = new Intl.DateTimeFormat('es-ES', {
-  timeZone: 'Europe/Madrid',
   weekday: 'long',
   day: 'numeric',
   month: 'long',

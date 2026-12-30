@@ -1,5 +1,4 @@
 import { LEAGUE_NAME_MAX } from '../../../utils/constants';
-import { madridLocalToInstant } from '../../../utils/madridTime';
 import { MAX_LOCK_OFFSET_MINUTES } from '../../groups/custom/lockModes';
 import { selectionError } from '../../matchSelection/matchSelection';
 import type { DraftContext } from './competitions';
@@ -71,7 +70,6 @@ const FIRST_MATCH_FORMAT = new Intl.DateTimeFormat('es-ES', {
   month: 'short',
   hour: '2-digit',
   minute: '2-digit',
-  timeZone: 'Europe/Madrid',
 });
 
 export const errorId = (fieldId: string) => `${fieldId}-error`;
@@ -113,8 +111,7 @@ const formatErrors: StepCheck = (draft, ctx, now) => {
 /** Por qué no vale la fecha de cierre, o null si vale. */
 function lockDateError(draft: LeagueDraft, ctx: DraftContext, now: Date): string | null {
   if (!draft.lockDate) return 'Elige la fecha y la hora de cierre.';
-  // La fecha es hora de Madrid, la que usa el servidor, no la del navegador de quien crea la liga.
-  const closesAt = madridLocalToInstant(draft.lockDate);
+  const closesAt = Date.parse(draft.lockDate);
   if (Number.isNaN(closesAt) || closesAt <= now.getTime())
     return 'La fecha de cierre tiene que ser futura.';
   // Cerrar después del primer cruce dejaría rellenar el cuadro sabiendo ya resultados.

@@ -31,7 +31,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.format.DateTimeFormatter;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -58,7 +58,6 @@ import java.util.stream.Stream;
 public class KnockoutReminderService {
 
     static final Duration LEAD = MatchReminderService.LEAD;
-    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm").withZone(AppTime.ZONE);
 
     private final EditionRepository editionRepository;
     private final MatchRepository matchRepository;
@@ -76,11 +75,12 @@ public class KnockoutReminderService {
      * @param firstGame partido con el que se guarda el aviso
      * @param series    serie de la NBA (al mejor de 7), no un cruce de fútbol
      * @param kind      con qué clase de aviso se guarda ({@link MatchReminderSent})
+     * @param zone      la del usuario, para decirle la hora
      */
     record Pending(Long userId, League league, DrawnKnockout.Tie tie, Match firstGame, Instant lockAt, boolean series,
-                   String kind) {
+                   String kind, ZoneId zone) {
         Pending(Long userId, League league, DrawnKnockout.Tie tie, Match firstGame, Instant lockAt, boolean series) {
-            this(userId, league, tie, firstGame, lockAt, series, MatchReminderSent.MATCH);
+            this(userId, league, tie, firstGame, lockAt, series, MatchReminderSent.MATCH, AppTime.ZONE);
         }
 
         Pending(Long userId, League league, DrawnKnockout.Tie tie, Instant lockAt, boolean series) {
@@ -167,7 +167,8 @@ public class KnockoutReminderService {
                         if (picked(picks.get(user.getId()), item.round(), item.index())) continue;
                         Long firstGame = item.tie().legs().get(0).getId();
                         if (alreadySent.contains(new MatchReminderSent.Key(user.getId(), firstGame))) continue;
-                        pending.add(new Pending(user.getId(), league, item.tie(), item.lockAt(), series));
+                        pending.add(new Pending(user.getId(), league, item.tie(), item.tie().legs().get(0), item.lockAt(),
+                                series, MatchReminderSent.MATCH, user.getZone()));
                     }
                 }
             } catch (RuntimeException e) {
@@ -225,7 +226,8 @@ public class KnockoutReminderService {
                 .filter(user -> groupTournament ? unfinished(picks.get(user.getId()))
                         : missing(picks.get(user.getId()), lockService.stateAt(edition, all,
                                 frozen.getOrDefault(user.getId(), Set.of()), now), closing))
-                .map(user -> new Pending(user.getId(), edition.getLeague(), null, first, lockAt, false, kind)).toList();
+                .map(user -> new Pending(user.getId(), edition.getLeague(), null, first, lockAt, false, kind,
+                        user.getZone())).toList();
     }
 
     /** Porra de un torneo con grupos sin enviar o con cruces sin ganador: lo mismo que la web pide completar. */
@@ -328,6 +330,7 @@ public class KnockoutReminderService {
     PushMessage message(List<Pending> pending, Instant firstLock) {
         Map<Long, League> leagues = new LinkedHashMap<>();
         for (Pending p : pending) leagues.putIfAbsent(p.league().getId(), p.league());
+        String hour = AppTime.hour(firstLock, pending.get(0).zone());
         League first = pending.stream().min(Comparator.comparing(Pending::lockAt)).orElseThrow().league();
         String title;
         String body;
@@ -335,13 +338,13 @@ public class KnockoutReminderService {
             DrawnKnockout.Tie tie = pending.get(0).tie();
             title = tie == null ? "Te falta rellenar tu porra"
                     : "Te falta predecir " + teamName(tie.home()) + " – " + teamName(tie.away());
-            body = first.getName() + " · cierra a las " + HOUR.format(firstLock);
+            body = first.getName() + " · cierra a las " + hour;
         } else {
             String what = pending.stream().allMatch(Pending::series) ? " series por predecir"
                     : pending.stream().allMatch(item -> item.tie() != null) ? " eliminatorias por predecir" : " predicciones";
             title = "Te faltan " + pending.size() + what;
             String where = leagues.size() == 1 ? first.getName() : "En " + leagues.size() + " ligas";
-            body = where + " · la primera cierra a las " + HOUR.format(firstLock);
+            body = where + " · la primera cierra a las " + hour;
         }
         return new PushMessage(title, body, "/prediction?group=" + first.getId(), "prediction-reminder");
     }

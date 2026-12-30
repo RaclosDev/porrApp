@@ -82,7 +82,7 @@ class CustomCompetitionServiceTest {
         Team foreign = Team.builder().name("Azules").competition(Competition.builder().build()).build();
         when(teams.findById(1L)).thenReturn(Optional.of(foreign));
         assertThrows(BusinessException.class, () -> service.addMatch(leagueId, "admin@example.com",
-                new CustomMatchRequest(1L, 2L, java.time.LocalDateTime.now().plusDays(1))));
+                new CustomMatchRequest(1L, 2L, app.porrapp.util.AppTime.fromLocal(java.time.LocalDateTime.now().plusDays(1)))));
         verifyNoInteractions(matches);
     }
 
@@ -148,11 +148,11 @@ class CustomCompetitionServiceTest {
         when(matches.save(any(Match.class))).thenAnswer(invocation -> invocation.getArgument(0));
         LocalDateTime date = LocalDateTime.now().plusDays(1);
 
-        service.addMatch(leagueId, "admin@example.com", new CustomMatchRequest(1L, 2L, date, "group"));
+        service.addMatch(leagueId, "admin@example.com", new CustomMatchRequest(1L, 2L, app.porrapp.util.AppTime.fromLocal(date), "group"));
 
         verify(matches).save(argThat(match -> "group".equals(match.getRound()) && "Norte".equals(match.getGroupName())));
         assertThrows(BusinessException.class, () -> service.addMatch(leagueId, "admin@example.com",
-                new CustomMatchRequest(1L, 3L, date, "group")));
+                new CustomMatchRequest(1L, 3L, app.porrapp.util.AppTime.fromLocal(date), "group")));
     }
 
     @Test
@@ -173,11 +173,11 @@ class CustomCompetitionServiceTest {
         });
         LocalDateTime date = LocalDateTime.now().plusDays(1);
 
-        service.addMatch(leagueId, "admin@example.com", new CustomMatchRequest(1L, 2L, date, "group"));
+        service.addMatch(leagueId, "admin@example.com", new CustomMatchRequest(1L, 2L, app.porrapp.util.AppTime.fromLocal(date), "group"));
 
         assertThrows(BusinessException.class, () -> service.addMatch(leagueId, "admin@example.com",
-                new CustomMatchRequest(1L, 2L, date, "group")));
-        service.addMatch(leagueId, "admin@example.com", new CustomMatchRequest(2L, 1L, date.plusDays(7), "group"));
+                new CustomMatchRequest(1L, 2L, app.porrapp.util.AppTime.fromLocal(date), "group")));
+        service.addMatch(leagueId, "admin@example.com", new CustomMatchRequest(2L, 1L, app.porrapp.util.AppTime.fromLocal(date.plusDays(7)), "group"));
         assertEquals(2, created.size());
     }
 

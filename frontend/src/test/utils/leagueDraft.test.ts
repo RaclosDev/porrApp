@@ -369,13 +369,13 @@ describe('borrador de liga', () => {
     expect(firstIncompleteStep({ ...matchday, name: 'Amigos' }, ctx)).toBe(5);
   });
 
-  it('compara la fecha de cierre con la hora de Madrid, no con la del navegador', () => {
+  it('la fecha de cierre es la del dispositivo y tiene que ser futura', () => {
     const fixed = draftWith({
       competitionId: 2,
       poolFormat: 'FULL_BRACKET',
       lockMode: 'FIXED_DATE',
     });
-    // Son las 20:30 en Madrid (19:30 UTC): las 20:00 de Madrid ya han pasado, vaya como vaya el navegador.
+    // Son las 20:30 en el dispositivo (19:30 UTC).
     const now = new Date('2026-12-01T19:30:00Z');
     expect(
       validateStep('rules', { ...fixed, lockDate: '2026-12-01T20:00' }, ctx, now),
@@ -416,7 +416,7 @@ describe('borrador de liga', () => {
       entryFee: true,
       scoring: { ...DEFAULT_SCORING_RULES, championPoints: 300 },
       lockMode: 'FIXED_DATE',
-      lockDate: '2026-12-01T20:00',
+      lockDate: '2026-12-01T19:00:00.000Z',
     });
 
     // El deporte elegido viaja con la competición personalizada; «Otro deporte» no manda ninguno.

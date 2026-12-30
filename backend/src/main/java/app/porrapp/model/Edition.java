@@ -2,6 +2,7 @@ package app.porrapp.model;
 
 import jakarta.persistence.*;
 import lombok.*;
+import app.porrapp.util.AppTime;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -9,7 +10,7 @@ import java.time.ZoneId;
 /** Une una liga con una competición; una liga puede tener varias ediciones. */
 @Entity
 @Table(name = "editions")
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder(toBuilder = true)
 public class Edition {
 
     private static final ZoneId TOURNAMENT_ZONE = ZoneId.of("Europe/Madrid");
@@ -165,6 +166,17 @@ public class Edition {
     /** La liga es de temporada completa y juega esa fase. */
     public boolean playsPhase(SeasonPhase phase) {
         return poolFormat == PoolFormat.SEASON && seasonPhases != null && seasonPhases.contains(phase);
+    }
+
+    /**
+     * Zona horaria de quien creó la liga («America/Mexico_City»): la que decide qué partidos son del mismo día o de la
+     * misma semana, igual para todos. Null es la de Madrid. No cambia nunca, para no mover lo ya cerrado.
+     */
+    @Column(name = "time_zone", length = 60, updatable = false)
+    private String timeZone;
+
+    public ZoneId getZone() {
+        return AppTime.zone(timeZone);
     }
 
     /** Configuración serializada de reglas de puntuación para esta edición. */

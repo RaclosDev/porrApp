@@ -76,10 +76,10 @@ function PrivacyContent() {
         <li>
           Datos técnicos imprescindibles: la sesión (una cookie que caduca tras 90 días sin entrar
           y, como máximo, al año), el día de tu última entrada (para el plazo de conservación), si
-          entras desde un iPhone o un Android (para saber en qué móviles probar la aplicación) y la
-          dirección IP, que se usa de forma temporal para limitar abusos. Si la aplicación falla en
-          tu navegador, se envía el error técnico (mensaje, traza y página, sin datos de tu cuenta)
-          para poder corregirlo.
+          entras desde un iPhone o un Android (para saber en qué móviles probar la aplicación), tu
+          zona horaria (para darte la hora en los avisos) y la dirección IP, que se usa de forma
+          temporal para limitar abusos. Si la aplicación falla en tu navegador, se envía el error
+          técnico (mensaje, traza y página, sin datos de tu cuenta) para poder corregirlo.
         </li>
         <li>
           Visitas anónimas que cuenta Umami, una analítica sin cookies: página vista, de dónde

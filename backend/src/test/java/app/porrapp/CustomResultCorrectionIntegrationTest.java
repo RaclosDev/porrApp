@@ -423,7 +423,7 @@ class CustomResultCorrectionIntegrationTest {
         predict(member, groupsBoth(), List.of(List.of("Uno")));
 
         assertThatThrownBy(() -> custom.addMatch(league.getId(), admin.getGoogleEmail(),
-                new CustomMatchRequest(tres, dos, LocalDateTime.now().minusHours(1), "bracket-1")))
+                new CustomMatchRequest(tres, dos, app.porrapp.util.AppTime.fromLocal(LocalDateTime.now().minusHours(1)), "bracket-1")))
                 .isInstanceOf(BusinessException.class);
         assertThat(rounds(member)).containsExactly(List.of("Uno"));
     }
@@ -487,7 +487,7 @@ class CustomResultCorrectionIntegrationTest {
                 Long first = match(uno, dos, "bracket-1");
                 predict(member, null, List.of(List.of("Uno")));
                 assertThatThrownBy(() -> custom.addMatch(league.getId(), admin.getGoogleEmail(),
-                        new CustomMatchRequest(tres, cuatro, LocalDateTime.now().minusHours(1), "bracket-1")))
+                        new CustomMatchRequest(tres, cuatro, app.porrapp.util.AppTime.fromLocal(LocalDateTime.now().minusHours(1)), "bracket-1")))
                         .isInstanceOf(BusinessException.class);
                 if (played) result(first, 1, 0, null);
                 else date(first, LocalDateTime.now().minusHours(1));
@@ -609,7 +609,7 @@ class CustomResultCorrectionIntegrationTest {
             predict(member, groupsBoth(), List.of());
             for (Long match : List.of(group, second)) date(match, LocalDateTime.now().minusDays(2));
             Long wrong = custom.addMatch(league.getId(), admin.getGoogleEmail(),
-                    new CustomMatchRequest(uno, cuatro, LocalDateTime.now().minusDays(3), "bracket-1")).id();
+                    new CustomMatchRequest(uno, cuatro, app.porrapp.util.AppTime.fromLocal(LocalDateTime.now().minusDays(3)), "bracket-1")).id();
 
             date(wrong, LocalDateTime.now().plusDays(3));
             assertThat(custom.lockState(league.getId(), admin.getGoogleEmail()).picks()).as(mode.name())
@@ -740,7 +740,7 @@ class CustomResultCorrectionIntegrationTest {
 
     private Long match(Long home, Long away, String round) {
         return custom.addMatch(league.getId(), admin.getGoogleEmail(),
-                new CustomMatchRequest(home, away, LocalDateTime.now().plusDays(9), round)).id();
+                new CustomMatchRequest(home, away, app.porrapp.util.AppTime.fromLocal(LocalDateTime.now().plusDays(9)), round)).id();
     }
 
     private void result(Long match, int home, int away, Long winner) {

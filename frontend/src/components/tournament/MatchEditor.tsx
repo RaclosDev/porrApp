@@ -5,6 +5,7 @@ import type {
 } from '../../services/endpoints/organizedTournaments';
 import SelectMenu from '../SelectMenu';
 import { undoToast } from '../../utils/undoToast';
+import { localToIso, toLocalInput } from '../../utils/deviceTime';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { useUnsavedChanges } from '../../utils/unsavedChanges';
 import Field from '../Field';
@@ -22,13 +23,6 @@ const scoreText = (score: number | null) => score?.toString() ?? '';
 /** Quién gana según el marcador; null si falta. */
 const byScore = (home: number | null, away: number | null) =>
   home === null || away === null ? null : home > away ? 'HOME' : home < away ? 'AWAY' : 'DRAW';
-
-/** La fecha como la escribe el campo: en hora local. */
-function localDate(iso: string | null) {
-  if (!iso) return '';
-  const date = new Date(iso);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-}
 
 export default function MatchEditor({
   match,
@@ -58,7 +52,7 @@ export default function MatchEditor({
   const [homeScore, setHomeScore] = useState(scoreText(match.homeScore));
   const [awayScore, setAwayScore] = useState(scoreText(match.awayScore));
   const [outcome, setOutcome] = useState<string>(match.outcome ?? '');
-  const [scheduledAt, setScheduledAt] = useState(localDate(match.scheduledAt));
+  const [scheduledAt, setScheduledAt] = useState(toLocalInput(match.scheduledAt));
   const [venue, setVenue] = useState(match.venue ?? '');
   const result = {
     homeScore: homeScore === '' ? null : Number(homeScore),
@@ -69,7 +63,7 @@ export default function MatchEditor({
     result.homeScore !== saved.homeScore ||
     result.awayScore !== saved.awayScore ||
     (result.outcome ?? byScore(result.homeScore, result.awayScore)) !== saved.outcome;
-  const dateChanged = scheduledAt !== localDate(saved.scheduledAt);
+  const dateChanged = scheduledAt !== toLocalInput(saved.scheduledAt);
   const venueChanged = venue.trim() !== (saved.venue ?? '');
   useUnsavedChanges(
     resultChanged || dateChanged || venueChanged,
@@ -88,7 +82,7 @@ export default function MatchEditor({
   if (match !== saved) {
     setSaved(match);
     if (!resultChanged) showResult(match);
-    if (!dateChanged) setScheduledAt(localDate(match.scheduledAt));
+    if (!dateChanged) setScheduledAt(toLocalInput(match.scheduledAt));
     if (!venueChanged) setVenue(match.venue ?? '');
   }
   const name = (id: string | null) =>
@@ -98,12 +92,7 @@ export default function MatchEditor({
   const ready = match.homeId && match.awayId && !match.bye;
   const saveDetails = async () =>
     !(dateChanged || venueChanged) ||
-    update(
-      `matches/${match.id}`,
-      'PUT',
-      { scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null, venue },
-      match,
-    );
+    update(`matches/${match.id}`, 'PUT', { scheduledAt: localToIso(scheduledAt), venue }, match);
   /** Solo lo que ha cambiado. El resultado va antes: es lo que se puede rechazar y así no queda nada a medias. */
   async function save(event: FormEvent) {
     event.preventDefault();

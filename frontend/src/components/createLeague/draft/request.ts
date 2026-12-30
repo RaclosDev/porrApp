@@ -1,4 +1,5 @@
 import type { CreateGroupRequest } from '../../../services/api';
+import { localToIso } from '../../../utils/deviceTime';
 import { CARD_SEGMENTS } from '../../../utils/fights';
 import { defaultScoringRules, sameRules } from '../../../utils/scoringRules';
 import { toRequest } from '../../matchSelection/matchSelection';
@@ -85,7 +86,7 @@ export function buildCreateRequest(draft: LeagueDraft, ctx: DraftContext): Creat
   if (scoring) request.scoring = scoring;
   if (draft.lockMode) {
     request.lockMode = draft.lockMode;
-    if (draft.lockMode === 'FIXED_DATE') request.lockDate = draft.lockDate;
+    if (draft.lockMode === 'FIXED_DATE') request.lockDate = localToIso(draft.lockDate) ?? undefined;
     else request.lockOffsetMinutes = lockOffsetMinutes(draft);
   }
   return request;

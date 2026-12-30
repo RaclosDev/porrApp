@@ -89,11 +89,13 @@ class AuthSessionControllerTest {
         when(sessionService.refresh("refresh-1")).thenReturn(Optional.of(tokens("access-2", "refresh-2")));
 
         mockMvc.perform(post("/api/auth/session/refresh").header(HttpHeaders.ORIGIN, APP_ORIGIN)
-                        .cookie(new Cookie(COOKIE, "refresh-1")))
+                        .header("X-Time-Zone", "America/Mexico_City").cookie(new Cookie(COOKIE, "refresh-1")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").value("access-2"))
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString(COOKIE + "=refresh-2")))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+
+        verify(sessionService).recordTimeZone(any(), org.mockito.ArgumentMatchers.eq("America/Mexico_City"));
     }
 
     @Test

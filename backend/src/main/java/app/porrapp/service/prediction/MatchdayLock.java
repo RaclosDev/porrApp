@@ -11,6 +11,7 @@ import app.porrapp.util.MatchRound;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -164,11 +165,12 @@ public final class MatchdayLock {
 
     /**
      * Grupo de partidos que se cierran juntos: el mismo partido, el mismo día o la misma jornada (la de
-     * la liga: en una que junta varias competiciones, la semana).
+     * la liga: en una que junta varias competiciones, la semana). El día es el de la hora de la liga.
      */
     public static Function<Match, Object> groupKey(Edition edition) {
+        ZoneId zone = edition == null ? AppTime.ZONE : edition.getZone();
         return switch (mode(edition)) {
-            case PER_DAY -> match -> AppTime.day(match.getMatchDate());
+            case PER_DAY -> match -> AppTime.day(match.getMatchDate(), zone);
             case PER_ROUND -> match -> MatchRound.label(edition, match);
             default -> Match::getId;
         };

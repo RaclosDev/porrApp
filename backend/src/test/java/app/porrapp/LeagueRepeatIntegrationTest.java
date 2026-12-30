@@ -149,7 +149,8 @@ class LeagueRepeatIntegrationTest {
     @Test
     @DisplayName("La liga nueva nace con los mismos miembros y ajustes en la temporada nueva; la vieja no cambia")
     void repeatsWithTheSameMembersAndSettings() {
-        League old = leagueSetupService.create(official("Los del barrio"), new LeagueSetup("Bizum a Ana", true,
+        League old = leagueSetupService.create(official("Los del barrio").withTimeZone("America/Mexico_City"),
+                new LeagueSetup("Bizum a Ana", true,
                 ScoringRuleSet.builder().correctSignPoints(4).build(), PredictionLockMode.PER_MATCH, 30, null,
                 new MatchSelectionRequest(MatchSelectionMode.CUSTOM, List.of(stays.getId(), relegated.getId()),
                         null, null)));
@@ -187,6 +188,7 @@ class LeagueRepeatIntegrationTest {
         assertThat(ScoringRuleSet.forEdition(edition).getCorrectSignPoints()).isEqualTo(4);
         assertThat(edition.getLockMode()).isEqualTo(PredictionLockMode.PER_MATCH);
         assertThat(edition.getLockOffsetMinutes()).isEqualTo(30);
+        assertThat(edition.getTimeZone()).isEqualTo("America/Mexico_City");
         // Sigue al equipo que continúa; el que ha descendido ya no juega la temporada nueva.
         assertThat(edition.getMatchSelection()).isEqualTo(MatchSelectionMode.CUSTOM);
         assertThat(followedTeams.findTeamIds(edition.getId())).containsExactly(stays.getId());

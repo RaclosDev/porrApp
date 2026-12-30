@@ -90,7 +90,7 @@ public class LeagueRepeatService {
 
         League created = leagueSetupService.create(new NewLeague(old.getName(), admin.getGoogleEmail(), next.getId(),
                 edition.getPoolFormat(), edition.isPichichi(), null, null)
-                .withSeasonPhases(edition.getSeasonPhases()), setup(old, edition, next));
+                .withSeasonPhases(edition.getSeasonPhases()).withTimeZone(edition.getTimeZone()), setup(old, edition, next));
         created.setPreviousLeagueId(old.getId());
         if (old.isEntryFee()) created.setEntryFeeNote(old.getEntryFeeNote());
         created = leagueRepository.save(created);

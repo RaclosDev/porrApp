@@ -217,11 +217,11 @@ class ReopeningIntegrationTest {
         predict(member, league, match, "1");
         Long three = custom.addTeam(league.getId(), email, "Tres").getId();
         Long four = custom.addTeam(league.getId(), email, "Cuatro").getId();
-        CustomMatchRequest early = new CustomMatchRequest(three, four, day.atStartOfDay(), null);
+        CustomMatchRequest early = new CustomMatchRequest(three, four, app.porrapp.util.AppTime.fromLocal(day.atStartOfDay()), null);
 
         assertThat(custom.newMatchEffect(league.getId(), email, early)).isEqualTo(new MatchChangeEffect(true, false));
         assertThat(custom.newMatchEffect(league.getId(), email, new CustomMatchRequest(three, four,
-                java.time.LocalDateTime.ofInstant(late.plus(2, ChronoUnit.DAYS), AppTime.ZONE), null)))
+                app.porrapp.util.AppTime.fromLocal(java.time.LocalDateTime.ofInstant(late.plus(2, ChronoUnit.DAYS), AppTime.ZONE)), null)))
                 .isEqualTo(MatchChangeEffect.NONE);
         assertThat(custom.resultEffect(league.getId(), match, email)).isEqualTo(new MatchChangeEffect(true, false));
 
@@ -241,14 +241,14 @@ class ReopeningIntegrationTest {
         Long one = custom.addTeam(league.getId(), email, "Uno", "A").getId();
         Long two = custom.addTeam(league.getId(), email, "Dos", "A").getId();
         custom.addMatch(league.getId(), email, new CustomMatchRequest(one, two,
-                java.time.LocalDateTime.ofInstant(tomorrow, AppTime.ZONE), "group"));
+                app.porrapp.util.AppTime.fromLocal(java.time.LocalDateTime.ofInstant(tomorrow, AppTime.ZONE)), "group"));
         PredictionDataDTO groups = new PredictionDataDTO();
         groups.setGroups(Map.of("A", List.of("Uno", "Dos")));
         groups.setCustomRounds(List.of());
         predictionService.createPrediction(member.getGoogleEmail(), "Grupos", groups, league.getId());
 
         assertThat(custom.newMatchEffect(league.getId(), email, new CustomMatchRequest(two, one,
-                java.time.LocalDateTime.ofInstant(tomorrow.minus(2, ChronoUnit.DAYS), AppTime.ZONE), "group")))
+                app.porrapp.util.AppTime.fromLocal(java.time.LocalDateTime.ofInstant(tomorrow.minus(2, ChronoUnit.DAYS), AppTime.ZONE)), "group")))
                 .isEqualTo(new MatchChangeEffect(true, false));
         assertThat(custom.lockState(league.getId(), email).anyLocked()).isFalse();
     }
@@ -443,7 +443,7 @@ class ReopeningIntegrationTest {
         groups.setCustomRounds(List.of());
         predictionService.createPrediction(member.getGoogleEmail(), "Grupos", groups, league.getId());
         Long tie = custom.addMatch(league.getId(), email, new CustomMatchRequest(one, two,
-                java.time.LocalDateTime.ofInstant(tomorrow, AppTime.ZONE), "bracket-1")).id();
+                app.porrapp.util.AppTime.fromLocal(java.time.LocalDateTime.ofInstant(tomorrow, AppTime.ZONE)), "bracket-1")).id();
 
         custom.setMatchDate(league.getId(), tie, email, Instant.now().minus(1, ChronoUnit.HOURS));
         assertThat(events.stream(MatchReopenedEvent.class)).isEmpty();
@@ -625,7 +625,7 @@ class ReopeningIntegrationTest {
         String email = admin.getGoogleEmail();
         return custom.addMatch(league.getId(), email, new CustomMatchRequest(
                 custom.addTeam(league.getId(), email, home).getId(), custom.addTeam(league.getId(), email, away).getId(),
-                java.time.LocalDateTime.ofInstant(tomorrow, AppTime.ZONE), round)).id();
+                app.porrapp.util.AppTime.fromLocal(java.time.LocalDateTime.ofInstant(tomorrow, AppTime.ZONE)), round)).id();
     }
 
     private Match officialMatch(Competition competition, String round, Instant date) {

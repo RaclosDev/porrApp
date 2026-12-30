@@ -21,7 +21,6 @@ import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.repository.SurvivorLeftPickRepository;
 import app.porrapp.service.prediction.MatchdayLock;
 import app.porrapp.service.prediction.SurvivorRules;
-import app.porrapp.util.AppTime;
 import app.porrapp.util.MatchRound;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +31,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -58,10 +58,10 @@ public class SurvivorReminderService {
     static final Duration LEAD = Duration.ofHours(24);
     private static final Locale ES = Locale.forLanguageTag("es-ES");
     private static final DateTimeFormatter WEEKDAY_TIME =
-            DateTimeFormatter.ofPattern("EEEE HH:mm", ES).withZone(AppTime.ZONE);
+            DateTimeFormatter.ofPattern("EEEE HH:mm", ES);
     private static final DateTimeFormatter WEEKDAY_DATE_TIME =
-            DateTimeFormatter.ofPattern("EEEE d/M HH:mm", ES).withZone(AppTime.ZONE);
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE d/M", ES).withZone(AppTime.ZONE);
+            DateTimeFormatter.ofPattern("EEEE d/M HH:mm", ES);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE d/M", ES);
 
     private final EditionRepository editionRepository;
     private final MatchRepository matchRepository;
@@ -80,8 +80,10 @@ public class SurvivorReminderService {
      * @param markerMatchId partido que identifica la jornada en el registro de avisos (el de menor id)
      * @param deadline      cierre del último partido abierto: sin elegir antes, pierde la jornada
      * @param livesLeft     vidas que le quedan (con 1, no elegir le elimina)
+     * @param zone          la suya, para decirle la hora
      */
-    record Pending(Long userId, League league, String round, Long markerMatchId, Instant deadline, int livesLeft) {}
+    record Pending(Long userId, League league, String round, Long markerMatchId, Instant deadline, int livesLeft,
+                   ZoneId zone) {}
 
     @Scheduled(initialDelay = 120_000, fixedDelay = 300_000)
     @SchedulerLock(name = "survivorReminders", lockAtMostFor = "PT10M", lockAtLeastFor = "PT1M")
@@ -186,7 +188,7 @@ public class SurvivorReminderService {
                                 || round.countsFrom().isBefore(member.getJoinedAt()))) continue;
                         if (alreadySent.contains(new MatchReminderSent.Key(userId, round.markerMatchId(), kind))) continue;
                         pending.add(new Pending(userId, league, round.label(), round.markerMatchId(), round.deadline(),
-                                standing.livesLeft()));
+                                standing.livesLeft(), member.getUser().getZone()));
                     }
                 }
             } catch (RuntimeException e) {
@@ -244,7 +246,7 @@ public class SurvivorReminderService {
     PushMessage message(Pending p, Instant now) {
         String consequence = p.livesLeft() > 1 ? "perderás una vida" : "quedarás eliminado";
         String title = "Te falta elegir equipo en " + p.league().getName();
-        String body = "Elige tu equipo " + roundPhrase(p.round()) + " antes del " + when(p.deadline(), now)
+        String body = "Elige tu equipo " + roundPhrase(p.round()) + " antes del " + when(p.deadline(), now, p.zone())
                 + " o " + consequence;
         return new PushMessage(title, body, "/jornadas?group=" + p.league().getId(), "survivor-reminder");
     }
@@ -254,8 +256,7 @@ public class SurvivorReminderService {
         if (NflSchedule.isRoundLabel(round)) return "de la " + round;
         if (round.startsWith("Fecha ")) {
             try {
-                return "de la jornada del " + DAY.format(java.time.LocalDate.parse(round.substring(6))
-                        .atStartOfDay(AppTime.ZONE));
+                return "de la jornada del " + DAY.format(java.time.LocalDate.parse(round.substring(6)));
             } catch (java.time.format.DateTimeParseException e) {
                 return "de " + round;
             }
@@ -264,8 +265,8 @@ public class SurvivorReminderService {
     }
 
     /** Día de la semana y hora; con la fecha si queda a más de seis días (o el día sería ambiguo). */
-    private static String when(Instant deadline, Instant now) {
+    private static String when(Instant deadline, Instant now, ZoneId zone) {
         boolean far = Duration.between(now, deadline).compareTo(Duration.ofDays(6)) > 0;
-        return (far ? WEEKDAY_DATE_TIME : WEEKDAY_TIME).format(deadline);
+        return (far ? WEEKDAY_DATE_TIME : WEEKDAY_TIME).format(deadline.atZone(zone));
     }
 }

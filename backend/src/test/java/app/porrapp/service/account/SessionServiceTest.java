@@ -425,6 +425,31 @@ class SessionServiceTest {
     }
 
     @Test
+    void remembersTheTimeZoneOfTheDevice() {
+        UserAccount user = user("zona@test.com");
+        em.flush();
+
+        // La de Madrid es la de serie, y una que no existe no se guarda.
+        for (String zone : java.util.Arrays.asList("Europe/Madrid", "Marte/Olympus", "", null)) {
+            sessionService.recordTimeZone(user, zone);
+        }
+        em.clear();
+        user = userAccountRepository.findById(user.getId()).orElseThrow();
+        assertThat(user.getTimeZone()).isNull();
+        assertThat(user.getZone().getId()).isEqualTo("Europe/Madrid");
+
+        sessionService.recordTimeZone(user, "America/Mexico_City");
+        em.clear();
+        user = userAccountRepository.findById(user.getId()).orElseThrow();
+        assertThat(user.getZone().getId()).isEqualTo("America/Mexico_City");
+
+        // De vuelta en España.
+        sessionService.recordTimeZone(user, "Europe/Madrid");
+        em.clear();
+        assertThat(userAccountRepository.findById(user.getId()).orElseThrow().getTimeZone()).isEqualTo("Europe/Madrid");
+    }
+
+    @Test
     void remembersWhetherTheAccountUsesAnIphoneOrAnAndroid() {
         UserAccount user = user("movil@test.com");
 

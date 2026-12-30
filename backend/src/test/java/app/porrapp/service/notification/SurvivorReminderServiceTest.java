@@ -240,9 +240,9 @@ class SurvivorReminderServiceTest {
     @Test
     void warnsAboutEliminationOrALostLife() {
         SurvivorReminderService.Pending last =
-                new SurvivorReminderService.Pending(1L, league, "Jornada 13", 100L, SATURDAY, 1);
+                new SurvivorReminderService.Pending(1L, league, "Jornada 13", 100L, SATURDAY, 1, app.porrapp.util.AppTime.ZONE);
         SurvivorReminderService.Pending spare =
-                new SurvivorReminderService.Pending(1L, league, "Jornada 13", 100L, SATURDAY, 2);
+                new SurvivorReminderService.Pending(1L, league, "Jornada 13", 100L, SATURDAY, 2, app.porrapp.util.AppTime.ZONE);
 
         PushMessage message = service.message(last, NOW);
 
@@ -255,10 +255,10 @@ class SurvivorReminderServiceTest {
     @Test
     void addsTheDateWhenTheDeadlineIsMoreThanSixDaysAway() {
         SurvivorReminderService.Pending far = new SurvivorReminderService.Pending(1L, league, "Grupo A", 100L,
-                SATURDAY.plus(7, ChronoUnit.DAYS), 1);
+                SATURDAY.plus(7, ChronoUnit.DAYS), 1, java.time.ZoneId.of("America/Mexico_City"));
 
         assertThat(service.message(far, NOW).body())
-                .isEqualTo("Elige tu equipo de Grupo A antes del sábado 21/11 16:15 o quedarás eliminado");
+                .isEqualTo("Elige tu equipo de Grupo A antes del sábado 21/11 09:15 o quedarás eliminado");
     }
 
     @Test

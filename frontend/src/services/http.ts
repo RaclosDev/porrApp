@@ -19,6 +19,7 @@ import {
   SESSION_HINT_KEY,
   SESSION_REVISION_KEY,
 } from './sessionHint';
+import { deviceTimeZone } from '../utils/deviceTime';
 import { safeLocal } from './safeStorage';
 import { noteServerDate } from './serverClock';
 
@@ -218,7 +219,12 @@ function withSessionLock<T>(task: () => Promise<T>): Promise<T> {
 
 /** POST a /api/auth/session/refresh: el access token nuevo, o null si la sesión ha terminado. */
 async function requestSessionToken(): Promise<string | null> {
-  const res = await send(`${SESSION_PATH}/refresh`, { method: 'POST' }, null);
+  const res = await send(
+    `${SESSION_PATH}/refresh`,
+    // Para que los avisos lleguen con la hora de este dispositivo.
+    { method: 'POST', headers: { 'X-Time-Zone': deviceTimeZone() } },
+    null,
+  );
   if (res.status === 401) return null;
   if (!res.ok) throw new ApiError(res.status, defaultErrorMessage(res.status));
   const body = (await res.json()) as { token: string };

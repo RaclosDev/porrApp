@@ -7,6 +7,9 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import seoPrerender from './vite/seoPrerender.ts';
 
+// Las pruebas esperan horas de Madrid, también en la máquina de la CI.
+if (process.env.VITEST) process.env.TZ = 'Europe/Madrid';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({

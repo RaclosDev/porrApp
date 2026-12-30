@@ -157,16 +157,14 @@ export interface SwissDay {
   matches: Match[];
 }
 
-const SPAIN_TIME_ZONE = 'Europe/Madrid';
-const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: SPAIN_TIME_ZONE });
+const dayKey = new Intl.DateTimeFormat('en-CA');
 const dayLabel = new Intl.DateTimeFormat('es-ES', {
-  timeZone: SPAIN_TIME_ZONE,
   weekday: 'short',
   day: 'numeric',
   month: 'short',
 });
 
-/** Series de la fase suiza agrupadas por día (hora de España) en orden cronológico. */
+/** Series de la fase suiza agrupadas por día (el del dispositivo) en orden cronológico. */
 export function swissMatchesByDay(matches: Match[]): SwissDay[] {
   const days = new Map<string, SwissDay>();
   const sorted = matches

@@ -159,8 +159,9 @@ class KnockoutDrawNotifierTest {
     void finalAndSeveralLeagues() {
         League other = League.builder().id(8L).name("Oficina").build();
         PushMessage message = notifier.message(List.of(
-                new KnockoutDrawNotifier.Pending(1L, league, "final", false, 1L, FIRST_LEG),
-                new KnockoutDrawNotifier.Pending(1L, other, "final", false, 1L, FIRST_LEG.plusSeconds(60))));
+                new KnockoutDrawNotifier.Pending(1L, league, "final", false, 1L, FIRST_LEG, app.porrapp.util.AppTime.ZONE),
+                new KnockoutDrawNotifier.Pending(1L, other, "final", false, 1L, FIRST_LEG.plusSeconds(60),
+                        app.porrapp.util.AppTime.ZONE)));
 
         assertEquals("Final: ya están los finalistas", message.title());
         assertTrue(message.body().startsWith("En 2 ligas"));
