@@ -1,5 +1,5 @@
-import { ArrowLeftRight, Eye, RotateCcw, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeftRight, Eye, Maximize, RotateCcw, Trash2 } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import './boardExtras.css';
 import type { BoardMatch, BoardSide } from '../../services/endpoints/board';
 import { confirmAction } from '../../utils/confirmAction';
@@ -20,6 +20,9 @@ import { roundName } from './sheet/lateRound';
 import type { RoundActions, SheetActions, SheetForm } from './sheet/sheetTypes';
 import KeptDraft from './sheet/KeptDraft';
 import { roundTexts, useUnsentRounds } from './sheet/unsentRounds';
+import { tableTool } from './table/tableTools';
+
+const TableMode = lazy(() => import('./table/TableMode'));
 
 interface Props {
   match: BoardMatch;
@@ -74,6 +77,9 @@ export default function MatchSheet({
       from: document.querySelector('.board-winner .board-winner-faces'),
     });
   }, [playing, match]);
+  // Jugar con el móvil en medio de la mesa: vidas, tanteo o libreta, según el juego.
+  const [onTable, setOnTable] = useState(false);
+  const tool = editable ? tableTool(match) : null;
   const manual = match.rules.leagueSystem === 'MANUAL' && !isSolo(match);
   // Una partida de un solo apunte, reabierta: ese resultado sale ya puesto para corregirlo.
   const reopened = single ? match.entries[0] : undefined;
@@ -199,6 +205,12 @@ export default function MatchSheet({
     <div className={`board-sheet${playing ? '' : ' is-done'}`} hidden={hidden}>
       {playing && (
         <MatchFelt match={match} menu={menu}>
+          {tool && onFelt && (
+            <button type="button" className="board-tool" onClick={() => setOnTable(true)}>
+              <Maximize size={18} aria-hidden="true" />
+              Pantalla completa
+            </button>
+          )}
           {onFelt && input}
           {!onFelt && <SheetScore match={match} names={names} label={label} />}
         </MatchFelt>
@@ -304,6 +316,17 @@ export default function MatchSheet({
         <FieldsPanel match={match} label={label} actions={actions} onDraft={on.fields} />
         {actions && playing && <SheetButtons match={match} actions={actions} />}
       </section>
+      {onTable && tool && actions && (
+        <Suspense fallback={null}>
+          <TableMode
+            tool={tool}
+            match={match}
+            label={label}
+            actions={actions}
+            onClose={() => setOnTable(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

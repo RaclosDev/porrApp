@@ -9,7 +9,7 @@
   "sheet": "SETS",
   "rules": {
    "teams": "TEAMS",
-   "target": 3,
+   "target": 2,
    "setPoints": 40,
    "fields": [
     {
@@ -28,7 +28,7 @@
   },
   "minPlayers": 4,
   "maxPlayers": 4,
-  "hint": "Apunta las piedras de cada mano; el juego se cierra a 40 y la vaca al ganar 3 juegos. Un órdago ganado cierra el juego."
+  "hint": "Apunta las piedras de cada mano; el juego se cierra a 40 y la vaca al ganar 2. Un órdago ganado cierra el juego."
  },
  {
   "key": "tute",
@@ -247,7 +247,7 @@
   "rules": {
    "teams": "TEAMS",
    "target": 2,
-   "setPoints": 12,
+   "setPoints": 24,
    "fields": [
     {
      "key": "trucos",
