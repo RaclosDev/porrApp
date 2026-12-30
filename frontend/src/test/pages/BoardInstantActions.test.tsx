@@ -39,6 +39,7 @@ beforeEach(() => {
   });
   vi.mocked(request).mockImplementation(async (path, options) => {
     const method = (options as { method?: string } | undefined)?.method ?? 'GET';
+    if (path.includes('/history')) return { nights: [], nextCursor: null };
     if (method === 'DELETE') {
       deletes.push(path);
       return new Promise((resolve, reject) => {
@@ -83,7 +84,7 @@ const reject = (status: number, message: string) =>
 describe('quitar una quedada', () => {
   const quit = async () => {
     show('/');
-    return (await screen.findAllByRole('button', { name: 'Quitar' }))[0];
+    return (await screen.findAllByRole('button', { name: 'Quitar la quedada' }))[0];
   };
 
   it('sale de la lista al momento', async () => {
@@ -122,7 +123,7 @@ describe('quitar una quedada', () => {
 
 describe('borrar un juego', () => {
   const open = async () => {
-    show('/partida');
+    show('/partida?nueva=1');
     fireEvent.click(await screen.findByRole('radio', { name: 'Chinchón' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar reglas' }));
     return screen.getByRole('button', { name: 'Borrar juego' });
@@ -207,6 +208,7 @@ describe('hoja con la red a medias o con otro móvil', () => {
     sheet = match('ROUND_POINTS');
     vi.mocked(request).mockImplementation(async (path, options) => {
       const { method = 'GET', json } = (options ?? {}) as { method?: string; json?: unknown };
+      if (path.includes('/history')) return { nights: [], nextCursor: null };
       if (method === 'GET') return path.startsWith('/board/9/matches/') ? sheet : served;
       sent.push({ method, path, json: json as Record<string, unknown> });
       return (answers.shift() ?? (() => sheet))();
@@ -332,6 +334,7 @@ describe('hoja con la red a medias o con otro móvil', () => {
     await screen.findByLabelText('Puntos de Ana');
     vi.mocked(request).mockImplementation(async (path) => {
       if (path.startsWith('/board/9/matches/')) throw new ApiError(404, 'Partida no encontrada');
+      if (path.includes('/history')) return { nights: [], nextCursor: null };
       return served;
     });
     await note('4');

@@ -133,7 +133,7 @@ const names = () => sent.filter(({ path }) => path.endsWith('/players')).map((r)
 const rounds = () => sent.filter(({ path }) => path.endsWith('/entries'));
 
 it('nombres seguidos: el siguiente se escribe mientras viaja el anterior y no se corta', async () => {
-  show('/partida');
+  show('/partida?nueva=1');
   const input = await screen.findByLabelText('Nombre de alguien nuevo');
   type(input, 'Rosa');
   fireEvent.submit(input.closest('form')!);
@@ -152,7 +152,7 @@ it('nombres seguidos: el siguiente se escribe mientras viaja el anterior y no se
 });
 
 it('un nombre que falla vuelve a la casilla, sin pisar el que se está escribiendo', async () => {
-  show('/partida');
+  show('/partida?nueva=1');
   const input = await screen.findByLabelText('Nombre de alguien nuevo');
   type(input, 'Rosa');
   fireEvent.submit(input.closest('form')!);
@@ -172,7 +172,7 @@ it('un nombre que falla vuelve a la casilla, sin pisar el que se está escribien
 });
 
 it('no se empieza sin el nombre que ha fallado, aunque el siguiente sí entre', async () => {
-  show('/partida');
+  show('/partida?nueva=1');
   const input = await screen.findByLabelText('Nombre de alguien nuevo');
   type(input, 'Ada');
   fireEvent.submit(input.closest('form')!);
@@ -188,7 +188,7 @@ it('no se empieza sin el nombre que ha fallado, aunque el siguiente sí entre', 
 });
 
 it('empezar con un nombre escrito sin «Añadir»: juega; si no se puede añadir, no se empieza', async () => {
-  show('/partida');
+  show('/partida?nueva=1');
   const input = await screen.findByLabelText('Nombre de alguien nuevo');
   type(input, 'Sara');
   fireEvent.click(button('Empezar'));

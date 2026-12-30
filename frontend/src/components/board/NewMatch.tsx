@@ -1,5 +1,6 @@
 import SelectMenu from '../SelectMenu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { boardMatchLink } from './boardRoutes';
 import { useFlip } from '../../hooks/useFlip';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -300,7 +301,7 @@ export default function NewMatch({ board, league }: Props) {
     );
     if (!match) return;
     forgetSetup('boardmatch', league.id);
-    navigate(`/partida?m=${match.id}`, { replace: true });
+    navigate(boardMatchLink(match.id), { replace: true });
   };
 
   const minSides =
@@ -311,8 +312,10 @@ export default function NewMatch({ board, league }: Props) {
 
   return (
     <div className="board-new">
-      <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-new-game">
-        <h2 id="board-new-game">{settings ? `Reglas de ${settings.name}` : '¿A qué jugáis?'}</h2>
+      <section aria-labelledby="board-new-game">
+        <h3 id="board-new-game" className="field-label">
+          {settings ? `Reglas de ${settings.name}` : '¿A qué jugáis?'}
+        </h3>
         {settings ? (
           <GameSettings board={board} league={league} game={settings} onDone={closeSettings} />
         ) : picking ? (
@@ -371,11 +374,10 @@ export default function NewMatch({ board, league }: Props) {
       </section>
 
       {!picking && !settings && game && (
-        <section
-          className="paper-panel album-sheet poker-panel"
-          aria-labelledby="board-new-players"
-        >
-          <h2 id="board-new-players">¿Quién juega?</h2>
+        <section aria-labelledby="board-new-players">
+          <h3 id="board-new-players" className="field-label">
+            ¿Quién juega?
+          </h3>
           <div className="board-face-grid" role="group" aria-label="Jugadores">
             {league.players.map((player) => (
               <button

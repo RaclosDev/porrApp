@@ -28,7 +28,6 @@ const LOAD: Record<WarmUpPage, () => Promise<unknown>> = {
   pokerHallOfFame: () => import('../pages/PokerLeague'),
   boardMatch: () => import('../pages/BoardMatchPage'),
   boardHistory: () => import('../pages/BoardHistory'),
-  boardTournament: () => import('../pages/BoardTournament'),
   boardRanking: () => import('../pages/BoardRanking'),
 };
 
@@ -59,7 +58,6 @@ function prefetch(
       void client.prefetchQuery(boardLeagueQuery(groupId));
       void client.prefetchInfiniteQuery(boardHistoryQuery(groupId));
       return;
-    case 'boardTournament':
       void client.prefetchQuery(boardLeagueQuery(groupId));
       return;
     case 'boardRanking':

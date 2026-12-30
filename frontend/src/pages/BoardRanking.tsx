@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { boardNew } from '../components/board/boardRoutes';
 import PaperLoading from '../components/PaperLoading';
 import SelectMenu from '../components/SelectMenu';
 import LeagueUnavailable from '../components/LeagueUnavailable';
@@ -8,6 +9,7 @@ import EmptyState from '../components/EmptyState';
 import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import { PlaceBadge } from '../components/PlaceBadge';
 import RosterPodium from '../components/RosterPodium';
+import Tabs from '../components/Tabs';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
 import { useKeptChoice } from '../hooks/useKeptChoice';
@@ -16,10 +18,10 @@ import { queryKeys } from '../services/queryKeys';
 
 const ALL_GAMES = '';
 
-const MODES: { value: RankingMode; label: string }[] = [
-  { value: 'TOTAL', label: 'Puntos' },
-  { value: 'AVERAGE', label: 'Media por partida' },
-  { value: 'BEST', label: 'Mejores 5 noches' },
+const MODES: { id: RankingMode; label: string }[] = [
+  { id: 'TOTAL', label: 'Puntos' },
+  { id: 'AVERAGE', label: 'Media' },
+  { id: 'BEST', label: '5 mejores' },
 ];
 
 const decimal = new Intl.NumberFormat('es-ES', {
@@ -41,7 +43,7 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
   // El juego elegido puede haberse borrado mientras tanto.
   const found = board.league?.games.find((item) => String(item.id) === chosenGame);
   const gameId = chosenGame && (found || !board.league) ? Number(chosenGame) : null;
-  const mode = MODES.find((item) => item.value === chosenMode)?.value ?? 'TOTAL';
+  const mode = MODES.find((item) => item.id === chosenMode)?.id ?? 'TOTAL';
   const standings = useQuery({
     queryKey: queryKeys.boardStandings(board.id, gameId, season ?? undefined, mode),
     queryFn: () => fetchStandings(board.id, gameId, season ?? undefined, mode),
@@ -75,7 +77,15 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
         <h1 className="sr-only">Ranking</h1>
         <section className="paper-panel album-sheet poker-panel">
           <div className="poker-section-head">
-            <h2>Ranking</h2>
+            <div>
+              <h2>Ranking</h2>
+              {data.rows.length > 0 && (
+                <p className="poker-note">
+                  {matches} {matches === 1 ? 'partida' : 'partidas'} · {data.rows.length}{' '}
+                  {data.rows.length === 1 ? 'jugador' : 'jugadores'}
+                </p>
+              )}
+            </div>
             <div className="board-ranking-filters">
               {(options.length > 1 || gameId !== null) && (
                 <SelectMenu
@@ -96,22 +106,13 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
                   { value: 'all', label: 'Siempre' },
                 ]}
               />
-              {data.rows.length > 0 && (
-                <SelectMenu
-                  className="glass-input"
-                  label="Orden del ranking"
-                  value={mode}
-                  onChange={setMode}
-                  items={MODES}
-                />
-              )}
             </div>
           </div>
           {data.rows.length === 0 ? (
             <EmptyState
               icon="stats"
               title="Sin ranking todavía"
-              action={{ to: '/partida', label: 'Nueva partida' }}
+              action={{ to: boardNew, label: 'Nueva partida' }}
             >
               Con la primera partida entre dos o más verás aquí quién va ganando la temporada.
             </EmptyState>
@@ -130,66 +131,75 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
                       : `${pointsLabel(row.leaguePoints)} · ${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`,
                   }))}
                 />
-                <div className="poker-table-scroll">
-                  <table className="poker-table board-ranking-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Jugador</th>
-                        <th scope="col">{byAverage ? 'Media' : 'Puntos'}</th>
-                        <th scope="col" className="is-extra">
-                          Partidas
-                        </th>
-                        <th scope="col">Victorias</th>
-                      </tr>
-                    </thead>
-                    <tbody ref={bodyRef}>
-                      {data.rows.map((row, index) => (
-                        <tr
-                          key={row.playerId}
-                          data-flip-key={row.playerId}
-                          className={row.qualified ? undefined : 'is-out'}
-                        >
-                          <th scope="row">
-                            <span className="poker-player">
-                              {row.qualified ? (
-                                <PlaceBadge place={ranks[index]} />
-                              ) : (
-                                <span className="board-no-place" aria-label="Sin puesto todavía">
-                                  –
-                                </span>
-                              )}
-                              <RosterAvatar
-                                playerId={row.playerId}
-                                name={row.name}
-                                size={28}
-                                zoomable
-                                named
-                              />
-                              <RosterName
-                                playerId={row.playerId}
-                                name={row.name}
-                                className="poker-stats-name"
-                              />
-                            </span>
+                <div className="board-ranking-list">
+                  <Tabs
+                    aria-label="Orden del ranking"
+                    size="sm"
+                    fill
+                    items={MODES}
+                    value={mode}
+                    onChange={setMode}
+                  />
+                  <div className="poker-table-scroll">
+                    <table className="poker-table board-ranking-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Jugador</th>
+                          <th scope="col">{byAverage ? 'Media' : 'Puntos'}</th>
+                          <th scope="col" className="is-extra">
+                            Partidas
                           </th>
-                          <td className="poker-strong">
-                            {byAverage ? decimal.format(row.average) : row.leaguePoints}
-                          </td>
-                          <td className="is-extra">{row.played}</td>
-                          <td>{row.wins}</td>
+                          <th scope="col">Victorias</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody ref={bodyRef}>
+                        {data.rows.map((row, index) => (
+                          <tr
+                            key={row.playerId}
+                            data-flip-key={row.playerId}
+                            className={row.qualified ? undefined : 'is-out'}
+                          >
+                            <th scope="row">
+                              <span className="poker-player">
+                                {row.qualified ? (
+                                  <PlaceBadge place={ranks[index]} />
+                                ) : (
+                                  <span className="board-no-place" aria-label="Sin puesto todavía">
+                                    –
+                                  </span>
+                                )}
+                                <RosterAvatar
+                                  playerId={row.playerId}
+                                  name={row.name}
+                                  size={28}
+                                  zoomable
+                                  named
+                                />
+                                <RosterName
+                                  playerId={row.playerId}
+                                  name={row.name}
+                                  className="poker-stats-name"
+                                />
+                              </span>
+                            </th>
+                            <td className="poker-strong">
+                              {byAverage ? decimal.format(row.average) : row.leaguePoints}
+                            </td>
+                            <td className="is-extra">{row.played}</td>
+                            <td>{row.wins}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
               <p className="poker-note">
-                {matches} {matches === 1 ? 'partida' : 'partidas'} ·{' '}
                 {data.mode === 'AVERAGE'
-                  ? `puesto a partir de ${data.minPlayed} ${data.minPlayed === 1 ? 'partida' : 'partidas'}.`
+                  ? `Media por partida. Puesto a partir de ${data.minPlayed} ${data.minPlayed === 1 ? 'partida' : 'partidas'}.`
                   : data.mode === 'BEST'
-                    ? 'cuentan las 5 mejores noches de cada uno.'
-                    : 'a igualdad de puntos, más victorias.'}
+                    ? 'Cuentan las 5 mejores noches de cada uno.'
+                    : 'A igualdad de puntos, más victorias.'}
               </p>
             </>
           )}

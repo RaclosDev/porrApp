@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { boardNew, boardTournamentLink } from './boardRoutes';
 import { Link, useNavigate } from 'react-router-dom';
 import type { useBoardLeague } from '../../hooks/useBoardLeague';
 import { useNameQueue } from '../../hooks/useNameQueue';
@@ -84,16 +85,16 @@ export default function NewTournament({
     );
     if (!created) return;
     forgetSetup('boardtournament', league.id);
-    navigate(`/torneo?n=${created.nightId}`, { replace: true });
+    navigate(boardTournamentLink(created.nightId), { replace: true });
     void board.refresh();
   };
 
   if (league.tonight?.format)
     return (
-      <section className="paper-panel album-sheet poker-panel">
-        <h2>Hoy ya hay torneo</h2>
+      <section>
+        <h3 className="field-label">Hoy ya hay torneo</h3>
         <p className="poker-note">Solo cabe uno al día.</p>
-        <Link className="glass-btn primary-btn" to={`/torneo?n=${league.tonight.id}`}>
+        <Link className="glass-btn primary-btn" to={boardTournamentLink(league.tonight.id)}>
           Ver el torneo
         </Link>
       </section>
@@ -101,14 +102,14 @@ export default function NewTournament({
 
   if (games.length === 0)
     return (
-      <section className="paper-panel album-sheet poker-panel">
-        <h2>¿A qué jugáis?</h2>
+      <section>
+        <h3 className="field-label">¿A qué jugáis?</h3>
         <p className="poker-note">
           {league.games.length === 0
             ? 'La liga aún no tiene juegos.'
             : 'Hace falta un juego que no sea cooperativo.'}
         </p>
-        <Link className="glass-btn primary-btn" to="/partida" replace>
+        <Link className="glass-btn primary-btn" to={boardNew} replace>
           Añadir juego
         </Link>
       </section>
@@ -116,8 +117,10 @@ export default function NewTournament({
 
   return (
     <div className="board-new">
-      <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-cup-game">
-        <h2 id="board-cup-game">¿A qué jugáis?</h2>
+      <section aria-labelledby="board-cup-game">
+        <h3 id="board-cup-game" className="field-label">
+          ¿A qué jugáis?
+        </h3>
         <div className="board-game-tiles" role="radiogroup" aria-label="Juego">
           {games.map((item) => (
             <button
@@ -137,8 +140,10 @@ export default function NewTournament({
           ))}
         </div>
       </section>
-      <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-cup-format">
-        <h2 id="board-cup-format">¿Cómo se juega?</h2>
+      <section aria-labelledby="board-cup-format">
+        <h3 id="board-cup-format" className="field-label">
+          ¿Cómo se juega?
+        </h3>
         <div className="board-chips board-format-chips" role="radiogroup" aria-label="Formato">
           {FORMATS.map((item) => (
             <button
@@ -157,8 +162,10 @@ export default function NewTournament({
         </div>
         <p className="poker-note">{FORMATS.find((item) => item.value === format)?.hint}</p>
       </section>
-      <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-cup-players">
-        <h2 id="board-cup-players">¿Quién juega?</h2>
+      <section aria-labelledby="board-cup-players">
+        <h3 id="board-cup-players" className="field-label">
+          ¿Quién juega?
+        </h3>
         <div className="board-face-grid" role="group" aria-label="Jugadores">
           {league.players.map((player) => (
             <button

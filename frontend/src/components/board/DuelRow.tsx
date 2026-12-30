@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { boardMatchLink } from './boardRoutes';
 import type { BoardMatchSummary } from '../../services/endpoints/board';
 import { RosterAvatar } from '../RosterFaces';
 import { sideName } from './boardFormat';
@@ -15,7 +16,7 @@ export default function DuelRow({
   live?: string;
 }) {
   return (
-    <Link to={`/partida?m=${match.id}`} className="board-duel">
+    <Link to={boardMatchLink(match.id)} className="board-duel">
       {match.sides.map((side, index) => (
         <span
           key={side.id}

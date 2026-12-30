@@ -283,7 +283,7 @@ test('una noche de chinchón: elegir juego, apuntar, terminar y verlo en el rank
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Los viernes' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nueva partida' }).click();
+  await page.getByRole('link', { name: 'Nueva partida' }).click();
 
   // Sin juegos: se busca en el catálogo por alias, sin tilde.
   await page.getByLabel('Buscar juego').fill('chinchon');
