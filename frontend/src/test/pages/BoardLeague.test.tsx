@@ -770,7 +770,7 @@ describe('Hoja de la partida', () => {
   it('se ve en directo sin cuenta y avisa si ya no está', async () => {
     const { unmount } = show('/ver/tok');
     expect(await screen.findByRole('heading', { name: 'Chinchón' })).toBeInTheDocument();
-    expect(screen.getByText(/en directo/)).toBeInTheDocument();
+    expect(screen.getByText(/^En directo/)).toBeInTheDocument();
     unmount();
     show('/ver/caducado');
     expect(

@@ -14,6 +14,8 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
   const canRegroup =
     !match.tournamentRound &&
     (match.entries.length === 0 || (match.rules.teams === 'FACTIONS' && single));
+  const canReopen = !playing && match.canReopen;
+  const canDelete = match.canDelete && !match.tournamentRound;
   // «Enlace para mirar» dice «Copiado» 2 s tras copiar.
   const [copied, copiedFlag] = useCopiedFlag<'watch'>();
   // Una de un solo resultado, reabierta sin querer, se vuelve a cerrar tal como estaba.
@@ -66,19 +68,6 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
           </button>
         </>
       )}
-      {!playing && match.canReopen && (
-        <button
-          type="button"
-          className="glass-btn"
-          disabled={actions.busy}
-          onClick={(event) => {
-            ignoreDoubleTap(event);
-            actions.reopen();
-          }}
-        >
-          Reabrir
-        </button>
-      )}
       {playing && match.watchToken && (
         <button
           type="button"
@@ -101,15 +90,35 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
           {match.rules.teams === 'FACTIONS' ? 'Cambiar bandos' : 'Cambiar equipos'}
         </button>
       )}
-      {match.canDelete && !match.tournamentRound && (
-        <button
-          type="button"
-          className="glass-btn danger-btn"
-          disabled={actions.busy}
-          onClick={actions.deleteMatch}
-        >
-          {playing ? 'Quitar partida' : 'Borrar partida'}
-        </button>
+      {(canReopen || canDelete) && (
+        <details className="board-more">
+          <summary>{canReopen ? 'Reabrir o borrar' : 'Más opciones'}</summary>
+          <div>
+            {canReopen && (
+              <button
+                type="button"
+                className="glass-btn"
+                disabled={actions.busy}
+                onClick={(event) => {
+                  ignoreDoubleTap(event);
+                  actions.reopen();
+                }}
+              >
+                Reabrir
+              </button>
+            )}
+            {canDelete && (
+              <button
+                type="button"
+                className="glass-btn danger-btn"
+                disabled={actions.busy}
+                onClick={actions.deleteMatch}
+              >
+                {playing ? 'Quitar partida' : 'Borrar partida'}
+              </button>
+            )}
+          </div>
+        </details>
       )}
     </div>
   );

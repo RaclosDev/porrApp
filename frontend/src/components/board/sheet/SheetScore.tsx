@@ -1,8 +1,7 @@
 import type { BoardMatch, BoardSide } from '../../../services/endpoints/board';
 import { RosterAvatar } from '../../RosterFaces';
-import ShownTotal from '../ShownTotal';
-import { signed } from '../boardFormat';
 import { roundFieldsOf } from './entryValues';
+import SideStatus, { SideTotal } from './SideStatus';
 
 interface Props {
   match: BoardMatch;
@@ -14,22 +13,11 @@ interface Props {
 export default function SheetScore({ match, names, label }: Props) {
   const mode = match.rules.mode ?? null;
   const roundFields = roundFieldsOf(match);
-  const leaderTotal =
-    match.state.sides.find((side) => match.state.leaderSideIds.includes(side.sideId))?.total ??
-    null;
   return (
     <ol className="board-score" aria-label="Marcador">
       {match.sides.map((side) => {
         const sideState = match.state.sides.find((item) => item.sideId === side.id);
         const leader = match.state.leaderSideIds.includes(side.id);
-        const diff =
-          (!mode || mode === 'BIDS') &&
-          match.sheet === 'ROUND_POINTS' &&
-          leaderTotal !== null &&
-          sideState &&
-          !leader
-            ? sideState.total - leaderTotal
-            : null;
         return (
           <li
             key={side.id}
@@ -47,47 +35,8 @@ export default function SheetScore({ match, names, label }: Props) {
               ))}
             </span>
             <span className="board-score-name">{label(side)}</span>
-            <span
-              className={`board-score-total${mode === 'ELIMINATION' ? ' is-word' : ''}`}
-              aria-label={`${label(side)}: ${sideState?.total ?? 0}`}
-            >
-              {mode === 'ELIMINATION' ? (
-                sideState?.eliminated ? (
-                  'Fuera'
-                ) : (
-                  'En pie'
-                )
-              ) : (
-                <ShownTotal rules={match.rules} total={sideState?.total ?? 0} />
-              )}
-            </span>
-            <span className="board-score-sub">
-              {match.sheet === 'SETS' && sideState && (
-                <>
-                  {sideState.current}
-                  {match.rules.setPoints ? ` / ${match.rules.setPoints}` : ''} en este juego
-                </>
-              )}
-              {mode === 'ELIMINATION' && sideState?.eliminated && `${sideState.placement}.º puesto`}
-              {mode === 'COUNTDOWN' &&
-                (sideState?.eliminated ? 'Fuera' : `de ${match.rules.start ?? '?'}`)}
-              {!mode && match.sheet === 'ROUND_POINTS' && sideState?.eliminated && 'Fuera'}
-              {!mode &&
-                match.sheet === 'ROUND_POINTS' &&
-                !sideState?.eliminated &&
-                sideState?.toTarget !== null &&
-                sideState?.toTarget !== undefined &&
-                (match.rules.atTarget === 'OUT'
-                  ? `Le quedan ${sideState.toTarget}`
-                  : sideState.toTarget > 0
-                    ? `Le faltan ${sideState.toTarget}`
-                    : '¡Objetivo!')}
-              {(match.sheet === 'ROUND_WINS' || match.sheet === 'VERSUS') &&
-                match.rules.target &&
-                sideState &&
-                `de ${match.rules.target}`}
-              {diff !== null && diff !== 0 && <span className="board-diff">{signed(diff)}</span>}
-            </span>
+            <SideTotal match={match} side={side} label={label(side)} />
+            <SideStatus match={match} side={side} />
             {mode !== 'BIDS' && Object.entries(sideState?.extras ?? {}).length > 0 && (
               <span className="board-score-extras">
                 {Object.entries(sideState?.extras ?? {}).map(([key, amount]) => (

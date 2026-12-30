@@ -179,6 +179,12 @@ export function rulesSummary(sheet: BoardSheet, rules: BoardRules): string {
   return parts.join(' · ');
 }
 
+/** Solo las reglas, sin la manera de apuntar, que en la hoja ya se ve: «Gana quien menos · fuera al pasar de 100». */
+export function rulesHint(sheet: BoardSheet, rules: BoardRules): string {
+  const text = rulesSummary(sheet, rules).split(' · ').slice(1).join(' · ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Maneras de repartir los puntos de liga de un juego. */
 export type PointSystemId = 'PODIUM' | 'ONE' | 'LONG' | 'SIZE' | 'GAME' | 'MANUAL' | 'CUSTOM';
 

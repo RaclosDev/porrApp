@@ -1,8 +1,9 @@
 import type { BoardMatch, BoardSide } from '../../../services/endpoints/board';
 import { PlaceBadge } from '../../PlaceBadge';
 import { RosterAvatar } from '../../RosterFaces';
-import RosterPodium from '../../RosterPodium';
-import { pointsLabel, shownTotal, winnerText } from '../boardFormat';
+import { isSolo, pointsLabel, shownTotal, signed, winnerText } from '../boardFormat';
+import { gameLook } from '../gameLook';
+import SideFaces from './SideFaces';
 
 interface Props {
   match: BoardMatch;
@@ -10,68 +11,60 @@ interface Props {
   label: (side: BoardSide) => string;
 }
 
-const facesOf = (side: BoardSide) =>
-  side.playerIds.map((playerId, index) => ({ playerId, name: side.playerNames[index] ?? '?' }));
-
-/** El podio de la partida terminada y, debajo, el resto de puestos. */
+/** Quién ha ganado, a lo grande y con el color del juego, y debajo cómo ha quedado cada uno. */
 export default function SheetResult({ match, names, label }: Props) {
-  const mode = match.rules.mode ?? null;
   const ranked = [...match.sides].sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99));
-  // En el cromo del podio: lo que hizo en la partida y los puntos de liga que se lleva.
-  const resultValue = (side: BoardSide) => {
-    const points = `${(side.leaguePoints ?? 0) > 0 ? '+' : ''}${pointsLabel(side.leaguePoints ?? 0)}`;
-    if (match.sheet === 'WINNER') return side.leaguePoints ? points : '';
-    if (match.sheet === 'COOP') return side.placement === 1 ? `Ganado · ${points}` : 'Perdido';
-    if (mode === 'ELIMINATION') return side.leaguePoints ? points : '';
-    const total = shownTotal(
-      match.rules,
-      match.state.sides.find((item) => item.sideId === side.id)?.total ?? 0,
-    );
-    // Quien no suma en la liga solo enseña lo que hizo en la partida.
-    return side.leaguePoints ? `${total} · ${points}` : total;
-  };
-
-  // Empatados con lo mismo, un solo cromo, como en los demás podios; con puntos distintos (a mano), cada uno el suyo.
-  const steps: BoardSide[][] = [];
-  for (const side of ranked) {
-    const last = steps.at(-1)?.[0];
-    if (last && last.placement === side.placement && resultValue(last) === resultValue(side)) {
-      steps.at(-1)!.push(side);
-    } else if ((side.placement ?? 1) <= 3 && steps.length < 3) steps.push([side]);
-    else break;
-  }
-  const rest = ranked.slice(steps.flat().length);
+  const winners = ranked.filter((side) => side.placement === 1);
+  const crowned = winners.length > 0 && !isSolo(match);
+  const shown = winners.length > 0 ? winners : ranked;
+  const people = shown.flatMap((side) => side.playerIds);
+  const prizes = new Set(winners.map((side) => side.leaguePoints ?? 0));
+  const [prize] = prizes;
+  // Donde solo cuenta quién gana o quién cae, no hay cifra que enseñar.
+  const counted =
+    match.sheet !== 'WINNER' && match.sheet !== 'COOP' && match.rules.mode !== 'ELIMINATION';
+  const totalOf = (side: BoardSide) =>
+    shownTotal(match.rules, match.state.sides.find((item) => item.sideId === side.id)?.total ?? 0);
 
   return (
     <section className="board-result" aria-label="Resultado">
-      <p className="marker-ink board-result-headline">{winnerText(match, names)}</p>
-      <RosterPodium
-        label="Podio de la partida"
-        places={steps
-          .map((tied) => ({ side: tied[0], tied }))
-          .map(({ side, tied }) => ({
-            playerId: side.playerIds[0],
-            place: side.placement ?? undefined,
-            name: label(side),
-            value: resultValue(side),
-            faces: facesOf(side),
-            tied: tied.map((one) => ({
-              playerId: one.playerIds[0],
-              name: label(one),
-              faces: facesOf(one),
-            })),
-          }))}
-      />
-      {rest.length > 0 && (
-        <ol className="board-rest" start={ranked.length - rest.length + 1}>
-          {rest.map((side) => (
+      <div
+        className={`board-winner${crowned ? '' : ' is-plain'}`}
+        style={crowned ? { backgroundColor: gameLook(match.gameName).color } : undefined}
+      >
+        <span className="board-winner-faces">
+          {crowned && (
+            <svg viewBox="0 0 40 26" aria-hidden="true">
+              <path d="M3 23L1.5 6l10 7L20 2l8.5 11 10-7L37 23z" strokeLinejoin="round" />
+            </svg>
+          )}
+          {people.slice(0, 5).map((id) => (
+            <RosterAvatar
+              key={id}
+              playerId={id}
+              name={names.get(id) ?? '?'}
+              size={people.length > 2 ? 56 : 88}
+              zoomable
+            />
+          ))}
+        </span>
+        <p className="marker-ink board-result-headline">{winnerText(match, names)}</p>
+        {/* Con puntos repartidos a mano, cada ganador puede llevarse los suyos: se ven en la lista. */}
+        {crowned && prizes.size === 1 && prize !== 0 && (
+          <p className="board-winner-prize">
+            {signed(prize)} {pointsLabel(prize).split(' ')[1]}
+          </p>
+        )}
+      </div>
+      {ranked.length > 1 && (
+        <ol className="board-rest" aria-label="Cómo ha quedado la partida">
+          {ranked.map((side) => (
             <li key={side.id}>
-              <span className="poker-player">
-                <PlaceBadge place={side.placement ?? 0} />
-                <RosterAvatar playerId={side.playerIds[0]} name={label(side)} size={28} zoomable />
-                {label(side)}
-              </span>
-              <span>{resultValue(side)}</span>
+              <PlaceBadge place={side.placement ?? 0} />
+              <SideFaces side={side} size={32} />
+              <span className="board-rest-name">{label(side)}</span>
+              {counted && <span className="board-rest-total">{totalOf(side)}</span>}
+              <strong>{signed(side.leaguePoints ?? 0)}</strong>
             </li>
           ))}
         </ol>

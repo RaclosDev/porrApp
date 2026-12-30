@@ -4,6 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import LeagueUnavailable from '../components/LeagueUnavailable';
+import GameArt from '../components/board/GameArt';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import { nightCard } from '../components/board/boardCards';
 import { ignoreDoubleTap } from '../utils/ignoreDoubleTap';
@@ -166,6 +167,11 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
                   return (
                     <li key={match.id}>
                       <Link to={`/partida?m=${match.id}`} className="board-result-row">
+                        <GameArt name={match.gameName} />
+                        <span>
+                          <strong>{match.gameName}</strong>
+                          <small>{winnerText(match, names)}</small>
+                        </span>
                         <span className="poker-champion-faces">
                           {first.slice(0, 3).map((id) => (
                             <RosterAvatar
@@ -175,10 +181,6 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
                               size={36}
                             />
                           ))}
-                        </span>
-                        <span>
-                          <strong>{match.gameName}</strong>
-                          <small>{winnerText(match, names)}</small>
                         </span>
                       </Link>
                     </li>

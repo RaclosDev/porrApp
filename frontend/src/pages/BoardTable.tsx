@@ -7,6 +7,7 @@ import PaperLoading from '../components/PaperLoading';
 import ParticipantsPill from '../components/league/ParticipantsPill';
 import WhoAmI from '../components/league/WhoAmI';
 import LeagueUnavailable from '../components/LeagueUnavailable';
+import GameArt from '../components/board/GameArt';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import BoardScene from '../components/board/BoardScene';
 import { moveWithArrows } from '../components/board/radioKeys';
@@ -199,7 +200,9 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                   {playing.map((match) => (
                     <li key={match.id}>
                       <Link to={`/partida?m=${match.id}`} className="board-live">
-                        <strong>{match.gameName}</strong>
+                        <strong>
+                          <GameArt name={match.gameName} size={32} /> {match.gameName}
+                        </strong>
                         <Scoreline match={match} names={names} rules={rulesOf(match)} />
                       </Link>
                     </li>
@@ -331,14 +334,15 @@ function Tonight({
           return (
             <li key={match.id}>
               <Link to={`/partida?m=${match.id}`} className="board-result-row">
+                <GameArt name={match.gameName} />
+                <span>
+                  <strong>{match.gameName}</strong>
+                  <small>{winnerText(match, names)}</small>
+                </span>
                 <span className="poker-champion-faces">
                   {winners.slice(0, 3).map((id) => (
                     <RosterAvatar key={id} playerId={id} name={names.get(id) ?? '?'} size={36} />
                   ))}
-                </span>
-                <span>
-                  <strong>{match.gameName}</strong>
-                  <small>{winnerText(match, names)}</small>
                 </span>
               </Link>
             </li>

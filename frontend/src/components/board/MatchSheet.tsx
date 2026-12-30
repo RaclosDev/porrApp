@@ -3,7 +3,7 @@ import './boardExtras.css';
 import type { BoardMatch, BoardSide } from '../../services/endpoints/board';
 import { confirmAction } from '../../utils/confirmAction';
 import { celebrate } from '../../utils/celebrate';
-import { formatDay, isSingleShot, isSolo, rulesSummary, sideName } from './boardFormat';
+import { isSingleShot, isSolo, rulesHint, sideName } from './boardFormat';
 import EntryInput from './sheet/EntryInput';
 import EntryList from './sheet/EntryList';
 import FieldsPanel from './sheet/FieldsPanel';
@@ -29,13 +29,14 @@ interface Props {
 /**
  * La hoja de una partida, para cualquiera de las siete formas de apuntar: marcador arriba con el líder
  * y lo que le falta a cada uno, cómo apuntar lo siguiente, los apuntes hechos (tocar uno lo corrige) y,
- * al acabar, el podio. Todos los cálculos vienen del servidor.
+ * al acabar, quién ha ganado. Todos los cálculos vienen del servidor.
  */
 export default function MatchSheet({ match, names, actions: doing, onUnsaved }: Props) {
   const playing = match.status === 'PLAYING';
   const editable = !!doing && match.canEdit && playing;
   const label = (side: BoardSide) => sideName(side, (id) => names.get(id) ?? '?');
   const single = isSingleShot(match.sheet, match.rules);
+  const hint = rulesHint(match.sheet, match.rules);
   const unsent = useUnsentRounds(match, doing);
   // «Gana el juego» apunta de un toque: unos segundos para deshacerlo si fue sin querer.
   const [undoWin, setUndoWin] = useState<{ name: string; entries: number } | null>(null);
@@ -50,11 +51,14 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
   useEffect(() => {
     const justFinished = wasPlaying.current && !playing;
     wasPlaying.current = playing;
-    if (!justFinished || isSolo(match)) return;
+    if (!justFinished) return;
+    // «Terminar» está abajo: sin esto, quien gana quedaría fuera de la vista.
+    document.querySelector('.board-winner')?.scrollIntoView?.({ block: 'start' });
+    if (isSolo(match)) return;
     if (match.sides.filter((side) => side.placement === 1).length !== 1) return;
     celebrate({
       key: `board-match-${match.id}`,
-      from: document.querySelector('.board-sheet .ranking-podium-place-1 .sticker'),
+      from: document.querySelector('.board-winner .board-winner-faces'),
     });
   }, [playing, match]);
   const manual = match.rules.leagueSystem === 'MANUAL' && !isSolo(match);
@@ -65,6 +69,9 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
     !(single && manual && match.entries.length > 0) &&
     // Con la partida ya decidida solo queda terminarla (o corregir un apunte de la lista).
     !(match.state.finished && !single);
+  // Si cada uno se apunta en la fila que ya dice cómo va, no hace falta otro marcador encima.
+  const scoredInForm =
+    canNote && (single || !['ELIMINATION', 'BIDS'].includes(match.rules.mode ?? ''));
   // Con algo escrito sin guardar, el formulario sigue siendo el mismo aunque otro cierre la partida o la reabra.
   const { pending, on } = useDrafts(doing?.kept);
   const inputKey = useFormKey(pending.entry, entryKey(reopened));
@@ -123,15 +130,9 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
 
   return (
     <div className="board-sheet">
-      <header className="board-sheet-head">
-        <p className="board-sheet-meta first-letter:uppercase">
-          {formatDay(match.playedOn)} · partida {match.number}
-          {match.tournamentRound ? ` · ronda ${match.tournamentRound} del torneo` : ''}
-        </p>
-        <p className="poker-note">{rulesSummary(match.sheet, match.rules)}</p>
-      </header>
+      {playing && hint && <p className="poker-note board-sheet-head">{hint}</p>}
 
-      {playing && <SheetScore match={match} names={names} label={label} />}
+      {playing && !scoredInForm && <SheetScore match={match} names={names} label={label} />}
 
       {!playing && <SheetResult match={match} names={names} label={label} />}
 
@@ -214,7 +215,7 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
           !(
             single &&
             match.entries.length === 1 &&
-            (playing ? !manual : match.sheet !== 'FINAL')
+            (playing ? !manual : match.rules.mode !== 'CATEGORIES')
           ))) && (
         <EntryList
           match={match}

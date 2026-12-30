@@ -257,10 +257,12 @@ describe('hoja de una partida', () => {
           actions={sheet}
         />,
       );
-    // Encima de los campos, los juegos y lo que lleva cada uno en este.
-    expect(screen.getByLabelText('Cómo va')).toHaveTextContent(
-      'Juegos 0–5–10 · Ana 0 · Bea 1 · Carlos 2',
+    // En la fila de cada uno, los juegos y lo que lleva cada uno en este.
+    const rows = within(screen.getByRole('region', { name: 'Apuntar' })).getAllByRole('listitem');
+    ['Ana0', 'Bea1', 'Carlos2'].forEach((text, index) =>
+      expect(rows[index]).toHaveTextContent(`${text} / 40 en este juego`),
     );
+    expect(screen.queryByRole('list', { name: 'Marcador' })).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Gana el juego' })[0]);
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     // Si otro apunta detrás, deshacer borraría lo suyo: no se ofrece.
@@ -343,6 +345,9 @@ describe('hoja de una partida', () => {
         actions={sheet}
       />,
     );
+    // Los contadores no puntúan: van plegados.
+    expect(screen.queryByRole('button', { name: 'Sumar Chinchón a Ana' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '+ Chinchón' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sumar Chinchón a Ana' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sumar Chinchón a Ana' }));
     fireEvent.click(screen.getByRole('button', { name: 'Quitar Chinchón a Ana' }));
@@ -394,13 +399,12 @@ describe('hoja de una partida', () => {
     expect(sheet.deleteMatch).toHaveBeenCalled();
   });
 
-  it('terminada: podio con puntos de liga, revancha, otro juego, compartir y reabrir', () => {
+  it('terminada: quién gana con puntos de liga, revancha, otro juego, compartir y reabrir', () => {
     const sheet = actions();
     render(<MatchSheet match={finished(match('ROUND_POINTS'))} names={names} actions={sheet} />);
     expect(screen.getByText('Gana Ana')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Podio de la partida' })).toHaveTextContent(
-      '+3 puntos',
-    );
+    expect(screen.getByRole('region', { name: 'Resultado' })).toHaveTextContent('+3 puntos');
+    expect(screen.getByText('Reabrir o borrar').closest('details')).not.toHaveAttribute('open');
     for (const name of ['Revancha', 'Otro juego', 'Compartir', 'Reabrir', 'Borrar partida']) {
       fireEvent.click(screen.getByRole('button', { name }));
     }
@@ -457,7 +461,7 @@ describe('hoja de una partida', () => {
     expect(screen.getByText('Empate')).toBeInTheDocument();
   });
 
-  it('empatados en el primero comparten cromo; con puntos a mano distintos, cada uno el suyo', () => {
+  it('empatados en el primero ganan juntos; con puntos a mano distintos, cada uno los suyos en la lista', () => {
     const tie = finished(match('FINAL'));
     const sheet = (points: number[]) => (
       <MatchSheet
@@ -474,11 +478,16 @@ describe('hoja de una partida', () => {
       />
     );
     const { rerender } = render(sheet([2, 2, 0]));
-    const cards = () =>
-      within(screen.getByRole('list', { name: 'Podio de la partida' })).getAllByRole('listitem');
-    expect(cards()).toHaveLength(2);
-    expect(cards()[0]).toHaveTextContent(/Ana y Bea.*Empate · 2/);
+    const rows = () =>
+      within(screen.getByRole('list', { name: 'Cómo ha quedado la partida' })).getAllByRole(
+        'listitem',
+      );
+    expect(screen.getByText('Ganan Ana y Bea')).toBeInTheDocument();
+    expect(screen.getByText('+2 puntos')).toBeInTheDocument();
+    expect(rows()).toHaveLength(3);
     rerender(sheet([5, 2, 0]));
-    expect(cards()).toHaveLength(3);
+    expect(screen.queryByText(/^\+\d puntos$/)).not.toBeInTheDocument();
+    expect(rows()[0]).toHaveTextContent('+5');
+    expect(rows()[1]).toHaveTextContent('+2');
   });
 });

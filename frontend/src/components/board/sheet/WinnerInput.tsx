@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import { correctionTitle, isSingleShot } from '../boardFormat';
 import KeptDraft from './KeptDraft';
-import RoundCounters from './RoundCounters';
+import RoundCounters, { CountersToggle } from './RoundCounters';
 import SideFaces from './SideFaces';
+import SideStatus, { SideTotal } from './SideStatus';
 import { keptEntry, useEntryDraft } from './draft';
 import { sendEntry, useCounters, type Counters } from './entryValues';
 import { takenText, useLateRound } from './lateRound';
@@ -15,6 +16,7 @@ export default function WinnerInput(props: EntryInputProps) {
   const { match, label, actions, editing, onDone, closed } = props;
   const [before] = useState(() => keptEntry(props)?.value as Counters | undefined);
   const counters = useCounters(match, editing, before);
+  const [extrasOpen, setExtrasOpen] = useState(counters.any);
   // Quién gana se guarda con el toque: lo que puede quedar a medias son los contadores.
   const extras = match.sides.map((side) => ({ sideId: side.id, extras: counters.of(side.id) }));
   const draft = useEntryDraft(props, counters.all, extras);
@@ -34,6 +36,7 @@ export default function WinnerInput(props: EntryInputProps) {
       late.track(() => draft.send({ number: late.next, values }, clear)),
     );
   };
+  const scored = !editing && !isSingleShot(match.sheet, match.rules);
   const notice = draft.notice ?? (late.late ? `${takenText(match)}.` : null);
   if (draft.hidden) return null;
   return (
@@ -50,7 +53,8 @@ export default function WinnerInput(props: EntryInputProps) {
           <div key={side.id} className="board-winner-cell">
             <button
               type="button"
-              className="glass-btn board-winner-btn"
+              className={`glass-btn board-winner-btn${scored && match.state.leaderSideIds.includes(side.id) ? ' is-leader' : ''}`}
+              aria-label={label(side)}
               disabled={
                 (inLine ? othersBusy(actions) || sending.has(side.id) : actions.busy) || closed
               }
@@ -60,19 +64,32 @@ export default function WinnerInput(props: EntryInputProps) {
                 void save(side.id);
               }}
             >
-              <SideFaces side={side} size={36} />
-              {label(side)}
+              <SideFaces side={side} size={52} />
+              <span>{label(side)}</span>
+              {scored && (
+                <>
+                  <SideTotal match={match} side={side} label={label(side)} />
+                  <SideStatus match={match} side={side} />
+                </>
+              )}
             </button>
-            <RoundCounters
-              match={match}
-              sideId={side.id}
-              sideName={label(side)}
-              counters={counters}
-              disabled={closed}
-            />
+            {extrasOpen && (
+              <RoundCounters
+                match={match}
+                sideId={side.id}
+                sideName={label(side)}
+                counters={counters}
+                disabled={closed}
+              />
+            )}
           </div>
         ))}
       </div>
+      <CountersToggle
+        match={match}
+        open={extrasOpen}
+        onToggle={() => setExtrasOpen((open) => !open)}
+      />
       {notice && <KeptDraft text={notice} onClear={onDone ?? clear} />}
       {onDone && !closed && (
         <button type="button" className="glass-btn" onClick={onDone}>
