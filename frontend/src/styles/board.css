@@ -488,29 +488,70 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Contadores de la ronda: el nombre a la izquierda y una sola pieza con −, la cifra y +. */
   .board-counters {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
     grid-column: 1 / -1;
-    gap: 6px;
+    gap: 4px;
   }
 
   .board-counter {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 4px;
-    font-size: 0.8125rem;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    font-size: 0.875rem;
   }
 
-  .board-counter button {
-    min-width: 36px;
-    min-height: 36px;
-    font-weight: 800;
+  .board-counter-name {
+    min-width: 0;
+    color: var(--text-muted);
+    overflow-wrap: break-word;
+  }
+
+  .board-stepper {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    background: rgb(var(--ink-rgb) / 0.05);
+    border-radius: 999px;
+  }
+
+  .board-stepper strong {
+    min-width: 1.5rem;
+    color: var(--text-muted);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .board-stepper.is-set strong {
+    color: var(--text-main);
+  }
+
+  .board-stepper button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
     color: inherit;
     background: none;
-    border: 1px solid rgb(var(--ink-rgb) / 0.25);
-    border-radius: 6px;
+    border: 0;
+    border-radius: 999px;
     cursor: pointer;
+  }
+
+  .board-stepper button:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  /* Bajo la cara de quien gana no hay ancho: el nombre va encima. */
+  .board-winner-cell .board-counter {
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
   }
 
   .board-entries {
@@ -709,7 +750,6 @@
     max-width: 6.5rem;
     margin-inline: auto;
     overflow: hidden;
-    font-size: clamp(1rem, 4.4vw, 1.6rem);
     text-overflow: ellipsis;
   }
 
@@ -817,7 +857,7 @@
     min-width: 36px;
   }
 
-  .board-result-row > span:last-child {
+  .board-result-row > span:last-child:not(.poker-champion-faces) {
     display: grid;
     min-width: 0;
   }
@@ -1201,15 +1241,6 @@
     text-align: center;
   }
 
-  .board-bid-points {
-    min-width: 2.6rem;
-    font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: 1.125rem;
-    font-weight: 400;
-    text-align: right;
-  }
-
-  .board-bid-points.is-miss,
   .poker-note.board-unbalanced {
     color: var(--miss);
   }

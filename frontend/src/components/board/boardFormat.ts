@@ -149,7 +149,7 @@ export function rulesSummary(sheet: BoardSheet, rules: BoardRules): string {
   else if (rules.mode === 'COUNTDOWN') {
     parts.push(`desde ${rules.start ?? '?'}`);
     parts.push(
-      rules.atTarget === 'OUT' ? 'quien llega a cero queda fuera' : 'gana quien llega a cero',
+      rules.atTarget === 'OUT' ? 'quien llega a cero queda fuera' : 'gana quien llega justo a cero',
     );
   } else if (rules.mode === 'CHIPS') parts.push('tiene que cuadrar a cero');
   else if (rules.mode === 'TIME') parts.push('gana el más rápido');

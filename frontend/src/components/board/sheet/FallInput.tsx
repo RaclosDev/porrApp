@@ -6,8 +6,8 @@ import { othersBusy, type EntryInputProps } from './sheetTypes';
 /** Orden de caída: un toque en quien cae; los que siguen suman uno. */
 export default function FallInput(props: EntryInputProps) {
   const { match, label, actions } = props;
-  const eliminated = (id: number) =>
-    !!match.state.sides.find((side) => side.sideId === id)?.eliminated;
+  const stateOf = (id: number) => match.state.sides.find((side) => side.sideId === id);
+  const eliminated = (id: number) => !!stateOf(id)?.eliminated;
   // Los tocados que aún no salen caídos en la hoja; el siguiente toque ya cuenta con ellos.
   const [falling, setFalling] = useState<number[]>([]);
   if (falling.some(eliminated)) setFalling(falling.filter((id) => !eliminated(id)));
@@ -29,7 +29,7 @@ export default function FallInput(props: EntryInputProps) {
   };
   return (
     <section className="board-input" aria-label="Apuntar">
-      <p className="field-label">¿Quién cae?</p>
+      <p className="board-round-title">¿Quién cae?</p>
       <div className="board-winner-grid">
         {/* Quien cae se queda en su sitio, apagado: si los demás se corrieran, el siguiente toque daría en otro. */}
         {match.sides.map((side) => (
@@ -37,15 +37,23 @@ export default function FallInput(props: EntryInputProps) {
             key={side.id}
             type="button"
             className="glass-btn board-winner-btn"
+            aria-label={label(side)}
+            aria-describedby={`fall-${side.id}`}
             disabled={othersBusy(actions) || out(side.id) || alive.length < 2}
             onClick={() => void fall(side.id)}
           >
-            <SideFaces side={side} size={36} />
-            {label(side)}
+            <SideFaces side={side} size={52} />
+            <span>{label(side)}</span>
+            <span id={`fall-${side.id}`} className="board-score-sub">
+              {eliminated(side.id)
+                ? `${stateOf(side.id)?.placement}.º puesto`
+                : falling.includes(side.id)
+                  ? 'Fuera'
+                  : 'En pie'}
+            </span>
           </button>
         ))}
       </div>
-      <p className="poker-note">Gana el último que quede en pie.</p>
     </section>
   );
 }

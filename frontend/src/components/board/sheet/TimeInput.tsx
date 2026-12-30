@@ -57,7 +57,7 @@ export default function TimeInput(props: EntryInputProps) {
   if (draft.hidden) return null;
   return (
     <section className="board-input" aria-label="Apuntar">
-      <p className="field-label">
+      <p className="board-round-title">
         {editing && (!closed || onDone) ? correctionTitle(match, editing) : 'Tiempo de cada uno'}
       </p>
       <ul className="board-points-list">

@@ -38,9 +38,9 @@ interface Props {
 }
 
 const SCOPES: { value: FieldScope; label: string; short: string }[] = [
-  { value: 'PLAYER', label: 'De cada jugador', short: 'Jugador' },
-  { value: 'MATCH', label: 'De la partida', short: 'Partida' },
-  { value: 'ROUND', label: 'Contador por ronda', short: 'Ronda' },
+  { value: 'PLAYER', label: 'Cada jugador', short: 'Jugador' },
+  { value: 'MATCH', label: 'La partida', short: 'Partida' },
+  { value: 'ROUND', label: 'Cada ronda', short: 'Ronda' },
 ];
 
 const TYPES: { value: FieldType; label: string }[] = [
@@ -56,9 +56,9 @@ export const UNSAVED_GAME = 'El juego tiene cambios sin guardar.';
 const MAX_FIELDS = 12;
 
 const WEIGHTS = [
-  { value: 1, label: 'Como cualquier otro' },
-  { value: 2, label: 'Cuenta doble' },
-  { value: 3, label: 'Cuenta triple' },
+  { value: 1, label: 'Normal' },
+  { value: 2, label: 'Doble' },
+  { value: 3, label: 'Triple' },
 ];
 
 /** Lo que pide y lo que hace cada uno en una ronda de bazas pedidas. */
@@ -341,8 +341,8 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
               value={rules.direction ?? 'HIGH'}
               onChange={(value) => set({ direction: value as 'HIGH' | 'LOW' })}
               items={[
-                { value: 'HIGH', label: 'Quien más puntos' },
-                { value: 'LOW', label: 'Quien menos puntos' },
+                { value: 'HIGH', label: 'Más puntos' },
+                { value: 'LOW', label: 'Menos puntos' },
               ]}
             />
           </Field>
@@ -355,9 +355,9 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
               value={rules.teams ?? 'SOLO'}
               onChange={(value) => set({ teams: value as BoardRules['teams'] })}
               items={[
-                { value: 'SOLO', label: 'Cada uno por su cuenta' },
-                { value: 'TEAMS', label: 'Por parejas o equipos' },
-                { value: 'FACTIONS', label: 'Por bandos (al acabar)' },
+                { value: 'SOLO', label: 'Individual' },
+                { value: 'TEAMS', label: 'Por equipos' },
+                { value: 'FACTIONS', label: 'Por bandos' },
               ]}
             />
           </Field>

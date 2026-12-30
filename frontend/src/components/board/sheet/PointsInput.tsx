@@ -275,16 +275,7 @@ export default function PointsInput(props: EntryInputProps) {
         />
       )}
       {mode === 'COUNTDOWN' && match.rules.atTarget !== 'OUT' && (
-        <p className="poker-note">
-          {match.sides.some((side) => {
-            const left =
-              (match.rules.start ?? 0) -
-              (match.state.sides.find((item) => item.sideId === side.id)?.total ?? 0);
-            return (parsed(side.id) ?? 0) > left;
-          })
-            ? 'Quien se pasa de cero no resta nada en esta ronda.'
-            : 'Gana quien llega justo a cero; quien se pasa no resta nada en esa ronda.'}
-        </p>
+        <p className="poker-note">Quien se pasa de cero no resta nada en esa ronda.</p>
       )}
       {mode === 'CHIPS' && (
         <p className={`poker-note${unbalanced ? ' board-unbalanced' : ''}`} role="status">

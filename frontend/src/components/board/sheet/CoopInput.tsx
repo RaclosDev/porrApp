@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Field from '../../Field';
 import { correctionTitle } from '../boardFormat';
 import KeptDraft from './KeptDraft';
+import SideFaces from './SideFaces';
 import { keptEntry, useEntryDraft } from './draft';
 import { notWhole, parseWhole, savedValue, sendEntry } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
@@ -32,9 +33,10 @@ export default function CoopInput(props: EntryInputProps) {
   if (draft.hidden) return null;
   return (
     <section className="board-input" aria-label="Apuntar">
-      <p className="field-label">
+      <p className="board-round-title">
         {editing && (!closed || onDone) ? correctionTitle(match, editing) : '¿Cómo ha ido?'}
       </p>
+      <SideFaces side={side} size={44} />
       <div className="board-winner-grid">
         <button
           type="button"
@@ -72,17 +74,19 @@ export default function CoopInput(props: EntryInputProps) {
       )}
       {draft.notice && <KeptDraft text={draft.notice} onClear={onDone ?? clear} />}
       {!closed && (
-        <button
-          type="button"
-          className="glass-btn primary-btn"
-          disabled={actions.busy || won === null}
-          onClick={() => {
-            setWarned(wrong);
-            if (!wrong) void sendEntry(props, values, clear);
-          }}
-        >
-          Guardar resultado
-        </button>
+        <div className="tracker-actions">
+          <button
+            type="button"
+            className="glass-btn primary-btn"
+            disabled={actions.busy || won === null}
+            onClick={() => {
+              setWarned(wrong);
+              if (!wrong) void sendEntry(props, values, clear);
+            }}
+          >
+            Guardar resultado
+          </button>
+        </div>
       )}
     </section>
   );

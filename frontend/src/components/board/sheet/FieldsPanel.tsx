@@ -112,13 +112,24 @@ export default function FieldsPanel({ match, label, actions, onDraft }: Props) {
       {playerFields.length > 0 &&
         match.sides.map((side) => (
           <fieldset key={side.id} className="board-fieldset">
-            <legend className="field-label">{label(side)}</legend>
+            {/* En un cooperativo solo hay un grupo: su nombre no aclara nada. */}
+            <legend className={match.sheet === 'COOP' ? 'sr-only' : 'field-label'}>
+              {label(side)}
+            </legend>
             <div className="board-grid-2">
               {playerFields.map((field) => (
                 <FieldInput
                   key={field.key}
                   field={{ ...field, key: `${field.key}-${side.id}` }}
                   label={field.label}
+                  placeholder={
+                    match.sheet === 'COOP'
+                      ? side.playerNames
+                          .slice(0, 2)
+                          .map((name) => `${name}: …`)
+                          .join(', ')
+                      : undefined
+                  }
                   value={edits.sides[side.id]?.[field.key] ?? side.fields[field.key] ?? ''}
                   disabled={!canEdit}
                   onChange={(value) =>

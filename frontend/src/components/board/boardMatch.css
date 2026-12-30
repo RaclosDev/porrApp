@@ -63,14 +63,16 @@
     justify-items: center;
     gap: 0.4rem;
     align-content: start;
-    padding: 0.7rem 0.35rem 0.6rem;
+    padding: 0.7rem 0 0.6rem;
     text-align: center;
     background: none;
     border-color: transparent;
   }
 
+  /* Los nombres largos («Carcassonne») caben enteros a 360: nunca se parten a media palabra. */
   .board .board-game-tile strong {
-    font-size: 1rem;
+    font-size: 0.9375rem;
+    overflow-wrap: break-word;
   }
 
   .board .board-game-tile.is-on {
@@ -109,7 +111,18 @@
 
   .board-result-row .poker-champion-faces {
     display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
     justify-content: flex-end;
+  }
+
+  .board-result-row .board-winner-list > * + * {
+    margin-left: -8px;
+  }
+
+  .board-result-row .board-winner-list > small {
+    margin-left: 4px;
+    font-weight: 700;
   }
 
   /* Apuntar: cara, cómo va y su casilla, todo en la misma fila. */
@@ -152,9 +165,26 @@
     -webkit-line-clamp: 2;
   }
 
+  /* Con «Gana el juego», dos filas: quiénes y cuánto llevan arriba; el botón y la casilla debajo. */
+  .board-points-list > li:has(> .create-league-small-btn) {
+    row-gap: 0.5rem;
+  }
+
+  .board-points-list > li:has(> .create-league-small-btn) > .board-points-name {
+    grid-area: 1 / 1 / auto / 3;
+  }
+
+  .board-points-list > li:has(> .create-league-small-btn) > .board-score-total {
+    grid-area: 1 / 3;
+  }
+
+  .board-points-list > li:has(> .create-league-small-btn) > .board-points-field {
+    grid-area: 2 / 2 / auto / -1;
+  }
+
   .board-points-list > li > .create-league-small-btn {
-    grid-column: 1 / -1;
-    justify-self: end;
+    grid-area: 2 / 1;
+    justify-self: start;
   }
 
   /* La Liga: cada juego con su dibujo a la izquierda. */
@@ -367,8 +397,8 @@
     padding: 0.35rem 0;
   }
 
-  .board-rest > li.is-away {
-    opacity: 0.6;
+  .board-rest > li.is-away :is(.board-rest-name, strong) {
+    color: var(--text-muted);
   }
 
   .board-rest-name {
@@ -611,7 +641,12 @@
   }
 
   .board .board-template-tweak {
+    display: grid;
+    flex: 0 0 44px;
+    place-items: center end;
+    width: 44px;
     min-width: 44px;
+    padding: 0;
     color: var(--text-muted);
     border: 0;
   }
@@ -734,6 +769,7 @@
   }
 
   .board-check input {
+    flex: 0 0 20px;
     width: 20px;
     height: 20px;
     accent-color: var(--text-main);
@@ -865,6 +901,11 @@
     align-items: end;
   }
 
+  .board-settings form.board-grid-2 .glass-input {
+    height: 46px;
+    padding-inline: 10px;
+  }
+
   .board-settings form.board-grid-2 > button {
     grid-column: 1 / -1;
     justify-content: center;
@@ -970,8 +1011,19 @@
   /* Escritorio: dos columnas en vez de filas de lado a lado. */
   @media (min-width: 960px) {
     .board-settings {
+      grid-template-rows: auto auto 1fr;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: start;
+    }
+
+    /* Los juegos, a la derecha de arriba abajo: con un editor abierto, lo demás no se va al fondo. */
+    .board-settings > .poker-panel {
+      grid-column: 1;
+    }
+
+    .board-settings > [aria-labelledby='board-games-title'] {
+      grid-row: 1 / span 3;
+      grid-column: 2;
     }
 
     .board-play:has(> .board-sheet-panel) {
@@ -1117,5 +1169,109 @@
 
   .player-card:has(.board-card-face) .sticker-rank {
     top: 1.625rem;
+  }
+}
+
+@layer games {
+  /* Bazas: cara, cómo va y las dos casillas, con su cabecera encima. */
+  .board .board-points-list > li:has(> .board-bid-fields) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .board .board-points-list > li:has(> .board-score-total ~ .board-bid-fields) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .board .board-bid-head {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    margin: 0 0 -0.5rem;
+    padding-inline: 0.5rem;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .board-bid-head > span {
+    width: 3.4rem;
+  }
+
+  .board-score-sub.is-miss {
+    color: var(--miss);
+  }
+
+  /* Por apartados: cuatro jugadores caben en un móvil; con más, el nombre del apartado se queda a la vista. */
+  .board-category-table :is(th, td) {
+    padding-inline: 0.2rem;
+  }
+
+  .board-category-table .is-num {
+    text-align: center;
+  }
+
+  .board-category-table .board-score-faces {
+    display: flex;
+    justify-content: center;
+    text-transform: none;
+  }
+
+  .board-category-table [scope='row'],
+  .board-category-table [scope='col']:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    padding-left: 0;
+    background: var(--surface);
+  }
+
+  .board-category-table .board-small-input.glass-input {
+    width: 100%;
+    display: block;
+    min-width: 2.9rem;
+    max-width: 5rem;
+    margin-inline: auto;
+  }
+
+  .board-category-table [scope='col'] > span:last-child {
+    max-width: 3.4rem;
+    margin-inline: auto;
+  }
+
+  .board-picker input[type='search']::-webkit-search-cancel-button {
+    filter: grayscale(1);
+  }
+
+  @media (max-width: 379px) {
+    .board-ranking-filters .glass-input {
+      padding-inline: 10px;
+    }
+
+    /* «Enlace para mirar» cabe en una línea junto a otro botón. */
+    .board .board-sheet-actions > .glass-btn {
+      padding-inline: 0.4rem;
+    }
+  }
+
+  /* Bazas ya apuntadas: lo pedido y lo hecho, y debajo los puntos. */
+  .board-entry-table td small {
+    display: block;
+    color: var(--text-muted);
+  }
+
+  /* Con empate la letra es menor: «Hoy» y «Líder» siguen a la misma altura. */
+  .board-home .board-table-card .poker-wall-metric {
+    min-height: 3.4rem;
+  }
+
+  /* Empatados en el podio: se solapan menos, que se lean las dos iniciales. */
+  :is(.board, .board-home) .matchday-podium-faces > * + *:not(.matchday-podium-more) {
+    margin-left: -6px;
+  }
+
+  .board-tournament-form > :is(.field-label, .poker-note, .board-face-grid) {
+    margin-block: 0;
   }
 }
