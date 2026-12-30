@@ -6,7 +6,7 @@ import {
   competitionsOfSport,
   competitionUnavailableReason,
 } from './draft/competitions';
-import { competitionDetail } from './draft/footballRegions';
+import { competitionTile } from './draft/footballRegions';
 import { CUSTOM_NAME_MAX, errorId, FIELD_IDS } from './draft/validation';
 import CompetitionMark from './CompetitionMark';
 import FootballCompetitions from './FootballCompetitions';
@@ -51,7 +51,7 @@ export default function CompetitionStep({ draft, update, pick, errors, ctx }: St
   // Con un solo grupo y sin competición propia (la F1, la UFC), su título sobra.
   const showTitles = groups.length > 1 || allowsCustomCompetition(draft.sport);
 
-  const card = (competition: Competition) => (
+  const card = (competition: Competition, tile?: { title: string; detail: string | null }) => (
     <OptionCard
       key={competition.id}
       name={NAME}
@@ -59,8 +59,8 @@ export default function CompetitionStep({ draft, update, pick, errors, ctx }: St
       checked={!draft.custom && draft.competitionId === competition.id}
       onChange={() => update({ custom: false, competitionId: competition.id })}
       onTap={pick && (() => pick({ custom: false, competitionId: competition.id }))}
-      title={competition.name}
-      description={competitionDetail(competition)}
+      title={tile?.title ?? competition.name}
+      description={tile ? tile.detail : competition.tournament}
       icon={<CompetitionMark competition={competition} />}
       disabledReason={competitionUnavailableReason(competition)}
     />
@@ -100,13 +100,15 @@ export default function CompetitionStep({ draft, update, pick, errors, ctx }: St
           <FootballCompetitions
             competitions={ctx.competitions.filter((item) => competitionSport(item) === 'FOOTBALL')}
             selectedId={draft.competitionId}
-            renderCard={card}
+            renderCard={(competition) => card(competition, competitionTile(competition))}
           />
         ) : (
           groups.map((group) => (
             <div key={group.id} className="create-league-group">
               {showTitles && <h3 className="create-league-section-title">{group.title}</h3>}
-              <div className="create-league-options is-two">{group.items.map(card)}</div>
+              <div className="create-league-options is-two">
+                {group.items.map((item) => card(item))}
+              </div>
             </div>
           ))
         )}

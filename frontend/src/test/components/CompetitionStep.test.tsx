@@ -2,7 +2,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CompetitionStep from '../../components/createLeague/CompetitionStep';
 import { sportChoices } from '../../components/createLeague/draft/competitions';
-import { regionOfTimeZone } from '../../components/createLeague/draft/footballRegions';
+import {
+  competitionTile,
+  regionOfTimeZone,
+} from '../../components/createLeague/draft/footballRegions';
 import { emptyDraft } from '../../components/createLeague/draft/leagueDraft';
 import type { Competition, FootballInfo } from '../../types/api';
 import * as deviceTime from '../../utils/deviceTime';
@@ -59,6 +62,7 @@ const names = () =>
   screen
     .getAllByRole('radio')
     .map((radio) => document.getElementById(radio.getAttribute('aria-labelledby')!)?.textContent);
+const panelOf = (name: string) => screen.getByRole('tabpanel', { name });
 const search = (text: string) =>
   fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar país o competición' }), {
     target: { value: text },
@@ -88,21 +92,24 @@ describe('paso de la competición del asistente', () => {
     expect(names()).toEqual([
       'Mundial 2030',
       'LaLiga',
-      'UEFA Champions League',
+      'Champions League',
       'Competición personalizada',
     ]);
     // El país, salvo en las copas de todo el continente.
     expect(screen.getByRole('radio', { name: 'LaLiga' })).toHaveAccessibleDescription('España');
     expect(
-      screen.getByRole('radio', { name: 'UEFA Champions League' }),
+      within(panelOf('Europa')).getByRole('radio', { name: 'Champions League' }),
     ).not.toHaveAccessibleDescription();
 
+    expect(screen.getByRole('heading', { name: 'Por países' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Competiciones europeas' })).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('tab', { name: 'Sudamérica' }));
-    const panel = screen.getByRole('tabpanel', { name: 'Sudamérica' });
+    const panel = panelOf('Sudamérica');
     // Las que no tienen partidos no se ofrecen.
     expect(within(panel).getAllByRole('radio')).toHaveLength(1);
-    expect(within(panel).getByRole('radio', { name: 'Liga FUTVE' })).toHaveAccessibleDescription(
-      'Venezuela · Apertura 2027',
+    expect(within(panel).getByRole('radio', { name: 'Venezuela' })).toHaveAccessibleDescription(
+      'Apertura 2027',
     );
   });
 
@@ -110,8 +117,8 @@ describe('paso de la competición del asistente', () => {
     vi.spyOn(deviceTime, 'deviceTimeZone').mockReturnValue('America/Mexico_City');
     const update = show();
 
-    const ligaMx = screen.getByRole('radio', { name: 'Liga BBVA MX' });
-    expect(ligaMx).toHaveAccessibleDescription('México · Clausura 2027');
+    const ligaMx = screen.getByRole('radio', { name: 'Liga MX' });
+    expect(ligaMx).toHaveAccessibleDescription('Clausura 2027');
     fireEvent.click(ligaMx);
     expect(update).toHaveBeenCalledWith({ custom: false, competitionId: 90 });
   });
@@ -120,7 +127,7 @@ describe('paso de la competición del asistente', () => {
     vi.spyOn(deviceTime, 'deviceTimeZone').mockReturnValue('Europe/Madrid');
     show({ competitionId: 4 });
 
-    expect(screen.getByRole('radio', { name: 'Liga FUTVE' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Venezuela' })).toBeChecked();
   });
 
   it('busca en todas las zonas por país o nombre, sin tildes', () => {
@@ -128,12 +135,12 @@ describe('paso de la competición del asistente', () => {
     show();
 
     search('mexico');
-    expect(names()).toEqual(['Liga BBVA MX', 'Competición personalizada']);
+    expect(names()).toEqual(['Liga MX', 'Competición personalizada']);
     expect(screen.getByRole('status')).toHaveTextContent('1 competición');
 
     // La que ahora no tiene partidos sale, pero no se puede elegir.
     search('argentina');
-    expect(screen.getByRole('radio', { name: 'Liga Profesional Argentina' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Argentina' })).toBeDisabled();
     expect(screen.getByText('Ahora no tiene partidos.')).toBeInTheDocument();
 
     search('atlantida');
@@ -142,6 +149,27 @@ describe('paso de la competición del asistente', () => {
 
     search('');
     expect(screen.getByRole('tablist')).toBeInTheDocument();
+  });
+
+  it('las fichas llevan nombres cortos, sin repetir el país', () => {
+    const tile = (name: string, externalId: string, country: string, tournament?: string) =>
+      competitionTile(football(1, name, externalId, country, 'SOUTH_AMERICA', { tournament }));
+
+    expect(tile('Primera A de Colombia', 'col.1', 'Colombia', 'Apertura 2027')).toEqual({
+      title: 'Colombia',
+      detail: 'Apertura 2027',
+    });
+    expect(tile('Primera División de Chile', 'chi.1', 'Chile').detail).toBe('Primera División');
+    expect(tile('LigaPro Ecuador', 'ecu.1', 'Ecuador').detail).toBe('LigaPro');
+    expect(tile('Brasileirão Serie A', 'bra.1', 'Brasil').detail).toBe('Brasileirão');
+    expect(tile('Copa Libertadores', 'conmebol.libertadores', 'Sudamérica')).toEqual({
+      title: 'Libertadores',
+      detail: null,
+    });
+    expect(tile('MLS', 'usa.1', 'Estados Unidos y Canadá')).toEqual({
+      title: 'MLS',
+      detail: 'EE. UU.',
+    });
   });
 
   it('Intro en el buscador no envía el formulario', () => {

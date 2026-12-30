@@ -2,10 +2,10 @@ import type { Competition, FootballRegion } from '../../../types/api';
 import { foldText } from '../../../utils/text';
 
 /** Zonas del fútbol, en el orden de sus pestañas. */
-export const FOOTBALL_REGIONS: { id: FootballRegion; label: string }[] = [
-  { id: 'EUROPE', label: 'Europa' },
-  { id: 'SOUTH_AMERICA', label: 'Sudamérica' },
-  { id: 'NORTH_CENTRAL_AMERICA', label: 'Norte y Centro' },
+export const FOOTBALL_REGIONS: { id: FootballRegion; label: string; international: string }[] = [
+  { id: 'EUROPE', label: 'Europa', international: 'Competiciones europeas' },
+  { id: 'SOUTH_AMERICA', label: 'Sudamérica', international: 'Competiciones sudamericanas' },
+  { id: 'NORTH_CENTRAL_AMERICA', label: 'Norte y Centro', international: 'Internacionales' },
 ];
 
 const SOUTH_AMERICA =
@@ -37,6 +37,43 @@ export function competitionDetail({
   return (
     [!named && !continental && country, !finished && tournament].filter(Boolean).join(' · ') || null
   );
+}
+
+/** Competición de varios países (Champions, Libertadores…), no de uno. */
+export const isInternational = ({ football }: Competition) =>
+  Boolean(football?.country && CONTINENTS.has(football.country));
+
+/** Las que todo el mundo llama por un nombre más corto que el oficial. */
+const SHORT_NAMES: Record<string, string> = {
+  'esp.1': 'LaLiga',
+  'mex.1': 'Liga MX',
+  'uefa.champions': 'Champions League',
+  'uefa.europa': 'Europa League',
+  'uefa.europa.conf': 'Conference League',
+  'conmebol.libertadores': 'Libertadores',
+  'conmebol.sudamericana': 'Sudamericana',
+  'concacaf.champions': 'Concacaf Champions',
+};
+
+/**
+ * Nombre y dato de una ficha pequeña, para que quepan dos por fila. Las ligas de América se conocen por su país
+ * («Colombia»), no por su nombre oficial («Primera A de Colombia»).
+ */
+export function competitionTile(competition: Competition): {
+  title: string;
+  detail: string | null;
+} {
+  const { name, externalId, football, tournament, finished } = competition;
+  const country = football && !isInternational(competition) ? football.country : null;
+  const current = finished ? null : tournament;
+  const short = SHORT_NAMES[externalId];
+  if (short || !country) return { title: short ?? name, detail: current ?? country };
+  if (football?.region === 'EUROPE' || externalId === 'usa.1') {
+    return { title: name, detail: externalId === 'usa.1' ? 'EE. UU.' : country };
+  }
+  // «Primera División de Chile» debajo de «Chile» lo repetiría.
+  const league = name.replace(new RegExp(`( de)? ${country}$`), '').replace(/ Serie A$/, '');
+  return { title: country, detail: finished ? null : (current ?? league) };
 }
 
 /** Busca por nombre, país o torneo, sin tildes; con varias palabras, tienen que estar todas. */

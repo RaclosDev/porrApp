@@ -414,19 +414,37 @@
     font-size: 0.9375rem;
   }
 
-  /* Fútbol: con el país y el torneo debajo del nombre, una por fila; dos en cuanto caben sin partirse. */
+  /* Fútbol: fichas pequeñas, dos por fila, para ver de un vistazo las ligas y las copas de la zona. */
   .create-league-options.is-football {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(max(50% - 3px, min(100%, 8.25rem)), 1fr));
+    gap: 6px;
+  }
+
+  @media (min-width: 640px) {
+    .create-league-options.is-football {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 
   .create-league-options.is-football .create-league-option {
     align-items: center;
-    min-height: 56px;
-    padding-block: 9px;
+    gap: 8px;
+    min-height: 50px;
+    padding: 6px 8px;
   }
 
   .create-league-options.is-football .create-league-option-body {
     gap: 0;
+  }
+
+  .create-league-options.is-football .create-league-option-title {
+    font-size: 0.875rem;
+    line-height: 1.2;
+  }
+
+  .create-league-options.is-football :is(.create-league-option-text, .create-league-option-reason) {
+    font-size: 0.75rem;
+    line-height: 1.3;
   }
 
   .create-league-options.is-row {

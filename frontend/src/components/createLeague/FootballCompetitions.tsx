@@ -3,7 +3,12 @@ import type { Competition } from '../../types/api';
 import { deviceTimeZone } from '../../utils/deviceTime';
 import SearchField from '../SearchField';
 import Tabs from '../Tabs';
-import { FOOTBALL_REGIONS, matchesCompetition, regionOfTimeZone } from './draft/footballRegions';
+import {
+  FOOTBALL_REGIONS,
+  isInternational,
+  matchesCompetition,
+  regionOfTimeZone,
+} from './draft/footballRegions';
 
 /**
  * Las competiciones de fútbol son muchas para una sola lista: por zonas, empezando por la de la persona, y con un
@@ -87,13 +92,10 @@ export default function FootballCompetitions({
           />
           <div id="cl-region-panel" role="tabpanel" aria-labelledby={`cl-region-${region.id}`}>
             {group(
-              'Ligas',
-              inRegion(region.id).filter((item) => !item.football?.cup),
+              'Por países',
+              inRegion(region.id).filter((item) => !isInternational(item)),
             )}
-            {group(
-              'Copas',
-              inRegion(region.id).filter((item) => item.football?.cup),
-            )}
+            {group(region.international, inRegion(region.id).filter(isInternational))}
           </div>
         </div>
       )}
