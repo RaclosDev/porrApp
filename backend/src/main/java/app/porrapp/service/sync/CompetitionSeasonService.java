@@ -3,6 +3,7 @@ package app.porrapp.service.sync;
 import app.porrapp.util.AfterCommit;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Match;
+import app.porrapp.model.ShortTournament;
 import app.porrapp.repository.CompetitionRepository;
 import app.porrapp.repository.EditionMatchChoiceRepository;
 import app.porrapp.repository.MatchPredictionRepository;
@@ -23,6 +24,7 @@ import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Temporada de cada fila de {@code competitions}: una fila es una temporada de la competición y lleva su
@@ -78,7 +80,8 @@ public class CompetitionSeasonService {
 
         /** Año en que empieza, el de su etiqueta. */
         int startYear() {
-            return Integer.parseInt(label.substring(0, 4));
+            ShortTournament tournament = ShortTournament.ofSeason(label);
+            return tournament != null ? tournament.year() : Integer.parseInt(label.substring(0, 4));
         }
     }
 
@@ -167,6 +170,16 @@ public class CompetitionSeasonService {
      */
     @Transactional
     public Competition enterSeason(Long competitionId, Season season) {
+        return enterSeason(competitionId, season, null);
+    }
+
+    /**
+     * @param eventIds partidos de la temporada nueva en el proveedor, si se saben: se llevan esos y no los que caigan
+     *                 después de su inicio (un partido adelantado del Clausura se puede jugar antes que la final del
+     *                 Apertura)
+     */
+    @Transactional
+    public Competition enterSeason(Long competitionId, Season season, Set<String> eventIds) {
         Competition current = competitionRepository.findById(competitionId).orElse(null);
         if (!follows(current, season) || annotate(current, season) || !isNewer(season, current)) return current;
         String blocker = blocker(current, season);
@@ -174,16 +187,18 @@ public class CompetitionSeasonService {
             log.warn("{} no cambia a la temporada {}: {}", current.getName(), season.label(), blocker);
             return current;
         }
-        return rollOver(current, season);
+        return rollOver(current, season, eventIds);
     }
 
     /**
      * Si la temporada del proveedor es posterior a la de la fila. Con etiqueta, por el año en que empieza
      * cada una (que el proveedor mueva unos días su calendario no cambia la etiqueta). Sin etiqueta, si la
-     * fila guarda partidos claramente anteriores al inicio de la temporada del proveedor.
+     * fila guarda partidos claramente anteriores al inicio de la temporada del proveedor; igual entre torneos
+     * cortos, porque el Clausura y el Apertura siguiente se juegan en el mismo año.
      */
     private boolean isNewer(Season season, Competition current) {
-        if (current.getSeason() != null) {
+        if (season.label().equals(current.getSeason())) return false;
+        if (current.getSeason() != null && ShortTournament.ofSeason(season.label()) == null) {
             Integer stored = current.seasonStartYear();
             return stored != null && season.startYear() > stored;
         }
@@ -206,7 +221,7 @@ public class CompetitionSeasonService {
         return pending > 0 ? "le quedan " + pending + " partidos por jugar de la temporada anterior" : null;
     }
 
-    private Competition rollOver(Competition old, Season season) {
+    private Competition rollOver(Competition old, Season season, Set<String> eventIds) {
         if (old.getSeason() == null) old.setSeason(storedSeasonLabel(old.getId(), season.start()));
         old.setArchivedAt(Instant.now());
         // La fila vieja deja de ser la vigente antes de crear la nueva: el id externo solo cabe en una.
@@ -223,7 +238,9 @@ public class CompetitionSeasonService {
         String name = old.getName();
         String oldSeason = old.getSeason();
 
-        List<Long> moved = matchRepository.findIdsByCompetitionIdFrom(oldId, season.start());
+        List<Long> moved = eventIds == null || eventIds.isEmpty()
+                ? matchRepository.findIdsByCompetitionIdFrom(oldId, season.start())
+                : matchRepository.findIdsByCompetitionIdAndExternalIdIn(oldId, eventIds);
         int deletedPredictions = 0;
         if (!moved.isEmpty()) {
             // Las ligas de la temporada que termina no juegan la siguiente: lo predicho sobre ella no cuenta.

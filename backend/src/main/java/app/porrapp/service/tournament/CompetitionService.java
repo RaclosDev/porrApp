@@ -4,6 +4,7 @@ import app.porrapp.exception.BusinessException;
 import app.porrapp.dto.CompetitionDTO;
 import app.porrapp.dto.LeagueStandingDTO;
 import app.porrapp.model.Competition;
+import app.porrapp.model.ShortTournament;
 import app.porrapp.model.Sport;
 import app.porrapp.model.Match;
 import app.porrapp.model.MatchStatusNormalized;
@@ -163,7 +164,10 @@ public class CompetitionService {
                 && !tennisDataProvider.supports(competition.getExternalId())
                 && !app.porrapp.sports.UfcDataProvider.isUfcCompetition(competition.getExternalId())) {
             try {
-                JsonNode espnStandings = espnSportsDataProvider.fetchStandings(competition.getExternalId());
+                ShortTournament tournament = competition.shortTournament();
+                JsonNode espnStandings = tournament == null
+                        ? espnSportsDataProvider.fetchStandings(competition.getExternalId())
+                        : espnSportsDataProvider.fetchStandings(competition.getExternalId(), tournament);
                 standings = NflSchedule.isNfl(competition.getExternalId())
                         ? parseNflStandings(espnStandings) : parseEspnStandings(espnStandings);
             } catch (Exception e) {

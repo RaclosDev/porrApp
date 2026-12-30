@@ -194,6 +194,17 @@ class CompetitionServiceTest {
     }
 
     @Test
+    void aShortTournamentWithoutItsOwnTableInEspnIsCountedFromItsMatches() throws Exception {
+        when(competitions.findById(14L)).thenReturn(Optional.of(
+                Competition.builder().id(14L).externalId("mex.1").formatType("LEAGUE").season("Clausura 2027").build()));
+        when(espn.fetchStandings("mex.1", new app.porrapp.model.ShortTournament("Clausura", 2027))).thenReturn(null);
+        when(matches.findByCompetitionId(14L)).thenReturn(List.of(result("Toluca", "América", 2, 0)));
+
+        assertThat(service.getStandings(14L)).extracting(LeagueStandingDTO::getTeamName).containsExactly("Toluca", "América");
+        org.mockito.Mockito.verify(espn, org.mockito.Mockito.never()).fetchStandings("mex.1");
+    }
+
+    @Test
     void withoutEspnTheTableComesFromFinishedMatches() throws Exception {
         when(competitions.findById(5L)).thenReturn(Optional.of(
                 Competition.builder().id(5L).externalId("esp.1").build()));

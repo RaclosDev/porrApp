@@ -91,7 +91,7 @@ public class CompetitionImportService {
             ImportSnapshot snapshot = downloadImport(competitionId);
             checkImportCancellation();
             // Lo descargado es de la temporada que el proveedor da por vigente: se guarda en su fila.
-            Competition competition = enterSeason(snapshot.competition(), snapshot.season());
+            Competition competition = enterSeason(snapshot);
             ImportCommit committed = new TransactionTemplate(transactionManager)
                     .execute(status -> applyImport(snapshot, competition));
             if (committed == null) throw new IllegalStateException("La importación no confirmó sus datos");
@@ -120,8 +120,26 @@ public class CompetitionImportService {
      * la competición sigue en la fila que tenía: un cambio de temporada a medias nunca frena la importación.
      */
     private Competition enterSeason(Competition competition, CompetitionSeasonService.Season season) {
+        return enterSeason(competition, season, null);
+    }
+
+    /** En las ligas que parten el año (Apertura y Clausura), la temporada es el torneo que toca. */
+    private Competition enterSeason(ImportSnapshot snapshot) {
+        Competition competition = snapshot.competition();
+        CompetitionSeasonService.Season season = snapshot.season();
+        TournamentCalendar.Current tournament = "LEAGUE".equalsIgnoreCase(competition.getFormatType())
+                ? TournamentCalendar.current(snapshot.events(), competition.getSeason(),
+                        season == null ? null : season.end(), Instant.now())
+                : null;
+        return tournament == null ? enterSeason(competition, season)
+                : enterSeason(competition, tournament.season(), tournament.eventIds());
+    }
+
+    private Competition enterSeason(Competition competition, CompetitionSeasonService.Season season, Set<String> eventIds) {
         try {
-            Competition entered = seasonService.enterSeason(competition.getId(), season);
+            Competition entered = eventIds == null
+                    ? seasonService.enterSeason(competition.getId(), season)
+                    : seasonService.enterSeason(competition.getId(), season, eventIds);
             return entered != null ? entered : competition;
         } catch (RuntimeException error) {
             log.warn("No se pudo mirar la temporada de {}: {}", competition.getName(), error.getMessage());

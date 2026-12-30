@@ -183,6 +183,11 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     @Query("SELECT m.id FROM Match m WHERE m.competition.id = :competitionId AND m.matchDate >= :date")
     List<Long> findIdsByCompetitionIdFrom(@Param("competitionId") Long competitionId, @Param("date") Instant date);
 
+    /** Ids de los partidos de la competición que el proveedor conoce por alguno de esos identificadores. */
+    @Query("SELECT m.id FROM Match m WHERE m.competition.id = :competitionId AND m.externalId IN :externalIds")
+    List<Long> findIdsByCompetitionIdAndExternalIdIn(@Param("competitionId") Long competitionId,
+                                                     @Param("externalIds") Collection<String> externalIds);
+
     /** Pasa esos partidos a otra fila de competición (la temporada nueva). */
     @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Match m SET m.competition = :competition WHERE m.id IN :ids")

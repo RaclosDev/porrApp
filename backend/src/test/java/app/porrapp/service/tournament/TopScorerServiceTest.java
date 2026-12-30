@@ -353,7 +353,11 @@ class TopScorerServiceTest {
             .formatType("LEAGUE").season("2026/27").build();
 
     private SportsDataProvider.ScoringLeaders leadersTable(int season, int mbappe, int lewandowski) throws Exception {
-        return new SportsDataProvider.ScoringLeaders(season, objectMapper.readTree("""
+        return leadersTable(season, null, mbappe, lewandowski);
+    }
+
+    private SportsDataProvider.ScoringLeaders leadersTable(int season, String phase, int mbappe, int lewandowski) throws Exception {
+        return new SportsDataProvider.ScoringLeaders(season, phase, objectMapper.readTree("""
                 [{"value": %d, "athlete": {"id": "45843", "displayName": "Robert Lewandowski",
                    "shortName": "R. Lewandowski", "team": {"displayName": "Barcelona"}}},
                  {"value": %d, "athlete": {"id": "231388", "displayName": "Kylian Mbappé",
@@ -412,6 +416,23 @@ class TopScorerServiceTest {
         verify(sportsDataProvider, times(1)).fetchScoringLeaders(anyString());
         verify(topScorerStore, never()).replace(anyLong(), any());
         verifyNoInteractions(scoreInvalidationService);
+    }
+
+    @Test
+    @DisplayName("Los goleadores del Apertura no valen para el Clausura, aunque sean de la misma temporada del proveedor")
+    void theScorersOfTheOtherTournamentAreIgnored() throws Exception {
+        Competition clausura = Competition.builder().id(12L).name("Liga BBVA MX").externalId("mex.1")
+                .formatType("LEAGUE").season("Clausura 2027").build();
+        when(sportsDataProvider.supports("mex.1")).thenReturn(true);
+        when(sportsDataProvider.fetchScoringLeaders("mex.1"))
+                .thenReturn(leadersTable(2026, "Apertura - Finals", 12, 9))
+                .thenReturn(leadersTable(2026, "Torneo Clausura", 2, 1));
+
+        topScorerService.refresh(clausura);
+        assertTrue(topScorerService.getTopScorers(clausura).isEmpty());
+
+        topScorerService.refresh(clausura);
+        assertEquals(2, topScorerService.getTopScorers(clausura).get(0).goals());
     }
 
     @Test

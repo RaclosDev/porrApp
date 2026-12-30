@@ -28,11 +28,13 @@ import java.util.Map;
  *                        cuadro completo, también los grupos): desde entonces no se puede crear la liga.
  *                        Vacío si se puede crear en cualquier momento
  * @param seasonPool si se puede jugar como temporada completa (zonas, jornadas y eliminatorias); null si no
+ * @param tournament torneo corto que se juega («Clausura 2027»); null si su temporada no se parte en torneos
  */
 public record CompetitionDTO(Long id, String name, String externalId, String formatType, Sport sport,
                              boolean finished, Boolean groupStage, boolean knockoutDraw, boolean groupTournament,
                              TournamentRoundsDTO tournamentRounds, TennisInfo tennis,
-                             Map<PoolFormat, Instant> bracketClosesAt, SeasonPool seasonPool) {
+                             Map<PoolFormat, Instant> bracketClosesAt, SeasonPool seasonPool,
+                            String tournament) {
 
     /**
      * Temporada completa de la competición.
@@ -96,6 +98,7 @@ public record CompetitionDTO(Long id, String name, String externalId, String for
                 imported ? tennis == null && calendar.groupMatches() > 0 : null,
                 competition.drawsKnockoutRounds(), competition.isGroupTournament(),
                 TournamentRoundsDTO.of(competition), tennis,
-                bracketClosesAt == null ? Map.of() : Map.copyOf(bracketClosesAt), seasonPool);
+                bracketClosesAt == null ? Map.of() : Map.copyOf(bracketClosesAt), seasonPool,
+                competition.shortTournament() == null ? null : competition.shortTournament().label());
     }
 }

@@ -46,6 +46,8 @@ public class MatchEventProcessor {
         String eventId = event.path("id").asText(null);
         JsonNode competition = event.path("competitions").get(0);
         if (eventId == null || competition == null) return;
+        // El Clausura y el Apertura llegan juntos: cada uno va en su temporada.
+        if (batch.competition != null && TournamentCalendar.isFromAnother(event, batch.competition.getSeason())) return;
 
         JsonNode competitors = competition.path("competitors");
         if (!competitors.isArray() || competitors.size() < 2) return;
