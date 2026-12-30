@@ -455,8 +455,8 @@ describe('useMatchdayPredictor: guardado automático', () => {
     act(() => result.current.handleQuickSign(1, 'X'));
 
     expect(result.current.predictionFor(1).sign).toBe('X');
-    // «Guardado» no sale hasta que lo está.
-    expect(result.current.saveStatus).toBe('idle');
+    // Sale ya, sin esperar a más toques, y «Guardado» no aparece hasta que lo está.
+    expect(result.current.saveStatus).toBe('saving');
     expect(result.current.pending(1)).toBe(true);
     await waitFor(() => expect(result.current.saveStatus).toBe('saved'));
     expect(submissions()).toEqual([['10', [signItem(1, 'X')]]]);

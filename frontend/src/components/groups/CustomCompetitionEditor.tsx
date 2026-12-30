@@ -28,6 +28,9 @@ import { confirmAction } from '../../utils/confirmAction';
 import { leaveDialog, useUnloadWarning } from '../../utils/unsavedChanges';
 import { patchPageState } from '../../services/dialogHistory';
 
+/** Consultas que se ven en este panel. */
+const SHOWN_HERE = new Set<unknown>(['customMatches', 'customTeams', 'customLockState']);
+
 const TABS: { id: CustomTab; label: string; icon: typeof Shield }[] = [
   { id: 'summary', label: 'Resumen', icon: LayoutDashboard },
   { id: 'teams', label: 'Equipos', icon: Shield },
@@ -123,8 +126,13 @@ export default function CustomCompetitionEditor({
       if (ask && !(await ask())) return false;
       await action();
       // Inicio, Resultados y Mi porra leen estas mismas consultas.
+      const refreshed = leagueKeys(groupKey, group).map((queryKey) => ({
+        name: queryKey[0],
+        done: queryClient.invalidateQueries({ queryKey }),
+      }));
+      // Solo se espera a lo que enseña este panel; el ranking y lo demás se ponen al día por detrás.
       await Promise.all(
-        leagueKeys(groupKey, group).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+        refreshed.filter(({ name }) => SHOWN_HERE.has(name)).map(({ done }) => done),
       );
       toast.success(success);
       return true;

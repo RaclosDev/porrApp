@@ -627,22 +627,49 @@ describe('cola de predicciones: toques seguidos', () => {
     return open();
   };
 
-  it('48 toques en 40 s son pocos envíos y una sola recarga al parar', async () => {
-    server = Array.from({ length: 48 }, (_, i) => match(i + 1, 'Jornada 13'));
+  it('cada toque se envía al momento, también los seguidos', async () => {
+    const { result } = await openTimed();
+    act(() => result.current.handleQuickSign(1, '1'));
+    await pass(20);
+    expect(signs()).toEqual({ 1: '1' });
+    expect(result.current.pending(1)).toBe(false);
+    act(() => result.current.handleQuickSign(1, 'X'));
+    await pass(20);
+    expect(signs()).toEqual({ 1: 'X' });
+    act(() => result.current.handleQuickSign(2, '2'));
+    await pass(20);
+    expect(signs()).toEqual({ 1: 'X', 2: '2' });
+    expect(result.current.unsent).toBe(0);
+  });
+
+  it('el marcador se envía una vez al parar de tocar, no gol a gol', async () => {
+    const { result } = await openTimed();
+    const score = (homeScore: string) => ({ homeScore, awayScore: '0', sign: '1' }) as const;
+    act(() => result.current.handleScorePick(1, score('1')));
+    await pass(150);
+    act(() => result.current.handleScorePick(1, score('2')));
+    await pass(150);
+    expect(sentIds()).toEqual([]);
+    await pass(200);
+    expect(sentIds()).toEqual([[1]]);
+  });
+
+  it('90 toques en 45 s no agotan el límite y recargan una sola vez al parar', async () => {
+    server = Array.from({ length: 90 }, (_, i) => match(i + 1, 'Jornada 13'));
     const { result } = await openTimed();
     vi.mocked(api.fetchMatchdayFixtures).mockClear();
 
     for (const { matchId } of [...server]) {
       act(() => result.current.handleQuickSign(matchId, '1'));
       expect(result.current.predictionFor(matchId).sign).toBe('1');
-      await pass(830);
+      await pass(500);
     }
     expect(api.fetchMatchdayFixtures).not.toHaveBeenCalled();
     await pass(8_000);
 
-    expect(Object.keys(signs())).toHaveLength(48);
+    expect(Object.keys(signs())).toHaveLength(90);
     expect(result.current.unsent).toBe(0);
-    expect(sentIds().length).toBeLessThanOrEqual(16);
+    expect(sentIds().length).toBeLessThanOrEqual(75);
     expect(api.fetchMatchdayFixtures).toHaveBeenCalledTimes(1);
   });
 
@@ -653,10 +680,11 @@ describe('cola de predicciones: toques seguidos', () => {
     change(2, { lockAt: new Date(serverTime + 3_600_000).toISOString() });
     const { result } = await openTimed();
 
-    act(() => result.current.handleQuickSign(2, '1'));
+    const score = { homeScore: '1', awayScore: '0', sign: '1' } as const;
+    act(() => result.current.handleScorePick(2, score));
     await pass(50);
     expect(sentIds()).toEqual([]);
-    act(() => result.current.handleQuickSign(1, '1'));
+    act(() => result.current.handleScorePick(1, score));
     await pass(50);
     expect(sentIds()).toEqual([[1, 2]]);
   });
@@ -718,7 +746,8 @@ describe('cola de predicciones: toques seguidos', () => {
     render(notice({ id: 'x' }));
     expect(screen.getByText(/Solo vale una elección por semana/)).toBeInTheDocument();
     await pass(1_000);
-    expect(sentIds()).toEqual([[2]]);
+    expect(signs()).toMatchObject({ 2: '2' });
+    expect(sentIds().at(-1)).toContain(2);
   });
 });
 

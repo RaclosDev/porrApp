@@ -167,7 +167,7 @@ function MatchdayLeague() {
         eliminated={md.survivor?.eliminated}
         unavailable={md.isError && md.fixtures.length === 0}
         unsent={md.unsent}
-        paused={md.paused}
+        slow={md.slow}
         discardedNotice={md.discardedNotice}
         onDismissDiscarded={md.dismissDiscarded}
         saveStatus={md.saveStatus}
