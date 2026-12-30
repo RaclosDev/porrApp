@@ -272,7 +272,7 @@ describe('Mesa de la liga de juegos', () => {
     show('/');
     expect(await screen.findByRole('heading', { name: 'Los viernes' })).toBeInTheDocument();
     expect(screen.getByText('Mus en juego')).toBeInTheDocument();
-    expect(screen.getByText('Lidera la liga')).toBeInTheDocument();
+    expect(screen.getByText('Líder')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Noche de Catan' })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Van' })).toHaveTextContent('Bea');
     expect(screen.getByRole('heading', { name: 'Esta noche' })).toBeInTheDocument();
@@ -291,7 +291,10 @@ describe('Mesa de la liga de juegos', () => {
     });
     show('/');
     expect(await screen.findByText('2 partidas en juego')).toBeInTheDocument();
-    expect(screen.getByText('Torneo de hoy')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver el torneo' })).toHaveAttribute(
+      'href',
+      '/torneo?n=1',
+    );
     expect(screen.getByText('Nadie ha dicho que va todavía.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Soy Bea' }));
     await waitFor(() => expect(sent('PUT', '/board/9/me')).toBeDefined());
@@ -311,8 +314,7 @@ describe('Mesa de la liga de juegos', () => {
     show('/');
     expect(await screen.findByRole('heading', { name: 'Quedada de hoy' })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Van' })).toHaveTextContent('Carlos');
-    expect(screen.getByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ver el torneo' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Torneo de Magic/ })).toHaveAttribute(
       'href',
       '/torneo?n=7',
     );
@@ -334,14 +336,14 @@ describe('Mesa de la liga de juegos', () => {
     expect(sent('PUT', '/answer')).toBeUndefined();
   });
 
-  it('«Partidas hoy» no cuenta la que sigue abierta de otro día', async () => {
+  it('«Hoy» no cuenta la que sigue abierta de otro día', async () => {
     show('/');
-    const metric = (await screen.findByText('Partidas hoy')).parentElement!;
+    const metric = (await screen.findByText('Hoy')).parentElement!;
     // Una terminada hoy; la que está en juego es de un torneo de otro día.
-    await waitFor(() => expect(metric).toHaveTextContent(/hoy1$/));
+    await waitFor(() => expect(metric).toHaveTextContent(/Hoy1$/));
   });
 
-  it('liga vacía: la mesa libre explica que no hace falta preparar nada', async () => {
+  it('liga vacía: la mesa libre va sin cifras y lleva directa a elegir juego', async () => {
     state.league = league({ games: [], playing: [], tonight: null, upcoming: [], leader: null });
     vi.mocked(request).mockImplementation(async (path, options) =>
       path.includes('/standings')
@@ -350,9 +352,11 @@ describe('Mesa de la liga de juegos', () => {
     );
     show('/');
     expect(await screen.findByText('La mesa está libre')).toBeInTheDocument();
-    expect(screen.getByText(/No hace falta preparar nada antes/)).toBeInTheDocument();
+    expect(screen.queryByText('Líder')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Nueva partida' }));
     expect(await screen.findByText('Buscar juego')).toBeInTheDocument();
+    // Sin juegos en la liga no hay a dónde cancelar.
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument();
   });
 
   it('si la liga no carga, lo dice', async () => {
@@ -383,7 +387,7 @@ describe('Nueva partida', () => {
     fireEvent.change(screen.getByLabelText('Nombre de alguien nuevo'), {
       target: { value: 'Dani' },
     });
-    fireEvent.click(screen.getByRole('button', { name: '+ Añadir' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir' }));
     await waitFor(() => expect(sent('POST', '/board/9/players')).toBeDefined());
 
     fireEvent.change(screen.getByLabelText('Nombre del equipo 1'), {
@@ -864,7 +868,7 @@ describe('Ranking, historial, ficha y torneo', () => {
 
   it('el ranking se puede ordenar por la media: quien ha jugado poco queda sin puesto', async () => {
     show('/ranking');
-    fireEvent.click(await screen.findByRole('button', { name: 'Orden del ranking: Por puntos' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Orden del ranking: Puntos' }));
     vi.mocked(request).mockImplementation(async (path, options) =>
       path.includes('mode=AVERAGE')
         ? {
@@ -877,7 +881,7 @@ describe('Ranking, historial, ficha y torneo', () => {
     );
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Media por partida', hidden: true }));
     expect(await screen.findByRole('columnheader', { name: 'Media' })).toBeInTheDocument();
-    expect(screen.getByText(/Puesto a partir de 2 partidas/)).toBeInTheDocument();
+    expect(screen.getByText(/puesto a partir de 2 partidas/)).toBeInTheDocument();
     expect(screen.getAllByLabelText('Sin puesto todavía').length).toBe(standings.rows.length - 1);
     expect(screen.getByRole('list', { name: 'Podio de la liga por puntos' })).toHaveTextContent(
       'de media',
@@ -922,7 +926,8 @@ describe('Ranking, historial, ficha y torneo', () => {
     const table = await screen.findByRole('table');
     fireEvent.click(within(table).getAllByRole('button', { name: 'Ver el perfil de Ana' })[0]);
     const card = await screen.findByRole('dialog', { name: 'Perfil de Ana' });
-    expect(await within(card).findByText('1.º de la liga · 3 puntos')).toBeInTheDocument();
+    expect(await within(card).findByText('1.º')).toBeInTheDocument();
+    expect(within(card).getByText('Puntos').parentElement).toHaveTextContent('3');
     expect(within(card).getByText('En total').parentElement).toHaveTextContent('10');
   });
 
@@ -950,7 +955,7 @@ describe('Ranking, historial, ficha y torneo', () => {
     const table = await screen.findByRole('table');
     fireEvent.click(within(table).getAllByRole('button', { name: 'Ver el perfil de Bea' })[0]);
     const card = await screen.findByRole('dialog', { name: 'Perfil de Bea' });
-    expect(await within(card).findByText(/1\.º de la liga/)).toBeInTheDocument();
+    expect(await within(card).findByText('1.º')).toBeInTheDocument();
   });
 
   it('ranking vacío', async () => {
@@ -1018,7 +1023,7 @@ describe('Ranking, historial, ficha y torneo', () => {
     expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ronda 1' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Emparejar la ronda 2' }));
-    expect(await screen.findByText(/Cuando terminen todas las partidas/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Falta.* para la ronda/)).toBeInTheDocument();
     expect(sent('POST', '/tournament/next?round=2')).toBeDefined();
   });
 
@@ -1417,7 +1422,7 @@ describe('Ajustes de la liga', () => {
   it('juegos: cambiar las reglas, borrar y añadir del catálogo', async () => {
     show('/liga-juegos');
     fireEvent.click(await screen.findByRole('button', { name: 'Chinchón' }));
-    expect(screen.getByText(/Puntos de liga: 1.º 3 · 2.º 1/)).toBeInTheDocument();
+    expect(screen.getByText(/3 al primero y 1 al segundo/)).toBeInTheDocument();
     chooseOption(getSelectMenu('Gana'), 'HIGH');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(sent('PUT', '/games/301')).toBeDefined());
@@ -1426,7 +1431,7 @@ describe('Ajustes de la liga', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Borrar juego' }));
     await waitFor(() => expect(sent('DELETE', '/games/301')).toBeDefined());
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Añadir juego' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir juego' }));
     fireEvent.click(await screen.findByText('Eurogames'));
     fireEvent.click(await screen.findByRole('button', { name: /^Catán/ }));
     await waitFor(() => expect(sent('POST', '/board/9/games')).toBeDefined());
@@ -1461,7 +1466,7 @@ describe('Ajustes de la liga', () => {
 
   it('con un juego nuevo a medias, abrir otro pregunta una vez y deja solo ese', async () => {
     show('/liga-juegos');
-    fireEvent.click(await screen.findByRole('button', { name: '+ Añadir juego' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Añadir juego' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Crear juego propio' }));
     fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Zorro' } });
     vi.mocked(confirmAction).mockClear();
@@ -1576,14 +1581,14 @@ describe('Ajustes de la liga', () => {
 
   it('buscar un juego que la liga ya tiene lo dice, y no lleva a crearlo', async () => {
     show('/liga-juegos');
-    fireEvent.click(await screen.findByRole('button', { name: '+ Añadir juego' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Añadir juego' }));
     const search = await screen.findByLabelText('Buscar juego');
     fireEvent.change(search, { target: { value: 'chinchon' } });
     expect(await screen.findByText('La liga ya tiene Chinchón.')).toBeInTheDocument();
     expect(screen.queryByText(/No está en el catálogo/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Crear/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    expect(screen.getByRole('button', { name: '+ Añadir juego' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Añadir juego' })).toHaveFocus();
   });
 
   it('quedadas: programar y quitar', async () => {

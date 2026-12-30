@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useNavigate } from 'react-router-dom';
 import PaperLoading from '../components/PaperLoading';
-import { Pencil } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
+import DateTile from '../components/board/DateTile';
 import GameArt from '../components/board/GameArt';
 import GameEditor, { UNSAVED_GAME } from '../components/board/GameEditor';
 import { RosterAvatar } from '../components/RosterFaces';
@@ -13,7 +14,12 @@ import GamePicker from '../components/board/GamePicker';
 import { chooseWithArrows, focusOnMount } from '../components/board/radioKeys';
 import { forgetSetup, readSetup, useKeepSetup } from '../components/board/keptSetup';
 import { alreadySaved, fieldChanges } from '../components/board/gameChanges';
-import { formatDay, leaguePointsSummary, rulesSummary } from '../components/board/boardFormat';
+import {
+  formOf,
+  formatDay,
+  leaguePointsSummary,
+  rulesSummary,
+} from '../components/board/boardFormat';
 import { withoutNight, withoutPlayer } from '../components/board/boardOptimistic';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import {
@@ -82,6 +88,113 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
     (player) => player.id !== editing && !(player.linked && editingPlayer?.linked),
   );
 
+  const playerEditor = editingPlayer && (league.admin || editingPlayer.me) && (
+    <div key={editingPlayer.id} ref={showEditor} className="board-edit panel-in scroll-mt-20">
+      <form
+        className="board-inline-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void board
+            .change(
+              () => renameBoardPlayer(league.id, editingPlayer.id, rename),
+              'No se pudo cambiar',
+            )
+            .then((next) => {
+              if (!next) return;
+              setEditing(null);
+              setClosedOn(editingPlayer.id);
+            });
+        }}
+      >
+        <input
+          className="glass-input"
+          value={rename}
+          maxLength={40}
+          onChange={(event) => setRename(event.target.value)}
+          aria-label={`Nuevo nombre de ${editingPlayer.name}`}
+        />
+        <button type="submit" className="glass-btn create-league-small-btn" disabled={board.busy}>
+          Cambiar nombre
+        </button>
+      </form>
+      {league.admin && (
+        <>
+          {mergeable.length > 0 && (
+            <div className="board-inline-form">
+              <SelectMenu
+                className="glass-input"
+                label="Juntar con"
+                placeholder="Es la misma persona que…"
+                value={String(mergeInto)}
+                onChange={(value) => setMergeInto(Number(value))}
+                items={mergeable.map((player) => ({
+                  value: String(player.id),
+                  label: player.name,
+                }))}
+              />
+              <button
+                type="button"
+                className="glass-btn create-league-small-btn"
+                disabled={board.busy || mergeInto === ''}
+                onClick={async () => {
+                  const into = league.players.find((player) => player.id === mergeInto)?.name;
+                  const confirmed = await confirmAction({
+                    title: `¿Juntar a ${editingPlayer.name} con ${into}?`,
+                    message: `Las partidas de ${editingPlayer.name} pasan a ${into}. No se puede deshacer.`,
+                    confirmLabel: 'Juntar',
+                  });
+                  if (!confirmed) return;
+                  const next = await board.change(
+                    () => mergeBoardPlayer(league.id, editingPlayer.id, Number(mergeInto)),
+                    'No se pudieron juntar',
+                  );
+                  if (!next) return;
+                  setEditing(null);
+                  setClosedOn(Number(mergeInto));
+                }}
+              >
+                Juntar
+              </button>
+            </div>
+          )}
+          {!editingPlayer.linked && editingPlayer.matches === 0 && (
+            <button
+              type="button"
+              className="glass-btn danger-btn create-league-small-btn"
+              disabled={board.busy}
+              onClick={() => {
+                // Sin cuenta ni partidas solo tiene nombre: volver a añadirlo lo deja igual (T13).
+                const removed = editingPlayer.name;
+                // Desaparece al momento; si el servidor lo rechaza, vuelve y se avisa.
+                void board
+                  .changeOptimistic(
+                    () => deleteBoardPlayer(league.id, editingPlayer.id),
+                    'No se pudo quitar',
+                    (current) => withoutPlayer(current, editingPlayer.id),
+                  )
+                  .then((next) => {
+                    if (!next) return;
+                    setEditing(null);
+                    listUndoToast(
+                      `${removed} quitado`,
+                      () =>
+                        board.change(
+                          () => addBoardPlayer(league.id, removed),
+                          'No se pudo deshacer',
+                        ),
+                      `board-player-${editingPlayer.id}`,
+                    );
+                  });
+              }}
+            >
+              Quitar a {editingPlayer.name}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+
   return (
     <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-players-title">
       <h2 id="board-players-title">
@@ -104,14 +217,14 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
                 }}
               >
                 {player.name}
-                <Pencil size={13} aria-hidden="true" />
+                <Pencil size={16} aria-hidden="true" />
               </button>
             ) : (
               <strong className="text-sm">{player.name}</strong>
             )}
             <span className="board-chip-sub">
-              {player.me ? 'tú' : player.linked ? 'con cuenta' : 'sin cuenta'} · {player.matches}{' '}
-              {player.matches === 1 ? 'partida' : 'partidas'}
+              {player.me ? 'Tú · ' : player.linked ? '' : 'Sin cuenta · '}
+              {player.matches} {player.matches === 1 ? 'partida' : 'partidas'}
             </span>
             {!player.linked && league.canSayWho && (
               <button
@@ -128,120 +241,10 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
                 Soy yo
               </button>
             )}
+            {player.id === editing && playerEditor}
           </li>
         ))}
       </ul>
-
-      {editingPlayer && (league.admin || editingPlayer.me) && (
-        <div key={editingPlayer.id} ref={showEditor} className="board-edit panel-in scroll-mt-20">
-          <form
-            className="board-inline-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void board
-                .change(
-                  () => renameBoardPlayer(league.id, editingPlayer.id, rename),
-                  'No se pudo cambiar',
-                )
-                .then((next) => {
-                  if (!next) return;
-                  setEditing(null);
-                  setClosedOn(editingPlayer.id);
-                });
-            }}
-          >
-            <input
-              className="glass-input"
-              value={rename}
-              maxLength={40}
-              onChange={(event) => setRename(event.target.value)}
-              aria-label={`Nuevo nombre de ${editingPlayer.name}`}
-            />
-            <button
-              type="submit"
-              className="glass-btn create-league-small-btn"
-              disabled={board.busy}
-            >
-              Cambiar nombre
-            </button>
-          </form>
-          {league.admin && (
-            <>
-              {mergeable.length > 0 && (
-                <div className="board-inline-form">
-                  <SelectMenu
-                    className="glass-input"
-                    label="Juntar con"
-                    placeholder="Es la misma persona que…"
-                    value={String(mergeInto)}
-                    onChange={(value) => setMergeInto(Number(value))}
-                    items={mergeable.map((player) => ({
-                      value: String(player.id),
-                      label: player.name,
-                    }))}
-                  />
-                  <button
-                    type="button"
-                    className="glass-btn create-league-small-btn"
-                    disabled={board.busy || mergeInto === ''}
-                    onClick={async () => {
-                      const into = league.players.find((player) => player.id === mergeInto)?.name;
-                      const confirmed = await confirmAction({
-                        title: `¿Juntar a ${editingPlayer.name} con ${into}?`,
-                        message: `Las partidas de ${editingPlayer.name} pasan a ${into}. No se puede deshacer.`,
-                        confirmLabel: 'Juntar',
-                      });
-                      if (!confirmed) return;
-                      const next = await board.change(
-                        () => mergeBoardPlayer(league.id, editingPlayer.id, Number(mergeInto)),
-                        'No se pudieron juntar',
-                      );
-                      if (!next) return;
-                      setEditing(null);
-                      setClosedOn(Number(mergeInto));
-                    }}
-                  >
-                    Juntar
-                  </button>
-                </div>
-              )}
-              {!editingPlayer.linked && editingPlayer.matches === 0 && (
-                <button
-                  type="button"
-                  className="glass-btn danger-btn create-league-small-btn"
-                  disabled={board.busy}
-                  onClick={() => {
-                    // Sin cuenta ni partidas solo tiene nombre: volver a añadirlo lo deja igual (T13).
-                    const removed = editingPlayer.name;
-                    // Desaparece al momento; si el servidor lo rechaza, vuelve y se avisa.
-                    void board
-                      .changeOptimistic(
-                        () => deleteBoardPlayer(league.id, editingPlayer.id),
-                        'No se pudo quitar',
-                        (current) => withoutPlayer(current, editingPlayer.id),
-                      )
-                      .then((next) => {
-                        if (!next) return;
-                        setEditing(null);
-                        listUndoToast(
-                          `${removed} quitado`,
-                          () =>
-                            board.change(
-                              () => addBoardPlayer(league.id, removed),
-                              'No se pudo deshacer',
-                            ),
-                          `board-player-${editingPlayer.id}`,
-                        );
-                      });
-                  }}
-                >
-                  Quitar a {editingPlayer.name}
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      )}
 
       <form
         className="board-inline-form"
@@ -270,9 +273,9 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
   );
 }
 
-/** El editor se abre bajo la lista: con muchas filas quedaba fuera de la pantalla y parecía que no pasaba nada. */
+/** El editor se abre bajo su fila: si no cabe entero, la pantalla baja a él. */
 function showEditor(node: HTMLElement | null) {
-  node?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  node?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
 }
 
 /** Editar un juego; si otro lo ha cambiado mientras tanto, se pregunta antes de poner lo de aquí encima. */
@@ -355,6 +358,49 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
     setAdded(id === null);
   };
 
+  const gameEditor = game && (
+    <div key={game.id} ref={showEditor} className="board-edit panel-in scroll-mt-20">
+      {game.played > 0 && (
+        <p className="poker-note">Lo que cambies vale para las partidas nuevas.</p>
+      )}
+      <EditGame board={board} league={league} game={game} onDone={() => setEditing(null)} />
+      {league.admin && (
+        <button
+          type="button"
+          className="board-quiet-danger"
+          disabled={board.busy}
+          onClick={async () => {
+            const confirmed = await confirmAction({
+              title: `¿Borrar ${game.name}?`,
+              message:
+                game.played === 1
+                  ? 'Se borra también su partida y deja de contar en el ranking.'
+                  : game.played > 0
+                    ? `Se borran también sus ${game.played} partidas y dejan de contar en el ranking.`
+                    : 'No tiene partidas.',
+              confirmLabel: 'Borrar juego',
+            });
+            if (confirmed && !removeSent.current) {
+              removeSent.current = true;
+              setRemoving(game.id);
+              setEditing(null);
+              const next = await board.change(
+                () => deleteBoardGame(league.id, game.id),
+                'No se pudo borrar',
+              );
+              setRemoving(null);
+              removeSent.current = false;
+              // Si el servidor lo rechaza, el juego vuelve a estar como estaba, con su editor abierto.
+              if (!next) setEditing(game.id);
+            }
+          }}
+        >
+          Borrar juego
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-games-title">
       <h2 id="board-games-title">
@@ -376,63 +422,19 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
               onClick={() => void edit(item.id)}
             >
               {item.name}
-              <Pencil size={13} aria-hidden="true" />
+              <Pencil size={16} aria-hidden="true" />
             </button>
             <span className="board-chip-sub">
               {removing === item.id
                 ? 'Eliminando…'
-                : `${rulesSummary(item.sheet, item.rules)} · ${item.played} ${
+                : `${formOf(item.sheet, item.rules).label} · ${item.played} ${
                     item.played === 1 ? 'partida' : 'partidas'
                   }`}
             </span>
+            {item.id === editing && gameEditor}
           </li>
         ))}
       </ul>
-      {game && (
-        <div key={game.id} ref={showEditor} className="board-edit panel-in scroll-mt-20">
-          <p className="poker-note">
-            Puntos de liga: {leaguePointsSummary(game.rules, game.sheet)}
-          </p>
-          {game.played > 0 && (
-            <p className="poker-note">Lo que cambies vale para las partidas nuevas.</p>
-          )}
-          <EditGame board={board} league={league} game={game} onDone={() => setEditing(null)} />
-          {league.admin && (
-            <button
-              type="button"
-              className="glass-btn danger-btn create-league-small-btn"
-              disabled={board.busy}
-              onClick={async () => {
-                const confirmed = await confirmAction({
-                  title: `¿Borrar ${game.name}?`,
-                  message:
-                    game.played === 1
-                      ? 'Se borra también su partida y deja de contar en el ranking.'
-                      : game.played > 0
-                        ? `Se borran también sus ${game.played} partidas y dejan de contar en el ranking.`
-                        : 'No tiene partidas.',
-                  confirmLabel: 'Borrar juego',
-                });
-                if (confirmed && !removeSent.current) {
-                  removeSent.current = true;
-                  setRemoving(game.id);
-                  setEditing(null);
-                  const next = await board.change(
-                    () => deleteBoardGame(league.id, game.id),
-                    'No se pudo borrar',
-                  );
-                  setRemoving(null);
-                  removeSent.current = false;
-                  // Si el servidor lo rechaza, el juego vuelve a estar como estaba, con su editor abierto.
-                  if (!next) setEditing(game.id);
-                }
-              }}
-            >
-              Borrar juego
-            </button>
-          )}
-        </div>
-      )}
       {adding ? (
         <GamePicker
           busy={board.busy}
@@ -452,11 +454,11 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
       ) : (
         <button
           type="button"
-          className="glass-btn create-league-small-btn"
+          className="board-add-row"
           ref={added ? focusOnMount : undefined}
           onClick={() => void edit(null)}
         >
-          + Añadir juego
+          <Plus size={18} aria-hidden="true" /> Añadir juego
         </button>
       )}
     </section>
@@ -518,9 +520,10 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
         <ul className="board-player-list">
           {nights.map((night) => (
             <li key={night.id}>
-              <span>
-                {night.title ? `${night.title} · ` : ''}
-                {formatDay(night.playedOn)}
+              <DateTile day={night.playedOn} />
+              <span className="board-night-label">
+                {night.title && <strong>{night.title}</strong>}
+                <span className="first-letter:uppercase">{formatDay(night.playedOn)}</span>
               </span>
               {night.canDelete !== false && (
                 <button

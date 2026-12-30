@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PaperLoading from '../components/PaperLoading';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
+import BackToTable from '../components/board/BackToTable';
 import GameHeader from '../components/board/GameHeader';
 import LeagueAfter from '../components/board/LeagueAfter';
 import MatchSheet from '../components/board/MatchSheet';
@@ -56,16 +57,12 @@ export default function BoardMatchPage({ leagueId }: { leagueId: string }) {
           <SheetView key={matchId} board={board} matchId={matchId} />
         ) : (
           <>
-            <header className="create-league-header tracker-head">
+            <header className="board-game-head">
+              <BackToTable />
               <div>
-                <h1 className="m-0 poster-title text-[1.75rem] text-[var(--text-main)]">
-                  Nueva partida
-                </h1>
-                <p className="create-league-progress">{league.name}</p>
+                <h1 className="m-0 poster-title">Nueva partida</h1>
+                <p>{league.name}</p>
               </div>
-              <Link to="/" className="glass-btn create-league-small-btn">
-                Volver a la mesa
-              </Link>
             </header>
             <NewMatch key={league.id} board={board} league={league} />
           </>
@@ -354,15 +351,12 @@ function SheetView({
 
   return (
     <>
-      <GameHeader match={current}>
+      <GameHeader match={current} back>
         {current.tournamentRound && (
           <Link to={`/torneo?n=${current.nightId}`} className="glass-btn create-league-small-btn">
             Torneo
           </Link>
         )}
-        <Link to="/" className="glass-btn create-league-small-btn">
-          Mesa
-        </Link>
       </GameHeader>
       {regrouping && (
         <Regroup
@@ -380,7 +374,10 @@ function SheetView({
         />
       )}
       {/* Detrás de «Cambiar equipos» sigue montada: cancelar no pierde lo escrito. Con lados nuevos, empieza otra. */}
-      <section className="paper-panel album-sheet poker-panel" hidden={regrouping}>
+      <section
+        className="paper-panel album-sheet poker-panel board-sheet-panel"
+        hidden={regrouping}
+      >
         <MatchSheet
           key={sidesKey}
           match={current}

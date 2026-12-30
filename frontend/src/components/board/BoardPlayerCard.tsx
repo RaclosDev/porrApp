@@ -8,7 +8,9 @@ import {
   type BoardLeague,
 } from '../../services/endpoints/board';
 import { queryKeys } from '../../services/queryKeys';
+import GameArt from './GameArt';
 import { pointsLabel, standingRanks } from './boardFormat';
+import { PALETTE } from './gameLook';
 import '../../styles/poker.css';
 import './boardExtras.css';
 
@@ -91,22 +93,15 @@ function BoardPlayerCard({
   const victim = [...(data?.rivals ?? [])]
     .filter((rival) => rival.ahead > rival.behind)
     .sort((a, b) => b.ahead - a.ahead)[0];
+  // Tres cifras en grande; las demás, en la lista de abajo.
   const stats = data
     ? [
-        {
-          label: season === undefined || season === data.leaguePoints ? 'Puntos' : 'En total',
-          value: String(data.leaguePoints),
-        },
-        { label: 'Partidas', value: String(data.played) },
+        { label: 'Puntos', value: String(season ?? data.leaguePoints) },
         { label: 'Victorias', value: String(data.wins) },
         { label: 'Gana', value: percent.format(data.played ? data.wins / data.played : 0) },
-        {
-          label: 'Racha',
-          value: data.streak > 0 ? inARow(data.streak) : 'Sin racha',
-        },
-        { label: 'Mejor racha', value: data.bestStreak > 0 ? inARow(data.bestStreak) : '–' },
       ]
     : [];
+  const color = PALETTE[playerId % PALETTE.length];
   const recent = (data?.recent ?? [])
     .flatMap((match) => {
       const side = match.sides.find((item) => item.playerIds.includes(playerId));
@@ -119,16 +114,12 @@ function BoardPlayerCard({
       label={`Perfil de ${name}`}
       name={name}
       rank={rank}
-      avatar={<RosterAvatar playerId={playerId} name={name} size={112} photoOnly />}
-      stats={data && data.played > 0 ? stats : undefined}
-      summary={
-        data && (
-          <p className="marker-ink player-card-summary">
-            {rank !== null ? `${rank}.º de la liga · ` : ''}
-            {pointsLabel(season ?? data.leaguePoints)}
-          </p>
-        )
+      avatar={
+        <span className="board-card-face" style={{ backgroundColor: color }}>
+          <RosterAvatar playerId={playerId} name={name} size={112} photoOnly />
+        </span>
       }
+      stats={data && data.played > 0 ? stats : undefined}
       beforeStats={
         inGame &&
         inGame.played > 0 && (
@@ -140,12 +131,14 @@ function BoardPlayerCard({
         )
       }
       afterStats={
-        (best || nemesis || victim) && (
+        data && (
           <ul className="board-card-facts">
             {best && (
               <li>
                 <span>Su juego</span>
-                <strong>{best.name}</strong>
+                <strong className="board-card-game">
+                  <GameArt name={best.name} size={28} /> {best.name}
+                </strong>
                 <small>
                   {best.wins} de {best.played} ganadas
                 </small>
@@ -181,6 +174,21 @@ function BoardPlayerCard({
                 <small>
                   le gana {victim.ahead} de {victim.together}
                 </small>
+              </li>
+            )}
+            <li>
+              <span>Racha</span>
+              <strong>{data.streak > 0 ? inARow(data.streak) : 'Sin racha'}</strong>
+              <small>{data.bestStreak > 0 ? `la mejor, ${data.bestStreak}` : ''}</small>
+            </li>
+            <li>
+              <span>Partidas</span>
+              <strong>{data.played}</strong>
+            </li>
+            {season !== undefined && season !== data.leaguePoints && (
+              <li>
+                <span>En total</span>
+                <strong>{pointsLabel(data.leaguePoints)}</strong>
               </li>
             )}
           </ul>

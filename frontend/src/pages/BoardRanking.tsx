@@ -17,7 +17,7 @@ import { queryKeys } from '../services/queryKeys';
 const ALL_GAMES = '';
 
 const MODES: { value: RankingMode; label: string }[] = [
-  { value: 'TOTAL', label: 'Por puntos' },
+  { value: 'TOTAL', label: 'Puntos' },
   { value: 'AVERAGE', label: 'Media por partida' },
   { value: 'BEST', label: 'Mejores 5 noches' },
 ];
@@ -83,7 +83,7 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
                   label="Juego"
                   value={gameId === null ? ALL_GAMES : String(gameId)}
                   onChange={(next) => setGame(next === ALL_GAMES ? null : next)}
-                  items={[{ value: ALL_GAMES, label: 'Todos los juegos' }, ...options]}
+                  items={[{ value: ALL_GAMES, label: 'Todos' }, ...options]}
                 />
               )}
               <SelectMenu
@@ -96,6 +96,15 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
                   { value: 'all', label: 'Siempre' },
                 ]}
               />
+              {data.rows.length > 0 && (
+                <SelectMenu
+                  className="glass-input"
+                  label="Orden del ranking"
+                  value={mode}
+                  onChange={setMode}
+                  items={MODES}
+                />
+              )}
             </div>
           </div>
           {data.rows.length === 0 ? (
@@ -108,89 +117,79 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
             </EmptyState>
           ) : (
             <>
-              <p className="poker-note">
-                {matches} {matches === 1 ? 'partida terminada' : 'partidas terminadas'} ·{' '}
-                {data.rows.length} {data.rows.length === 1 ? 'jugador' : 'jugadores'}
-              </p>
-              <div className="board-ranking-order">
-                <SelectMenu
-                  className="glass-input"
-                  label="Orden del ranking"
-                  value={mode}
-                  onChange={setMode}
-                  items={MODES}
+              <div className="board-ranking-body">
+                <RosterPodium
+                  label={game ? `Podio de ${game.name}` : 'Podio de la liga por puntos'}
+                  places={podiumSteps(data.rows, data.mode).map(({ place, tied, tied: [row] }) => ({
+                    playerId: row.playerId,
+                    place,
+                    tied,
+                    name: row.name,
+                    value: byAverage
+                      ? `${decimal.format(row.average)} de media · ${row.played} ${row.played === 1 ? 'partida' : 'partidas'}`
+                      : `${pointsLabel(row.leaguePoints)} · ${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`,
+                  }))}
                 />
-              </div>
-              <RosterPodium
-                label={game ? `Podio de ${game.name}` : 'Podio de la liga por puntos'}
-                places={podiumSteps(data.rows, data.mode).map(({ place, tied, tied: [row] }) => ({
-                  playerId: row.playerId,
-                  place,
-                  tied,
-                  name: row.name,
-                  value: byAverage
-                    ? `${decimal.format(row.average)} de media · ${row.played} ${row.played === 1 ? 'partida' : 'partidas'}`
-                    : `${pointsLabel(row.leaguePoints)} · ${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`,
-                }))}
-              />
-              <div className="poker-table-scroll">
-                <table className="poker-table board-ranking-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Jugador</th>
-                      <th scope="col">{byAverage ? 'Media' : 'Puntos'}</th>
-                      <th scope="col" className="is-extra">
-                        Partidas
-                      </th>
-                      <th scope="col">Victorias</th>
-                    </tr>
-                  </thead>
-                  <tbody ref={bodyRef}>
-                    {data.rows.map((row, index) => (
-                      <tr
-                        key={row.playerId}
-                        data-flip-key={row.playerId}
-                        className={row.qualified ? undefined : 'is-out'}
-                      >
-                        <th scope="row">
-                          <span className="poker-player">
-                            {row.qualified ? (
-                              <PlaceBadge place={ranks[index]} />
-                            ) : (
-                              <span className="board-no-place" aria-label="Sin puesto todavía">
-                                –
-                              </span>
-                            )}
-                            <RosterAvatar
-                              playerId={row.playerId}
-                              name={row.name}
-                              size={28}
-                              zoomable
-                              named
-                            />
-                            <RosterName
-                              playerId={row.playerId}
-                              name={row.name}
-                              className="poker-stats-name"
-                            />
-                          </span>
+                <div className="poker-table-scroll">
+                  <table className="poker-table board-ranking-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Jugador</th>
+                        <th scope="col">{byAverage ? 'Media' : 'Puntos'}</th>
+                        <th scope="col" className="is-extra">
+                          Partidas
                         </th>
-                        <td className="poker-strong">
-                          {byAverage ? decimal.format(row.average) : row.leaguePoints}
-                        </td>
-                        <td className="is-extra">{row.played}</td>
-                        <td>{row.wins}</td>
+                        <th scope="col">Victorias</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody ref={bodyRef}>
+                      {data.rows.map((row, index) => (
+                        <tr
+                          key={row.playerId}
+                          data-flip-key={row.playerId}
+                          className={row.qualified ? undefined : 'is-out'}
+                        >
+                          <th scope="row">
+                            <span className="poker-player">
+                              {row.qualified ? (
+                                <PlaceBadge place={ranks[index]} />
+                              ) : (
+                                <span className="board-no-place" aria-label="Sin puesto todavía">
+                                  –
+                                </span>
+                              )}
+                              <RosterAvatar
+                                playerId={row.playerId}
+                                name={row.name}
+                                size={28}
+                                zoomable
+                                named
+                              />
+                              <RosterName
+                                playerId={row.playerId}
+                                name={row.name}
+                                className="poker-stats-name"
+                              />
+                            </span>
+                          </th>
+                          <td className="poker-strong">
+                            {byAverage ? decimal.format(row.average) : row.leaguePoints}
+                          </td>
+                          <td className="is-extra">{row.played}</td>
+                          <td>{row.wins}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
               <p className="poker-note">
+                {matches} {matches === 1 ? 'partida' : 'partidas'} ·{' '}
                 {data.mode === 'AVERAGE'
-                  ? `Puesto a partir de ${data.minPlayed} ${data.minPlayed === 1 ? 'partida' : 'partidas'}.`
+                  ? `puesto a partir de ${data.minPlayed} ${data.minPlayed === 1 ? 'partida' : 'partidas'}.`
                   : data.mode === 'BEST'
-                    ? 'Cuentan las 5 mejores noches de cada uno.'
-                    : 'A igualdad de puntos, más victorias.'}
+                    ? 'cuentan las 5 mejores noches de cada uno.'
+                    : 'a igualdad de puntos, más victorias.'}
               </p>
             </>
           )}

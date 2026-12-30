@@ -142,7 +142,7 @@ export default function PointsInput(props: EntryInputProps) {
   if (draft.hidden) return null;
   return (
     <section className="board-input" aria-label="Apuntar">
-      <p className="field-label">
+      <p className="board-round-title">
         {editing && (!closed || onDone)
           ? correctionTitle(match, editing)
           : mode === 'CHIPS'

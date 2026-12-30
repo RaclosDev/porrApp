@@ -347,7 +347,7 @@ describe('hoja de una partida', () => {
     );
     // Los contadores no puntúan: van plegados.
     expect(screen.queryByRole('button', { name: 'Sumar Chinchón a Ana' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '+ Chinchón' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chinchón' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sumar Chinchón a Ana' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sumar Chinchón a Ana' }));
     fireEvent.click(screen.getByRole('button', { name: 'Quitar Chinchón a Ana' }));

@@ -104,6 +104,11 @@
     min-width: 0;
   }
 
+  /* Dos caras seguidas no se tocan, tampoco en escritorio. */
+  .board-home .board-night-points {
+    row-gap: 0.5rem !important;
+  }
+
   /* Entre una columna y la siguiente, aire: el Inicio quita los huecos de sus listas en escritorio. */
   @media (min-width: 721px) {
     .board-night-points {

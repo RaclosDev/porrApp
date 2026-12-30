@@ -1,3 +1,4 @@
+import { Minus, Plus } from 'lucide-react';
 import type { BoardMatch } from '../../../services/endpoints/board';
 import { roundFieldsOf, type useCounters } from './entryValues';
 
@@ -15,7 +16,8 @@ export function CountersToggle({
   if (fields.length === 0) return null;
   return (
     <button type="button" className="board-extras-toggle" aria-expanded={open} onClick={onToggle}>
-      {open ? '−' : '+'} {fields.map((field) => field.label).join(', ')}
+      {open ? <Minus size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+      {fields.map((field) => field.label).join(', ')}
     </button>
   );
 }

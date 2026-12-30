@@ -50,7 +50,7 @@ const COLORS = {
   sand: '#e3cb98',
 } as const;
 
-const PALETTE = Object.values(COLORS);
+export const PALETTE = Object.values(COLORS);
 const SPARE: GameDrawing[] = ['die', 'meeple', 'cards'];
 
 /** Por nombre, sin acentos: vale para los del catálogo, los propios y los que ya tenía la liga. */

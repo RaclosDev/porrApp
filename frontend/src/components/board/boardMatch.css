@@ -158,22 +158,22 @@
   }
 
   /* La Liga: cada juego con su dibujo a la izquierda. */
-  .board-settings [aria-labelledby='board-games-title'] .board-player-list li {
+  .board-settings [aria-labelledby='board-games-title'] .board-player-list > li {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 0.75rem;
     align-items: center;
   }
 
-  .board-settings .board-player-list li > .board-art {
+  .board-settings .board-player-list > li > .board-art {
     grid-row: span 2;
   }
 
-  .board-settings .board-player-list li > .board-art + .create-league-link {
+  .board-settings .board-player-list > li > .board-art + .create-league-link {
     min-height: 0;
     align-self: end;
   }
 
-  .board-settings .board-player-list li > .board-art ~ .board-chip-sub {
+  .board-settings .board-player-list > li > .board-art ~ .board-chip-sub {
     align-self: start;
   }
 
@@ -417,5 +417,705 @@
     justify-content: center;
     min-height: 44px;
     margin: 0;
+  }
+}
+
+/* ---- Pasada de diseño: catálogo, editor, Liga, torneo, cromo y escritorio ---- */
+@layer games {
+  .board-back {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -0.6rem;
+    margin-right: -0.4rem;
+    color: var(--text-main);
+    border-radius: 50%;
+  }
+
+  .board .poker-panel > h2 + *,
+  .board .poker-panel > h2 {
+    margin-top: 0;
+  }
+
+  .board .poker-panel > h2 {
+    margin-bottom: 0.75rem;
+  }
+
+  /* La foto y las letras, a la misma altura. */
+  :is(.board, .board-home) button.sheet-person-photo {
+    display: block;
+    line-height: 0;
+  }
+
+  /* La mesa: tapete azul noche, y el del juego cuando hay uno en marcha. */
+  .board-home .poker-felt.board-table-card {
+    --cloth: #2b3a67;
+    --wall: #f0dfb4;
+    --wood: #b06a35;
+  }
+
+  .board-table-card .board-scene {
+    width: min(15rem, 56vw);
+  }
+
+  .board-tournament-row {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .board-tournament-row > span:nth-child(2) {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .board-tournament-row strong {
+    font-family: 'Anton', 'Arial Narrow', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 400;
+    text-transform: uppercase;
+  }
+
+  .board-tournament-row small {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+  }
+
+  /* Quedada: hoja de calendario. */
+  .board-night-head {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .board-night-head h2 {
+    margin: 0;
+    line-height: 1.1;
+  }
+
+  .board-night-head p {
+    margin: 0.1rem 0 0;
+  }
+
+  .board-date {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-rows: auto 1fr;
+    width: 52px;
+    overflow: hidden;
+    color: #111;
+    text-align: center;
+    background: #fff;
+    border: 2px solid #111;
+    border-radius: 0.6rem;
+  }
+
+  .board-date small {
+    padding: 0.1rem 0;
+    color: #fff;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    background: #c03a2b;
+  }
+
+  .board-date strong {
+    font-family: 'Anton', 'Arial Narrow', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 400;
+    line-height: 1.35;
+  }
+
+  .board-night-label {
+    display: grid;
+    flex: 1;
+  }
+
+  .board-night-label > span {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+  }
+
+  /* En juego: dibujo a la izquierda y el marcador al lado. */
+  .board-live {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.75rem;
+    align-items: center;
+  }
+
+  .board-live .board-scoreline {
+    grid-column: 1 / -1;
+  }
+
+  .board-duel-score.is-live {
+    padding: 0.2rem 0.6rem;
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: rgb(var(--ink-rgb) / 0.08);
+    border-radius: 99px;
+  }
+
+  /* Catálogo: pestañas que se deslizan y fichas con dibujo. */
+  .board-search > .field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .board-category-tabs {
+    display: flex;
+    gap: 0.4rem;
+    margin-inline: -1rem;
+    padding: 0.2rem 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .board-category-tabs > .board-chip {
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  ul.board-game-tiles {
+    padding: 0;
+    list-style: none;
+  }
+
+  ul.board-game-tiles .board-game-tile {
+    width: 100%;
+  }
+
+  .board-picker-actions > .glass-btn:first-child {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .board .board-template {
+    padding: 0.5rem 0;
+    background: none;
+    border: 0;
+  }
+
+  .board-template-list li + li {
+    border-top: 1px solid var(--border-color);
+  }
+
+  .board .board-template-tweak {
+    min-width: 44px;
+    color: var(--text-muted);
+    border: 0;
+  }
+
+  /* Editor: la manera de apuntar elegida, y las demás al pedirlas. */
+  .board-form-choice > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 60px;
+    padding: 0.6rem 0.8rem;
+    list-style: none;
+    border: 1px solid rgb(var(--ink-rgb) / 0.45);
+    border-radius: 0.6rem;
+    cursor: pointer;
+  }
+
+  .board-form-choice > summary::-webkit-details-marker,
+  .board-extra-data > summary::-webkit-details-marker,
+  .board-more > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .board-form-choice > summary > span:first-child {
+    display: grid;
+    gap: 0.1rem;
+  }
+
+  .board-form-change {
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .board-form-choice .board-sheet-options {
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    margin-top: 0.5rem;
+  }
+
+  .board-form-choice .board-sheet-option {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+  }
+
+  .board-form-choice .board-sheet-option input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .board-form-choice .board-sheet-option:has(input:focus-visible) {
+    outline: 2px solid var(--text-main);
+    outline-offset: 2px;
+  }
+
+  .board-form-choice .board-sheet-option.is-on {
+    background: rgb(212 168 44 / 0.16);
+    border-color: var(--felt-gold);
+  }
+
+  .board-form-choice .board-sheet-option .board-sheet-hint {
+    display: none;
+  }
+
+  /* Reglas del juego como una lista de ajustes: nombre a la izquierda y valor a la derecha. */
+  .board-editor > .board-grid-2,
+  .board-editor > .board-fieldset .board-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .board-editor .board-grid-2 > .field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 0.2rem 0.75rem;
+    align-items: center;
+    margin: 0;
+  }
+
+  .board-editor .board-grid-2 > .field > :nth-child(n + 3) {
+    grid-column: 1 / -1;
+  }
+
+  .board-editor .board-grid-2 > .field > .field-label {
+    margin: 0;
+  }
+
+  .board-editor .board-grid-2 .glass-input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .board-extra-data > summary,
+  .board-fields > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    font-weight: 700;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .board-extra-data > summary::after,
+  .board-fields > summary::after {
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.3rem;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    content: '';
+  }
+
+  .board-extra-data[open] > summary::after,
+  .board-fields[open] > summary::after {
+    transform: rotate(225deg);
+  }
+
+  .board-check input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--text-main);
+  }
+
+  /* Sin marcar, un hueco con borde: la casilla del navegador sale rellena en oscuro y parece apagada. */
+  .board-check input:not(:checked) {
+    appearance: none;
+    background: transparent;
+    border: 2px solid var(--text-muted);
+    border-radius: 4px;
+  }
+
+  /* Liga: filas iguales para jugadores, juegos y quedadas. */
+  .board-settings .board-player-list {
+    gap: 0;
+    margin: 0;
+  }
+
+  .board-settings .board-player-list > li,
+  .board-settings [aria-labelledby='board-games-title'] .board-player-list > li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 0.75rem;
+    align-items: center;
+    justify-items: stretch;
+    min-height: 60px;
+    padding: 0.55rem 0;
+  }
+
+  .board-settings .board-player-list > li + li {
+    border-top: 1px solid var(--border-color);
+  }
+
+  .board-settings .board-player-list > li > :first-child {
+    grid-row: 1 / span 2;
+  }
+
+  .board-settings .board-player-list > li > :is(.create-league-link, strong) {
+    display: flex;
+    grid-column: 2 / -1;
+    align-items: center;
+    align-self: end;
+    justify-content: space-between;
+    min-height: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  /* Toda la fila abre el editor, no solo el nombre. */
+  .board-settings .board-player-list > li {
+    position: relative;
+  }
+
+  .board-settings .board-player-list > li > .create-league-link::after {
+    position: absolute;
+    inset: 0;
+    height: 60px;
+    content: '';
+  }
+
+  .board-settings .board-player-list > li > :is(.sheet-person-photo, .glass-btn, .board-edit) {
+    z-index: 1;
+  }
+
+  .board-settings .board-player-list > li > .create-league-link svg {
+    color: var(--text-muted);
+    transform: translateY(0.6rem);
+  }
+
+  .board-settings .board-player-list > li > .board-chip-sub {
+    grid-column: 2;
+    align-self: start;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .board-settings .board-player-list > li > .glass-btn {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
+  .board-settings .board-player-list > li > .board-night-label {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .board-settings .board-player-list > li > .board-edit {
+    grid-column: 1 / -1;
+    margin-top: 0.6rem;
+  }
+
+  .board-add-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    width: 100%;
+    min-height: 52px;
+    margin-top: 0.6rem;
+    color: var(--text-main);
+    font-size: 1rem;
+    font-weight: 700;
+    background: none;
+    border: 2px dashed rgb(var(--ink-rgb) / 0.3);
+    border-radius: 0.75rem;
+    cursor: pointer;
+  }
+
+  .board-edit .danger-btn,
+  .board-quiet-danger {
+    display: block;
+    min-height: 44px;
+    margin: 1rem auto 0;
+    color: var(--miss);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    font-family: inherit;
+    text-transform: none;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .board-settings form.board-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+
+  .board-settings form.board-grid-2 > button {
+    grid-column: 1 / -1;
+    justify-content: center;
+    min-height: 48px;
+  }
+
+  .board-settings .poker-panel > button.glass-btn {
+    justify-content: center;
+    width: 100%;
+    min-height: 48px;
+  }
+
+  .board-settings form.board-grid-2 .field-label {
+    line-height: 1.4;
+  }
+
+  /* Hoja */
+  .board-round-title {
+    margin: 0;
+    font-family: 'Anton', 'Arial Narrow', sans-serif;
+    font-size: 1.375rem;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+
+  .board-sheet .board-sheet-head {
+    margin: 0 0 0.3rem;
+  }
+
+  .board .board-extras-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0 0.8rem;
+    color: var(--text-main);
+    background: rgb(var(--ink-rgb) / 0.06);
+    border-radius: 99px;
+  }
+
+  .board-watch {
+    padding-inline: 0;
+  }
+
+  .board-watch-cta {
+    justify-content: center;
+    width: 100%;
+    min-height: 52px;
+  }
+
+  /* Ranking */
+  .board-ranking .board-ranking-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+    gap: 0.4rem;
+  }
+
+  /* Cromo: cabecera con rayos del color del jugador. */
+  .board-card-face {
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    width: 100%;
+    padding: 1.2rem 0;
+    background-image: repeating-conic-gradient(
+      from 0deg at 50% 50%,
+      rgb(255 255 255 / 0.3) 0deg 10deg,
+      transparent 10deg 20deg
+    );
+    border: 3px solid #111;
+    border-radius: 0.75rem;
+  }
+
+  .player-card:has(.board-card-face) .sticker-rank {
+    z-index: 1;
+    top: 2.6rem;
+    left: 2.1rem;
+    color: #111;
+  }
+
+  .player-card:has(.board-card-face) .player-card-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .player-card:has(.board-card-face) .player-card-stats > div {
+    text-align: center;
+    background: none;
+    border: 0;
+  }
+
+  .player-card:has(.board-card-face) .player-card-stats dd {
+    font-family: 'Anton', 'Arial Narrow', sans-serif;
+    font-size: 2rem;
+    font-weight: 400;
+    line-height: 1.1;
+  }
+
+  .board-card-game {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  /* Escritorio: dos columnas en vez de filas de lado a lado. */
+  @media (min-width: 960px) {
+    .board-settings {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+
+    .board-play:has(> .board-sheet-panel) {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: 0.85rem;
+      align-items: start;
+    }
+
+    .board-play:has(> .board-sheet-panel) > .board-game-head {
+      grid-column: 1 / -1;
+      margin-bottom: 0;
+    }
+
+    /* Sin nada que poner al lado, una columna centrada, con su cabecera encima. */
+    .board-play:has(> .board-new),
+    .board-play:has(> .board-sheet-panel:last-child) {
+      display: block;
+      max-width: 44rem;
+      margin-inline: auto;
+    }
+
+    .board-play:has(> .board-sheet-panel:last-child) > .board-game-head {
+      margin-bottom: 0.85rem;
+    }
+
+    .board-ranking-body {
+      display: grid;
+      grid-template-columns: 24rem minmax(0, 1fr);
+      gap: 2rem;
+      align-items: center;
+      margin-top: 1.5rem;
+    }
+
+    .board-ranking-body .poker-podium .sticker {
+      min-width: 7.5rem;
+    }
+
+    .board-ranking-body .poker-podium-value > span {
+      white-space: nowrap;
+    }
+
+    /* Torneo: la ronda a la izquierda y la clasificación a la derecha. */
+    .board-cup {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: 0.85rem;
+      align-items: start;
+    }
+
+    .board-cup > .board-game-head,
+    .board-cup > .board-quiet-danger {
+      grid-column: 1 / -1;
+      margin-bottom: 0;
+    }
+
+    .board-cup > .poker-panel {
+      margin: 0;
+    }
+  }
+}
+
+@layer games {
+  @media (min-width: 960px) {
+    .board-history {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.85rem;
+      align-items: start;
+    }
+
+    .board-history > :not(.poker-panel) {
+      grid-column: 1 / -1;
+    }
+
+    .board-history > .poker-panel {
+      margin: 0;
+    }
+  }
+}
+
+@layer games {
+  .board-duel-score.is-vs {
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .board-category-tabs {
+    padding-right: 2.75rem;
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  }
+
+  .board-editor .board-fieldset > .field-label {
+    margin-bottom: 0.4rem;
+  }
+
+  .board-editor-title {
+    margin: 1.25rem 0 0.5rem;
+    padding: 0;
+    font-family: 'Anton', 'Arial Narrow', sans-serif;
+    font-size: 1.125rem;
+    text-transform: uppercase;
+  }
+
+  .board-editor-actions {
+    flex-wrap: nowrap;
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border-color);
+  }
+
+  .board-editor-actions > .primary-btn {
+    flex: 1;
+    justify-content: center;
+    min-height: 48px;
+  }
+
+  /* Solo el botón de quitar da el alto: sin relleno vertical la etiqueta mide 44 px. */
+  .board-chip-list > .board-chip {
+    flex-shrink: 1;
+    max-width: 100%;
+    min-height: 44px;
+    padding-block: 0;
+    border-width: 1px;
+  }
+
+  .board-chip-list .board-chip-sub {
+    white-space: nowrap;
+  }
+
+  .board-chip-list .board-chip-x {
+    flex-shrink: 0;
+    min-height: 42px;
+  }
+
+  .board-settings .board-player-list > li > .create-league-link:hover {
+    background: none;
+  }
+
+  .player-card.sticker:has(.board-card-face) {
+    padding-top: 1.125rem;
+  }
+
+  .player-card:has(.board-card-face) .sticker-rank {
+    top: 1.625rem;
   }
 }

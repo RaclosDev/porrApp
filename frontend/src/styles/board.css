@@ -123,8 +123,9 @@
   }
 
   .board-chip-x {
-    min-width: 28px;
-    min-height: 28px;
+    min-width: 44px;
+    min-height: 44px;
+    margin-right: -14px;
     font-size: 1.125rem;
     background: none;
     border: 0;
@@ -139,7 +140,7 @@
     list-style: none;
   }
 
-  .board-player-list li {
+  .board-player-list > li {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -148,7 +149,7 @@
   }
 
   /* Fila que se está borrando: atenuada hasta que contesta el servidor. */
-  .board-player-list li.is-removing {
+  .board-player-list > li.is-removing {
     opacity: 0.55;
     pointer-events: none;
   }
@@ -1082,7 +1083,7 @@
     margin: 0;
   }
 
-  .board-settings .board-player-list li {
+  .board-settings .board-player-list > li {
     gap: 0.6rem;
   }
 
@@ -1151,7 +1152,7 @@
     min-width: 0;
   }
 
-  .board-settings [aria-labelledby='board-games-title'] .board-player-list li {
+  .board-settings [aria-labelledby='board-games-title'] .board-player-list > li {
     display: grid;
     gap: 0.1rem;
     justify-items: start;
