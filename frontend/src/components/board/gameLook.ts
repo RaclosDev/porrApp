@@ -1,3 +1,5 @@
+import { COLORS, MARKS, type Stroke } from './gameMarks';
+
 /** Dibujos de los juegos: propios, no los de cada marca. */
 export type GameDrawing =
   | 'hexes'
@@ -36,19 +38,9 @@ export type GameDrawing =
 export interface GameLook {
   drawing: GameDrawing;
   color: string;
+  /** Su dibujo propio, si lo tiene: sustituye al de su familia. */
+  mark?: Stroke[];
 }
-
-const COLORS = {
-  gold: '#f2b93b',
-  orange: '#f28a4b',
-  red: '#f07a6a',
-  pink: '#f19bbd',
-  violet: '#b3a1f0',
-  blue: '#84b4f5',
-  teal: '#62c8bd',
-  green: '#7cc67f',
-  sand: '#e3cb98',
-} as const;
 
 export const PALETTE = Object.values(COLORS);
 const SPARE: GameDrawing[] = ['die', 'meeple', 'cards'];
@@ -116,7 +108,9 @@ const plain = (name: string) =>
 /** Color y dibujo de un juego. Uno desconocido tiene siempre los mismos, sacados de su nombre. */
 export function gameLook(name: string): GameLook {
   const text = plain(name);
+  const own = MARKS.find(([words]) => words.test(text));
   const known = LOOKS.find(([words]) => words.test(text));
+  if (own) return { drawing: known?.[1] ?? 'die', color: COLORS[own[1]], mark: own[2] };
   if (known) return { drawing: known[1], color: COLORS[known[2]] };
   let hash = 0;
   for (const letter of text) hash = (hash * 31 + letter.charCodeAt(0)) >>> 0;

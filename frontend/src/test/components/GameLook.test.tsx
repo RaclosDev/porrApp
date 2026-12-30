@@ -11,6 +11,16 @@ describe('dibujo de cada juego', () => {
     expect(gameLook('Musical').drawing).not.toBe('spanishCard');
   });
 
+  it('cada juego conocido tiene el suyo, no el de su familia', () => {
+    const names = ['Mus', 'Tute', 'Brisca', 'Escoba', 'Uno', 'Magic: The Gathering', 'Monopoly'];
+    const marks = names.map((name) => gameLook(name).mark);
+    expect(marks.every(Boolean)).toBe(true);
+    expect(new Set(marks).size).toBe(names.length);
+    // «Gin Rummy» no es «Rummy», ni «Kill Team» cualquier Warhammer.
+    expect(gameLook('Gin Rummy').mark).not.toBe(gameLook('Rummy').mark);
+    expect(gameLook('Warhammer: Kill Team').mark).toBe(gameLook('Kill Team').mark);
+  });
+
   it('uno desconocido tiene siempre el mismo', () => {
     expect(gameLook('El juego de Pepe')).toEqual(gameLook('el juego de pepe'));
   });
