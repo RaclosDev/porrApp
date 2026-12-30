@@ -1,6 +1,25 @@
 import type { BoardMatch } from '../../../services/endpoints/board';
 import { roundFieldsOf, type useCounters } from './entryValues';
 
+/** Los contadores (chinchones, órdagos…) no puntúan: van plegados salvo que ya haya alguno. */
+export function CountersToggle({
+  match,
+  open,
+  onToggle,
+}: {
+  match: BoardMatch;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const fields = roundFieldsOf(match);
+  if (fields.length === 0) return null;
+  return (
+    <button type="button" className="board-extras-toggle" aria-expanded={open} onClick={onToggle}>
+      {open ? '−' : '+'} {fields.map((field) => field.label).join(', ')}
+    </button>
+  );
+}
+
 interface Props {
   match: BoardMatch;
   sideId: number;

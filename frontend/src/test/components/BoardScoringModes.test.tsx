@@ -302,7 +302,7 @@ describe('maneras nuevas de apuntar una partida', () => {
     );
     const result = screen.getByRole('region', { name: 'Resultado' });
     expect(result).toHaveTextContent('+30 puntos');
-    expect(result).toHaveTextContent('-30 puntos');
+    expect(within(result).getAllByRole('listitem')[1]).toHaveTextContent('-30');
     expect(result).not.toHaveTextContent('+-30');
   });
 
@@ -341,7 +341,7 @@ describe('maneras nuevas de apuntar una partida', () => {
     expect(screen.getByRole('button', { name: 'Guardar resultado' })).toBeEnabled();
   });
 
-  it('tiempo terminado: el podio y el apunte enseñan el tiempo', () => {
+  it('tiempo terminado: la lista enseña el tiempo de cada uno', () => {
     const base = match('FINAL', { mode: 'TIME', direction: 'LOW' });
     base.entries[0].values = [
       { sideId: 701, points: 125, won: false, extras: null },
@@ -349,9 +349,11 @@ describe('maneras nuevas de apuntar una partida', () => {
       { sideId: 703, points: 59, won: false, extras: null },
     ];
     base.state.sides[0].total = 125;
+    base.state.sides[1].total = 3660;
     render(<MatchSheet match={finished(base)} names={names} />);
-    expect(screen.getByRole('list', { name: 'Podio de la partida' })).toHaveTextContent('2:05');
-    expect(within(screen.getByRole('table')).getAllByRole('row')[1]).toHaveTextContent('1:01:00');
+    const list = screen.getByRole('list', { name: 'Cómo ha quedado la partida' });
+    expect(list).toHaveTextContent('2:05');
+    expect(list).toHaveTextContent('1:01:00');
   });
 
   it('puntos de liga a mano: se reparten al terminar', () => {
@@ -710,9 +712,9 @@ describe('lo que pidieron quienes la probaron', () => {
     render(<MatchSheet match={finished(base)} names={names} />);
     const rows = within(screen.getByRole('table')).getAllByRole('row');
     expect(rows.at(-1)).toHaveTextContent('Total0510');
-    const podium = screen.getByRole('list', { name: 'Podio de la partida' });
-    expect(podium).toHaveTextContent('+3 puntos');
-    expect(podium).not.toHaveTextContent('+0 puntos');
+    const result = screen.getByRole('region', { name: 'Resultado' });
+    expect(result).toHaveTextContent('+3 puntos');
+    expect(result).not.toHaveTextContent('+0');
   });
 
   it('en los dardos avisa de que pasarse de cero no resta', () => {

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchCatalog, type BoardTemplate, type GameDraft } from '../../services/endpoints/board';
 import { queryKeys } from '../../services/queryKeys';
+import GameArt from './GameArt';
 import GameEditor from './GameEditor';
 import { focusOnMount } from './radioKeys';
 import { rulesSummary } from './boardFormat';
@@ -115,8 +116,13 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
         disabled={busy}
         onClick={() => onPick({ templateKey: template.key })}
       >
-        <span className="board-template-name">{template.name}</span>
-        <span className="board-template-rules">{rulesSummary(template.sheet, template.rules)}</span>
+        <GameArt name={template.name} size={40} />
+        <span>
+          <span className="board-template-name">{template.name}</span>
+          <span className="board-template-rules">
+            {rulesSummary(template.sheet, template.rules)}
+          </span>
+        </span>
       </button>
       <button
         type="button"

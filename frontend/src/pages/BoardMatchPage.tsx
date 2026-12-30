@@ -5,6 +5,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PaperLoading from '../components/PaperLoading';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
+import GameHeader from '../components/board/GameHeader';
+import LeagueAfter from '../components/board/LeagueAfter';
 import MatchSheet from '../components/board/MatchSheet';
 import { keptForms } from '../components/board/sheet/keptForms';
 import type { SheetActions } from '../components/board/sheet/sheetTypes';
@@ -352,26 +354,16 @@ function SheetView({
 
   return (
     <>
-      <header className="create-league-header tracker-head">
-        <div>
-          <h1 className="m-0 poster-title text-[1.75rem] text-[var(--text-main)]">
-            {current.gameName}
-          </h1>
-          <p className="create-league-progress">
-            {current.status === 'PLAYING' ? 'En juego' : 'Terminada'} · {league.name}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {current.tournamentRound && (
-            <Link to={`/torneo?n=${current.nightId}`} className="glass-btn create-league-small-btn">
-              Torneo
-            </Link>
-          )}
-          <Link to="/" className="glass-btn create-league-small-btn">
-            Mesa
+      <GameHeader match={current}>
+        {current.tournamentRound && (
+          <Link to={`/torneo?n=${current.nightId}`} className="glass-btn create-league-small-btn">
+            Torneo
           </Link>
-        </div>
-      </header>
+        )}
+        <Link to="/" className="glass-btn create-league-small-btn">
+          Mesa
+        </Link>
+      </GameHeader>
       {regrouping && (
         <Regroup
           match={current}
@@ -397,6 +389,7 @@ function SheetView({
           onUnsaved={onUnsaved}
         />
       </section>
+      {current.status === 'FINISHED' && <LeagueAfter leagueId={board.id} match={current} />}
     </>
   );
 }

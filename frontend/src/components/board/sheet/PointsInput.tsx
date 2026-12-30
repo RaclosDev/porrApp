@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
-import { correctionTitle, isSingleShot, shownTotal } from '../boardFormat';
+import { correctionTitle, isSingleShot } from '../boardFormat';
 import EntryButtons from './EntryButtons';
 import KeptDraft from './KeptDraft';
-import RoundCounters from './RoundCounters';
+import RoundCounters, { CountersToggle } from './RoundCounters';
 import SideFaces from './SideFaces';
+import SideStatus, { SideTotal } from './SideStatus';
 import { keptEntry, useEntryDraft } from './draft';
 import {
   confirmMissing,
@@ -50,6 +51,7 @@ export default function PointsInput(props: EntryInputProps) {
       ),
   );
   const counters = useCounters(match, editing, before?.counters);
+  const [extrasOpen, setExtrasOpen] = useState(counters.any);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const alive = match.sides.filter(
     (side) => !match.state.sides.find((s) => s.sideId === side.id)?.eliminated,
@@ -133,33 +135,13 @@ export default function PointsInput(props: EntryInputProps) {
     await save(setWinner ?? undefined);
   };
 
-  // Marcador a la vista del dedo: con el móvil en la mano, el de arriba se queda fuera de pantalla.
-  const miniScore =
-    !editing && match.entries.length > 0
-      ? match.sides
-          .map((side) => {
-            const own = match.state.sides.find((item) => item.sideId === side.id);
-            // Por juegos, lo que se lleva en este; los ganados van delante.
-            return `${label(side)} ${match.sheet === 'SETS' ? (own?.current ?? 0) : shownTotal(match.rules, own?.total ?? 0)}`;
-          })
-          .join(' · ')
-      : null;
-  const setsWon =
-    match.sheet === 'SETS' &&
-    match.sides
-      .map((side) => match.state.sides.find((item) => item.sideId === side.id)?.total ?? 0)
-      .join('–');
+  // Cómo va cada uno, en la misma fila donde se le apunta.
+  const scored = !editing && !isSingleShot(match.sheet, match.rules);
   const balance = match.sides.reduce((total, side) => total + (parsed(side.id) || 0), 0);
   const unbalanced = mode === 'CHIPS' && balance !== 0;
   if (draft.hidden) return null;
   return (
     <section className="board-input" aria-label="Apuntar">
-      {miniScore && (
-        <p className="board-mini-score" aria-label="Cómo va">
-          {setsWon && `Juegos ${setsWon} · `}
-          {miniScore}
-        </p>
-      )}
       <p className="field-label">
         {editing && (!closed || onDone)
           ? correctionTitle(match, editing)
@@ -175,15 +157,29 @@ export default function PointsInput(props: EntryInputProps) {
                     ? `Juego ${match.state.currentSet ?? 1}: puntos de esta mano`
                     : `Ronda ${late.next}`}
       </p>
-      <ul className="board-points-list">
+      <ul className={`board-points-list${scored ? ' is-scored' : ''}`}>
         {match.sides.map((side, index) => {
           const out = !alive.includes(side);
           return (
-            <li key={side.id} className={out ? 'is-out' : undefined}>
+            <li
+              key={side.id}
+              className={
+                [
+                  out && 'is-out',
+                  scored && match.state.leaderSideIds.includes(side.id) && 'is-leader',
+                ]
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
+            >
               <span className="board-points-name">
-                <SideFaces side={side} size={32} />
-                <span>{label(side)}</span>
+                <SideFaces side={side} size={36} />
+                <span>
+                  <span className="board-points-who">{label(side)}</span>
+                  {scored && <SideStatus match={match} side={side} />}
+                </span>
               </span>
+              {scored && <SideTotal match={match} side={side} label={label(side)} />}
               <span className="board-points-field">
                 <button
                   type="button"
@@ -243,17 +239,24 @@ export default function PointsInput(props: EntryInputProps) {
                   Gana el juego
                 </button>
               )}
-              <RoundCounters
-                match={match}
-                sideId={side.id}
-                sideName={label(side)}
-                counters={counters}
-                disabled={closed}
-              />
+              {extrasOpen && (
+                <RoundCounters
+                  match={match}
+                  sideId={side.id}
+                  sideName={label(side)}
+                  counters={counters}
+                  disabled={closed}
+                />
+              )}
             </li>
           );
         })}
       </ul>
+      <CountersToggle
+        match={match}
+        open={extrasOpen}
+        onToggle={() => setExtrasOpen((open) => !open)}
+      />
       {warned && wrong >= 0 && (
         <p className="poker-note board-unbalanced" role="alert">
           {notWhole(points[match.sides[wrong].id])}

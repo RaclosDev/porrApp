@@ -6,6 +6,7 @@ import PaperLoading from '../components/PaperLoading';
 import { Pencil } from 'lucide-react';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
+import GameArt from '../components/board/GameArt';
 import GameEditor, { UNSAVED_GAME } from '../components/board/GameEditor';
 import { RosterAvatar } from '../components/RosterFaces';
 import GamePicker from '../components/board/GamePicker';
@@ -367,6 +368,7 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
             className={removing === item.id ? 'is-removing' : undefined}
             aria-busy={removing === item.id || undefined}
           >
+            <GameArt name={item.name} />
             <button
               type="button"
               className="create-league-link"

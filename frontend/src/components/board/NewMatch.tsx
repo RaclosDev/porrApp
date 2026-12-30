@@ -10,8 +10,9 @@ import {
   type BoardLeague,
 } from '../../services/endpoints/board';
 import type { useBoardLeague } from '../../hooks/useBoardLeague';
+import GameArt from './GameArt';
 import GamePicker from './GamePicker';
-import { formOf, rulesSummary } from './boardFormat';
+import { rulesHint } from './boardFormat';
 import { forgetSetup, readSetup, useKeepSetup } from './keptSetup';
 import { chooseWithArrows, focusOnMount } from './radioKeys';
 import { RosterAvatar } from '../RosterFaces';
@@ -326,8 +327,8 @@ export default function NewMatch({ board, league }: Props) {
                   className={`board-game-tile${item.id === gameId ? ' is-on' : ''}`}
                   onClick={() => setOwnGame(item.id)}
                 >
+                  <GameArt name={item.name} size={56} />
                   <strong>{item.name}</strong>
-                  <small>{formOf(item.sheet, item.rules).label}</small>
                 </button>
               ))}
               <button
@@ -338,13 +339,15 @@ export default function NewMatch({ board, league }: Props) {
                   setPicked(true);
                 }}
               >
-                <strong>+ Otro juego</strong>
-                <small>Del catálogo o propio</small>
+                <span className="board-art" aria-hidden="true">
+                  +
+                </span>
+                <strong>Otro juego</strong>
               </button>
             </div>
             <p className="poker-note" role={game ? undefined : 'status'}>
               {game
-                ? rulesSummary(game.sheet, game.rules)
+                ? rulesHint(game.sheet, game.rules)
                 : 'Ese juego ya no está en la liga: elige otro.'}
             </p>
           </>

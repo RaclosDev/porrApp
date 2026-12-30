@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
+import GameHeader from '../components/board/GameHeader';
 import MatchSheet from '../components/board/MatchSheet';
 import { RosterFaces } from '../components/RosterFaces';
 import '../styles/poker.css';
@@ -64,16 +65,10 @@ export default function BoardWatch() {
   return (
     <RosterFaces players={[...names.keys()].map((id) => ({ id }))}>
       <section className="poker board board-play board-watch">
-        <header className="create-league-header tracker-head">
-          <div>
-            <h1 className="m-0 poster-title text-[1.75rem] text-[var(--text-main)]">
-              {match.gameName}
-            </h1>
-            <p className="create-league-progress">
-              {match.leagueName} · {match.status === 'PLAYING' ? 'en directo' : 'terminada'}
-            </p>
-          </div>
-        </header>
+        <GameHeader
+          match={match}
+          note={match.status === 'PLAYING' ? 'En directo' : match.leagueName}
+        />
         <section className="paper-panel album-sheet poker-panel">
           <MatchSheet match={match} names={names} />
         </section>
