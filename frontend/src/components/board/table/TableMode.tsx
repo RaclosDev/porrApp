@@ -4,6 +4,8 @@ import type { BoardMatch, BoardSide } from '../../../services/endpoints/board';
 import { useDialogFocus } from '../../../hooks/useDialogFocus';
 import { useWakeLock } from '../../../hooks/useWakeLock';
 import type { SheetActions } from '../sheet/sheetTypes';
+import BidsTable from './BidsTable';
+import ClockTable from './ClockTable';
 import LifeTable from './LifeTable';
 import RoundsTable from './RoundsTable';
 import TableDialog from './TableDialog';
@@ -60,6 +62,10 @@ export default function TableMode({
     if (match.rules.leagueSystem === 'MANUAL') onClose();
     else void actions.finish();
   };
+  const settle = (winner: number) => {
+    forgetTable(match.id);
+    void actions.settle(winner);
+  };
   const places = [...match.state.sides].sort((a, b) => a.placement - b.placement);
   const winners = match.sides.filter((side) => match.state.leaderSideIds.includes(side.id));
   return createPortal(
@@ -77,6 +83,10 @@ export default function TableMode({
       {tool.kind === 'TALLY' && (
         <TallyTable {...props} actions={actions} onFinish={onFinish} tool={tool} />
       )}
+      {tool.kind === 'BIDS' && (
+        <BidsTable {...props} actions={actions} onFinish={onFinish} tool={tool} />
+      )}
+      {tool.kind === 'CLOCK' && <ClockTable {...props} actions={actions} onFinish={onFinish} />}
       {tool.kind === 'ROUNDS' && (
         <RoundsTable {...props} actions={actions} onFinish={onFinish} tool={tool} />
       )}
@@ -97,6 +107,21 @@ export default function TableMode({
                 </li>
               ))}
             </ol>
+          )}
+          {winners.length > 1 && match.rules.leagueSystem !== 'MANUAL' && (
+            <div className="table-choices">
+              {winners.map((side) => (
+                <button
+                  key={side.id}
+                  type="button"
+                  className="table-btn"
+                  disabled={actions.busy}
+                  onClick={() => settle(side.id)}
+                >
+                  Desempata {label(side)}
+                </button>
+              ))}
+            </div>
           )}
           <div className="table-choices">
             <button

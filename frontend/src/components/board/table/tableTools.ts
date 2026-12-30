@@ -18,6 +18,8 @@ export interface LifeTool {
   half?: boolean;
   /** Cada uno empieza con lo suyo, según su base o su héroe. */
   own?: boolean;
+  /** Se cuentan puntos y no vidas: nadie cae, y al acabar gana quien más tiene. */
+  score?: boolean;
 }
 
 /** Tanteo de dos bandos hasta cerrar un juego: lo lleva una persona. */
@@ -48,13 +50,35 @@ export interface RoundsTool {
   kind: 'ROUNDS';
   /** Puntos con nombre propio (el −10 de quien cierra en el chinchón). */
   shortcuts?: number[];
+  /** Vuelve a la partida quien se ha pasado, con los puntos del que más lleva. */
+  rejoin?: boolean;
+  /** Una jugada que gana la partida entera. */
+  wins?: string;
+  /** Quien cierra suma lo que les queda a los demás, que lo restan. */
+  owed?: boolean;
+  /** Segundos de cada turno, con sus aciertos. */
+  timer?: number;
+  /** Lo que se juega en cada ronda. */
+  names?: string[];
   /** Es de cartas y se reparte por turnos. */
   deals?: boolean;
   /** Cómo se llama cada ronda. */
   unit?: string;
 }
 
-export type TableTool = LifeTool | TallyTool | RoundsTool;
+/** Bazas: pedir, jugar y hacer. */
+export interface BidsTool {
+  kind: 'BIDS';
+  /** Lo pedido entre todos no puede sumar las bazas que hay. */
+  lastCannotMatch?: boolean;
+}
+
+/** Reloj de ajedrez. */
+interface ClockTool {
+  kind: 'CLOCK';
+}
+
+export type TableTool = LifeTool | TallyTool | RoundsTool | BidsTool | ClockTool;
 
 const life = (start: number, starts: number[], more: Partial<LifeTool> = {}): LifeTool => ({
   kind: 'LIFE',
@@ -72,6 +96,11 @@ const LIFE: [RegExp, LifeTool][] = [
   [/yu-?gi-?oh/, life(8000, [8000, 4000], { step: 100, hold: 1000, half: true })],
   [/lorcana/, life(0, [0], { goal: 20 })],
   [/star wars: unlimited|\bswu\b/, life(30, [30, 28, 27, 26, 25, 24, 33, 34, 35], { own: true })],
+  [/riftbound/, life(0, [0], { goal: 8 })],
+  [
+    /warhammer|age of sigmar|kill team|old world|x-wing|legion|crisis protocol|blood bowl/,
+    life(0, [0], { score: true }),
+  ],
   [/flesh and blood/, life(40, [40, 38, 36, 32, 30, 20, 18, 15], { own: true })],
 ];
 
@@ -95,8 +124,19 @@ const TALLY: [RegExp, Omit<TallyTool, 'kind'>][] = [
   [/backgammon/, { steps: [1, 2, 3, 4] }],
 ];
 
+/** Los siete contratos del continental. */
+const CONTRACTS = [
+  'Dos tríos',
+  'Un trío y una escalera',
+  'Dos escaleras',
+  'Tres tríos',
+  'Dos tríos y una escalera',
+  'Un trío y dos escaleras',
+  'Tres escaleras',
+];
+
 const DEALS =
-  /chinchon|rummy(?!kub)|continental|canasta|corazones|spades|bridge|belote|ocho locos|escoba|butifarra|tute|brisca|skip-bo|toma 6|flip 7|\buno\b/;
+  /chinchon|rummy(?!kub)|continental|canasta|corazones|spades|bridge|belote|ocho locos|escoba|butifarra|tute|brisca|skip-bo|skyjo|phase 10|skull king|sea salt|toma 6|flip 7|\buno\b/;
 
 const find = <T>(list: [RegExp, T][], name: string) =>
   list.find(([pattern]) => pattern.test(name))?.[1];
@@ -108,18 +148,31 @@ export function tableTool(match: BoardMatch): TableTool | null {
   if (rules.mode === 'ELIMINATION' || sheet === 'VERSUS') {
     const seats = sides.length;
     if (seats < 2 || seats > 6 || (sheet === 'VERSUS' && seats !== 2)) return null;
-    return find(LIFE, name) ?? null;
+    if (sheet === 'VERSUS' && !rules.target && /ajedrez|\bdamas\b|^go$/.test(name)) {
+      return { kind: 'CLOCK' };
+    }
+    const tool = find(LIFE, name);
+    // El marcador se guarda como resultado: a varias partidas no hay dónde.
+    return !tool || (tool.score && rules.target) ? null : tool;
   }
   if (sheet === 'SETS') {
     if (sides.length !== 2 || !rules.setPoints) return null;
     return { kind: 'TALLY', ...(find(TALLY, name) ?? { steps: [1, 5, 10], typed: true }) };
   }
+  if (sheet === 'ROUND_POINTS' && rules.mode === 'BIDS') {
+    return { kind: 'BIDS', lastCannotMatch: !/wizard/.test(name) };
+  }
   if (sheet !== 'ROUND_POINTS' || (rules.mode && rules.mode !== 'COUNTDOWN')) return null;
   return {
     kind: 'ROUNDS',
-    ...(/chinchon/.test(name) ? { shortcuts: [-10, -25] } : {}),
+    ...(/chinchon/.test(name)
+      ? { shortcuts: [-10, -25], rejoin: rules.atTarget === 'OUT', wins: 'Chinchón' }
+      : {}),
     ...(DEALS.test(name) ? { deals: true } : {}),
     ...(/golf/.test(name) ? { unit: 'Hoyo' } : {}),
+    ...(/rummikub/.test(name) ? { owed: true } : {}),
+    ...(/\btabu\b/.test(name) ? { timer: 60 } : /time.?s up/.test(name) ? { timer: 30 } : {}),
+    ...(/continental/.test(name) ? { names: CONTRACTS } : {}),
   };
 }
 

@@ -206,9 +206,11 @@ export default function LifeDetails({
             Mitad
           </button>
         )}
-        <button type="button" className="table-btn is-danger" onClick={onOut}>
-          {duel ? 'Me rindo' : 'Estoy fuera'}
-        </button>
+        {!tool.score && (
+          <button type="button" className="table-btn is-danger" onClick={onOut}>
+            {duel ? 'Me rindo' : 'Estoy fuera'}
+          </button>
+        )}
       </div>
     </>
   );

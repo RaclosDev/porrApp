@@ -767,6 +767,103 @@ button.tally-hand {
   font-size: 1rem;
 }
 
+/* ── Reloj ── */
+.life-seat.is-waiting {
+  filter: brightness(0.45);
+}
+
+.clock-press {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+}
+
+.clock-press strong {
+  font-family: Anton, Impact, sans-serif;
+  font-size: min(8rem, 30cqmin);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.clock-press.is-low strong {
+  color: #ffd84d;
+}
+
+/* ── Turno con tiempo ── */
+.turn-left {
+  font-family: Anton, Impact, sans-serif;
+  font-size: 6rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.turn-left.is-close {
+  color: #ffd84d;
+}
+
+.turn-hits {
+  color: #b9bcc4;
+  text-align: center;
+}
+
+/* ── Bazas ── */
+.bids-cards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.bids-cards button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #24262c;
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.bids-cards span {
+  min-width: 92px;
+  text-align: center;
+}
+
+.bids-status {
+  font-weight: 800;
+  text-align: center;
+}
+
+.bids-pad {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
+  gap: 6px;
+}
+
+.bids-pad button {
+  min-height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: #24262c;
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.table-btn:has(> .lucide) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
 /* ── Libreta ── */
 .rounds-list {
   flex: 1;
@@ -941,6 +1038,22 @@ button.tally-hand {
 
   .rounds-list {
     grid-row: 2 / 4;
+  }
+
+  .rounds.is-bids {
+    grid-template-rows: auto auto 1fr auto auto;
+  }
+
+  .is-bids .rounds-list {
+    grid-row: 2 / 6;
+  }
+
+  .is-bids > :not(.tally-bar, .rounds-list) {
+    grid-column: 2;
+  }
+
+  .is-bids > .bids-status {
+    align-self: end;
   }
 
   .tally-side {

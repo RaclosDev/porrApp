@@ -17,7 +17,7 @@ export default function BidsInput(props: EntryInputProps) {
     const bid = cells.value(side.id, 'bid');
     const made = cells.value(side.id, 'made');
     if (bid === null || made === null || Number.isNaN(bid + made)) return null;
-    return { bid, made, points: bidPoints(bid, made) };
+    return { bid, made, points: bidPoints(bid, made, match.gameName) };
   };
   const complete = match.sides.every((side) => round(side) !== null);
   const values = match.sides.map((side) => {

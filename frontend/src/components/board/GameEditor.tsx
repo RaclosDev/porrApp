@@ -437,9 +437,10 @@ export default function GameEditor({
               className="glass-input"
               label="Al llegar al objetivo"
               value={rules.atTarget ?? 'WIN'}
-              onChange={(value) => set({ atTarget: value as 'WIN' | 'OUT' })}
+              onChange={(value) => set({ atTarget: value as BoardRules['atTarget'] })}
               items={[
                 { value: 'WIN', label: 'Se acaba la partida' },
+                { value: 'ALONE', label: 'Se acaba, salvo empate' },
                 { value: 'OUT', label: 'Quien se pasa queda fuera' },
               ]}
             />

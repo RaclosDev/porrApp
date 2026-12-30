@@ -109,7 +109,8 @@ public final class BoardRules {
         boolean draw = sideIds.size() > 1 && !entries.isEmpty()
                 && sideIds.stream().allMatch(id -> calc.placement.getOrDefault(id, 1) == 1);
         Map<Long, Integer> leaguePoints = leaguePoints(sheet, r, calc, draw,
-                WINNER.equals(sheet) && (manualPlacements == null || manualPlacements.isEmpty()),
+                manualPlacements == null || manualPlacements.isEmpty() ? WINNER.equals(sheet)
+                        : entries.isEmpty() && manualPlacements.values().stream().allMatch(place -> place <= 2),
                 manualPoints == null ? Map.of() : manualPoints);
         List<Long> leaders = entries.isEmpty() ? List.of()
                 : sideIds.stream().filter(id -> calc.placement.getOrDefault(id, 1) == 1
@@ -184,7 +185,9 @@ public final class BoardRules {
             }
             if (out) {
                 for (Long id : calc.sideIds) {
-                    if (!outAt.containsKey(id) && calc.total.get(id) > rules.target()) outAt.put(id, number);
+                    // Quien se reengancha vuelve por debajo del objetivo y sigue jugando.
+                    if (calc.total.get(id) <= rules.target()) outAt.remove(id);
+                    else outAt.putIfAbsent(id, number);
                 }
             }
         }
@@ -197,7 +200,8 @@ public final class BoardRules {
             long alive = calc.sideIds.stream().filter(id -> !outAt.containsKey(id)).count();
             if (calc.sideIds.size() > 1 && alive <= 1 && !entries.isEmpty()) calc.finish("LAST_STANDING");
         } else if (rules.target() != null
-                && calc.sideIds.stream().anyMatch(id -> calc.total.get(id) >= rules.target())) {
+                && calc.sideIds.stream().anyMatch(id -> calc.total.get(id) >= rules.target())
+                && !("ALONE".equals(rules.atTarget()) && tiedAhead(calc, low))) {
             calc.finish("TARGET");
         }
         if (rules.rounds() != null && entries.size() >= rules.rounds()) calc.finish("ROUNDS");
@@ -207,6 +211,22 @@ public final class BoardRules {
             long points = low ? -calc.total.get(id) : calc.total.get(id);
             return base * 1_000_000_000L + points;
         }, false);
+    }
+
+    private static boolean tiedAhead(Calc calc, boolean low) {
+        long best = calc.sideIds.stream().mapToLong(id -> low ? -calc.total.get(id) : calc.total.get(id)).max().orElse(0);
+        return calc.sideIds.stream().filter(id -> (low ? -calc.total.get(id) : calc.total.get(id)) == best).count() > 1;
+    }
+
+    /** Los puestos si gana {@code winner} diga lo que diga el marcador: los demás, detrás y en su orden. */
+    public static Map<Long, Integer> wonBy(Long winner, State state) {
+        Map<Long, Integer> placements = new HashMap<>();
+        for (SideState side : state.sides()) {
+            long ahead = state.sides().stream().filter(other -> !other.sideId().equals(winner)
+                    && other.placement() < side.placement()).count();
+            placements.put(side.sideId(), side.sideId().equals(winner) ? 1 : (int) ahead + 2);
+        }
+        return placements;
     }
 
     /**

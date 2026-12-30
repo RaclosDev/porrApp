@@ -26,7 +26,8 @@ public final class BoardDTO {
      * @param teams        {@code SOLO}, {@code TEAMS} (parejas o equipos) o {@code FACTIONS} (bandos al acabar)
      * @param target       puntos objetivo (puntos por ronda), rondas para ganar (rondas ganadas), juegos para
      *                     ganar (por juegos) o partidas para ganar (enfrentamiento)
-     * @param atTarget     con puntos por ronda: {@code WIN} (quien llega gana) u {@code OUT} (quien se pasa queda fuera)
+     * @param atTarget     con puntos por ronda: {@code WIN} (quien llega gana), {@code ALONE} (igual, pero con un empate en
+     *                     cabeza se juega otra ronda) u {@code OUT} (quien se pasa queda fuera)
      * @param rounds       número fijo de rondas
      * @param setPoints    hoja por juegos: puntos para cerrar un juego (40 en el mus)
      * @param leaguePoints puntos de liga por puesto (1.º, 2.º…)
@@ -301,9 +302,16 @@ public final class BoardDTO {
                                 Map<Long, Map<String, String>> sideFields) {
     }
 
-    /** Terminar una partida; el administrador puede fijar los puestos a mano (id del lado → puesto). */
-    /** {@code points}: puntos de liga de cada lado cuando el juego los reparte a mano (id del lado → puntos). */
-    public record FinishRequest(Integer expectedVersion, Map<Long, Integer> placements, Map<Long, Integer> points) {
+    /**
+     * Terminar una partida.
+     *
+     * @param placements puestos fijados a mano por el administrador (id del lado → puesto)
+     * @param points     puntos de liga de cada lado cuando el juego los reparte a mano (id del lado → puntos)
+     * @param winner     quien gana diga lo que diga el marcador: un desempate, un chinchón o una victoria por
+     *                   objetivo. Los demás quedan detrás, en el orden que llevaban
+     */
+    public record FinishRequest(Integer expectedVersion, Map<Long, Integer> placements, Map<Long, Integer> points,
+                                Long winner) {
     }
 
     public record NightRequest(@NotNull LocalDate playedOn, @Size(max = 80) String title) {

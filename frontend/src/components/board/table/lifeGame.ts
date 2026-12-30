@@ -43,6 +43,7 @@ export const newGame = (
 
 /** Por qué cae alguien, o null si sigue en pie. */
 export function outBy(seat: LifeSeat, tool: LifeTool): string | null {
+  if (tool.score) return null;
   if (tool.goal === undefined && seat.life <= 0) return 'Sin vidas';
   if (tool.poison && seat.poison >= POISON_OUT) return `${POISON_OUT} de veneno`;
   if (Object.values(seat.hits).some((hits) => hits >= HITS_OUT)) return `${HITS_OUT} de comandante`;
@@ -79,7 +80,7 @@ export function changeLife(
   tool: LifeTool,
 ) {
   const { life } = state.seats[id];
-  const next = tool.goal === undefined ? life + delta : Math.max(0, life + delta);
+  const next = tool.goal === undefined && !tool.score ? life + delta : Math.max(0, life + delta);
   return noted(withSeat(state, id, { life: next }), `life-${id}`, `${name}: ${life} → ${next}`);
 }
 

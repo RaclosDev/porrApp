@@ -68,6 +68,8 @@ export default function LifeTable({
   const spin = useRef(0);
   useEffect(() => () => window.clearInterval(spin.current), []);
   const portrait = usePortrait();
+  // Se da por acabada una partida con marcador.
+  const [closing, setClosing] = useState(false);
   const [leaving, setLeaving] = useState<number | null>(null);
   const [moving, setMoving] = useState(false);
   const settle = useRef(0);
@@ -114,8 +116,9 @@ export default function LifeTable({
     actions.add(
       ids.map((id) => ({
         sideId: id,
-        ...(winner === null ? { points: 0 } : {}),
-        won: id === winner,
+        // Con marcador, manda el marcador: gana quien más tiene.
+        ...(tool.score ? { points: state.seats[id].life } : winner === null ? { points: 0 } : {}),
+        won: !tool.score && id === winner,
         extras: null,
       })),
       match.entries.length,
@@ -164,6 +167,16 @@ export default function LifeTable({
   const other = (id: number) => ids.find((one) => one !== id)!;
   const ask = (() => {
     const winner = (id: number, label = 'Apuntar') => ({ label, run: () => void wins(id) });
+    if (closing) {
+      const [first, second] = [...ids].sort((a, b) => state.seats[b].life - state.seats[a].life);
+      const score = `${state.seats[first].life}-${state.seats[second].life}`;
+      const draw = state.seats[first].life === state.seats[second].life;
+      return {
+        title: draw ? `Empate a ${state.seats[first].life}` : `Gana ${nameOf(first)}, ${score}`,
+        answers: [{ label: 'Apuntar', run: () => void wins(null) }],
+        who: [],
+      };
+    }
     if (leaving !== null) {
       return duel
         ? { title: `Gana ${nameOf(other(leaving))}`, answers: [winner(other(leaving))], who: [] }
@@ -407,6 +420,7 @@ export default function LifeTable({
                 disabled={actions.busy}
                 onClick={() => {
                   setLeaving(null);
+                  setClosing(false);
                   run();
                 }}
               >
@@ -418,6 +432,7 @@ export default function LifeTable({
               className="table-btn"
               onClick={() => {
                 setLeaving(null);
+                setClosing(false);
                 if (ask.who.length) table.change((now) => spare(now, ask.who));
               }}
             >
@@ -470,8 +485,14 @@ export default function LifeTable({
             <button type="button" onClick={() => setOpen({ kind: 'log' })}>
               <History size={22} aria-hidden="true" /> Qué ha pasado
             </button>
-            <button type="button" onClick={() => setOpen({ kind: 'winner' })}>
-              <Trophy size={22} aria-hidden="true" /> Alguien gana ya
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(tool.score ? null : { kind: 'winner' });
+                setClosing(!!tool.score);
+              }}
+            >
+              <Trophy size={22} aria-hidden="true" /> {tool.score ? 'Terminar' : 'Alguien gana ya'}
             </button>
             <button type="button" onClick={onClose}>
               <LogOut size={22} aria-hidden="true" /> Salir

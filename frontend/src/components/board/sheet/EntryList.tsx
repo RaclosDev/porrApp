@@ -6,7 +6,7 @@ import ShownTotal from '../ShownTotal';
 import { formatTime, isSingleShot, signed } from '../boardFormat';
 import EntryInput from './EntryInput';
 import { entryKey, useFormKey } from './draft';
-import { roundFieldsOf } from './entryValues';
+import { roundFieldsOf, hasBreakdown } from './entryValues';
 import type { EntryInputProps, SheetPartProps } from './sheetTypes';
 
 /** Sin acciones, la lista es de solo lectura. */
@@ -99,7 +99,7 @@ export default function EntryList({ match, label, actions, closed, onDraft, writ
             </tr>
           </thead>
           <tbody>
-            {mode === 'CATEGORIES' &&
+            {hasBreakdown(match) &&
               match.entries.slice(-1).flatMap((entry) =>
                 categories.map((field) => (
                   <tr

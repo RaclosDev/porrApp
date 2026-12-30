@@ -1,12 +1,14 @@
-import { Delete, List, LogOut, Pencil } from 'lucide-react';
+import { Delete, List, LogOut, Timer } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { BoardEntry } from '../../../services/endpoints/board';
+import type { BoardEntry, BoardSide } from '../../../services/endpoints/board';
 import AnimatedNumber from '../../AnimatedNumber';
 import Crown from '../sheet/Crown';
 import { aheadIn } from '../sheet/PadSeat';
 import SideFaces from '../sheet/SideFaces';
 import { parseWhole } from '../sheet/entryValues';
+import RoundsHistory from './RoundsHistory';
 import TableDialog from './TableDialog';
+import TurnTimer from './TurnTimer';
 import type { TableProps } from './TableMode';
 import { aroundTable, type RoundsTool } from './tableTools';
 import { useTableState } from './useTableState';
@@ -73,8 +75,45 @@ export default function RoundsTable({
         : // Tras un atajo (el −10), una cifra empieza otra cantidad: no la alarga.
           `${text === '0' || tool.shortcuts?.includes(Number(text)) ? '' : text}${key}`,
     );
+  const [timing, setTiming] = useState(false);
+  const [winning, setWinning] = useState(false);
+  // Quien se ha pasado puede reengancharse con los puntos de quien más lleva.
+  const [back, setBack] = useState<BoardSide | null>(null);
+  const highest = Math.max(
+    ...match.sides
+      .filter((side) => !stateOf(side.id)?.eliminated)
+      .map((side) => stateOf(side.id)?.total ?? 0),
+  );
+  const rejoin = async (id: number) => {
+    setBack(null);
+    const saved = await actions.add(
+      match.sides.map((side) => ({
+        sideId: side.id,
+        points: side.id === id ? highest - (stateOf(id)?.total ?? 0) : 0,
+        won: false,
+        extras: null,
+      })),
+      match.entries.length,
+    );
+    // No es una mano: reparte quien iba a repartir.
+    if (saved) setup.change((now) => ({ dealer: now.dealer + around.length - 1 }));
+  };
+  // Al Rummikub, el único sin puntos ha cerrado: suma lo que les queda a los demás.
+  const closer = tool.owed && !fixing && missing.length === 1 ? missing[0] : undefined;
+  const owed = alive.reduce((sum, side) => sum + Math.abs(parseWhole(written[side.id]) ?? 0), 0);
   const save = async () => {
     setAsking(false);
+    if (closer) {
+      return void actions.add(
+        match.sides.map((side) => ({
+          sideId: side.id,
+          points: side === closer ? owed : -Math.abs(parseWhole(written[side.id]) ?? 0),
+          won: false,
+          extras: null,
+        })),
+        match.entries.length,
+      );
+    }
     const values = match.sides.map((side) => ({
       ...(fixing?.values.find((value) => value.sideId === side.id) ?? { won: false, extras: null }),
       sideId: side.id,
@@ -105,6 +144,7 @@ export default function RoundsTable({
   const closes = countdown && !!current && leftFor(current.id) === 0;
   const last = at === alive.length - 1 || closes;
   const unit = tool.unit ?? 'Ronda';
+  const contract = tool.names?.[match.entries.length];
   const roundText = fixing
     ? `Corrigiendo la ${fixing.number}`
     : `${unit} ${match.entries.length + 1}${rules.rounds ? ` de ${rules.rounds}` : ''}`;
@@ -126,8 +166,10 @@ export default function RoundsTable({
               aria-label={`${roundText}. Reparte ${dealer.name}: pasar al siguiente`}
               onClick={() => setup.change((now) => ({ dealer: now.dealer + 1 }))}
             >
-              {roundText}
-              <small>Reparte {dealer.name}</small>
+              {contract ?? roundText}
+              <small>
+                {contract && `${roundText} · `}Reparte {dealer.name}
+              </small>
             </button>
           ) : (
             <span className="tally-hand">{roundText}</span>
@@ -151,8 +193,8 @@ export default function RoundsTable({
                   type="button"
                   className={side.id === current?.id ? 'is-active' : undefined}
                   aria-pressed={side.id === current?.id}
-                  disabled={out}
-                  onClick={() => setActive(alive.indexOf(side))}
+                  disabled={out && !tool.rejoin}
+                  onClick={() => (out ? setBack(side) : setActive(alive.indexOf(side)))}
                 >
                   <span className="rounds-face">
                     {ahead.includes(side.id) && <Crown />}
@@ -182,6 +224,11 @@ export default function RoundsTable({
             );
           })}
         </ul>
+        {tool.timer && !fixing && current && (
+          <button type="button" className="table-btn rounds-timer" onClick={() => setTiming(true)}>
+            <Timer size={20} aria-hidden="true" /> Turno de {label(current)}
+          </button>
+        )}
         {tool.shortcuts && (
           <div className="rounds-shortcuts">
             {tool.shortcuts.map((points) => (
@@ -189,6 +236,11 @@ export default function RoundsTable({
                 −{-points}
               </button>
             ))}
+            {tool.wins && match.entries.length > 0 && (
+              <button type="button" onClick={() => setWinning(true)}>
+                {tool.wins}
+              </button>
+            )}
           </div>
         )}
         <div
@@ -244,12 +296,16 @@ export default function RoundsTable({
       </div>
       {asking && (
         <TableDialog
-          title={`Sin puntos: ${missing.map(label).join(', ')}`}
+          title={
+            closer
+              ? `${label(closer)} cierra y suma ${owed}`
+              : `Sin puntos: ${missing.map(label).join(', ')}`
+          }
           onClose={() => setAsking(false)}
         >
           <div className="table-choices">
             <button type="button" className="table-btn is-main" onClick={() => void save()}>
-              Cuentan 0
+              {closer ? 'Apuntar' : 'Cuentan 0'}
             </button>
             <button
               type="button"
@@ -265,68 +321,61 @@ export default function RoundsTable({
         </TableDialog>
       )}
       {listed && (
-        <TableDialog title="Rondas" onClose={() => setListed(false)}>
-          <div className="rounds-history">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">
-                    <span className="sr-only">Ronda</span>
-                  </th>
-                  {match.sides.map((side) => (
-                    <th key={side.id} scope="col">
-                      {label(side)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {match.entries.map((entry) => (
-                  <tr key={entry.id}>
-                    <th scope="row">
-                      <button
-                        type="button"
-                        aria-label={`Corregir la ronda ${entry.number}`}
-                        onClick={() => fix(entry)}
-                      >
-                        <Pencil size={16} aria-hidden="true" /> {entry.number}
-                      </button>
-                    </th>
-                    {match.sides.map((side) => (
-                      <td key={side.id}>
-                        {entry.values.find((value) => value.sideId === side.id)?.points ?? 0}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        <RoundsHistory
+          match={match}
+          label={label}
+          actions={actions}
+          onClose={() => setListed(false)}
+          onFinish={onFinish}
+          onFix={fix}
+        />
+      )}
+      {timing && current && tool.timer && (
+        <TurnTimer
+          seconds={tool.timer}
+          name={label(current)}
+          onClose={() => setTiming(false)}
+          onDone={(hits) => {
+            setTiming(false);
+            write((text) => String((parseWhole(text) ?? 0) + hits));
+            setActive((at + 1) % alive.length);
+          }}
+        />
+      )}
+      {back && (
+        <TableDialog title={`${label(back)} está fuera`} onClose={() => setBack(null)}>
           <div className="table-choices">
             <button
               type="button"
-              className="table-btn"
+              className="table-btn is-main"
               disabled={actions.busy}
-              onClick={() => {
-                setListed(false);
-                void actions.remove(match.entries[match.entries.length - 1].id);
-              }}
+              onClick={() => void rejoin(back.id)}
             >
-              Borrar la última
+              Vuelve con {highest}
             </button>
-            {!match.state.finished && (
+            <button type="button" className="table-btn" onClick={() => setBack(null)}>
+              Sigue fuera
+            </button>
+          </div>
+        </TableDialog>
+      )}
+      {winning && (
+        <TableDialog title={`${tool.wins}: ¿quién gana?`} onClose={() => setWinning(false)}>
+          <div className="table-choices">
+            {alive.map((side) => (
               <button
+                key={side.id}
                 type="button"
                 className="table-btn"
                 disabled={actions.busy}
-                onClick={onFinish}
+                onClick={() => {
+                  setWinning(false);
+                  void actions.settle(side.id);
+                }}
               >
-                Terminar partida
+                {label(side)}
               </button>
-            )}
-            <button type="button" className="table-btn is-main" onClick={() => setListed(false)}>
-              Listo
-            </button>
+            ))}
           </div>
         </TableDialog>
       )}

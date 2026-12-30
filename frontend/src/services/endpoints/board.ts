@@ -30,7 +30,7 @@ export interface BoardRules {
   direction?: 'HIGH' | 'LOW' | null;
   teams?: 'SOLO' | 'TEAMS' | 'FACTIONS' | null;
   target?: number | null;
-  atTarget?: 'WIN' | 'OUT' | null;
+  atTarget?: 'WIN' | 'ALONE' | 'OUT' | null;
   rounds?: number | null;
   setPoints?: number | null;
   leaguePoints?: number[] | null;
@@ -531,6 +531,7 @@ export const finishMatch = (
   expectedVersion: number,
   placements?: Record<number, number>,
   points?: Record<number, number>,
+  winner?: number,
 ) =>
   request<BoardMatch>(`${base(leagueId)}/matches/${matchId}/finish`, {
     method: 'POST',
@@ -538,6 +539,7 @@ export const finishMatch = (
       expectedVersion,
       ...(placements ? { placements } : {}),
       ...(points ? { points } : {}),
+      ...(winner ? { winner } : {}),
     },
     fallbackError: 'No se pudo terminar la partida',
   });

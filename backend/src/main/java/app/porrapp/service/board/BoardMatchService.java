@@ -60,6 +60,8 @@ public class BoardMatchService {
     static final int MAX_MATCHES_PER_NIGHT = 100;
     static final long MAX_POINTS = 1_000_000;
     static final int MAX_FIELD_LENGTH = 60;
+    /** Separa el dato del jugador que lo lleva, en los cooperativos. */
+    static final String PLAYER_MARK = "#";
     /** Quien mira sin cuenta ve la partida hasta medio día después de terminar. */
     static final Duration WATCH_AFTER_FINISH = Duration.ofHours(12);
     private static final String TOKEN_ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -438,13 +440,37 @@ public class BoardMatchService {
             request.sideFields().forEach((sideId, fields) -> {
                 BoardMatchSide side = byId.get(sideId);
                 if (side == null) throw BusinessException.badRequest("Jugador no válido");
-                side.setFields(cleanFields(match.getRules(), "PLAYER", fields));
+                side.setFields(cleanSideFields(match, side, fields));
                 sides.save(side);
             });
         }
         bump(match);
         access.changed(league);
         return view(league, match, userId);
+    }
+
+    /**
+     * En un cooperativo solo hay un lado, pero cada uno lleva lo suyo (su rol, su héroe): esos datos van con la clave
+     * {@code dato#jugador}. Los de antes, uno para todo el grupo, siguen valiendo.
+     */
+    private Map<String, String> cleanSideFields(BoardMatch match, BoardMatchSide side, Map<String, String> wanted) {
+        if (wanted == null || !BoardRules.COOP.equals(match.getSheet())) {
+            return cleanFields(match.getRules(), "PLAYER", wanted);
+        }
+        Set<String> players = sidePlayers.findBySideIdIn(List.of(side.getId())).stream()
+                .map(player -> PLAYER_MARK + player.getPlayerId()).collect(Collectors.toSet());
+        Map<String, Map<String, String>> byPlayer = new HashMap<>();
+        wanted.forEach((key, value) -> {
+            int at = key.lastIndexOf(PLAYER_MARK);
+            String player = at < 0 ? "" : key.substring(at);
+            // De quien ya no está en la partida no se guarda nada.
+            if (at >= 0 && !players.contains(player)) return;
+            byPlayer.computeIfAbsent(player, id -> new HashMap<>()).put(at < 0 ? key : key.substring(0, at), value);
+        });
+        Map<String, String> result = new HashMap<>();
+        byPlayer.forEach((player, own) -> cleanFields(match.getRules(), "PLAYER", own)
+                .forEach((key, value) -> result.put(key + player, value)));
+        return result;
     }
 
     /** Solo se guardan los datos extra que el juego tiene, con su tipo; los vacíos se quitan. */
@@ -536,12 +562,23 @@ public class BoardMatchService {
         if (!manual.isEmpty() && !league.isAdmin(userId)) {
             throw BusinessException.forbidden("Solo el administrador puede fijar los puestos a mano");
         }
-        if (!match.isPlaying() && manual.isEmpty()) return view(league, match, userId);
+        Long winner = request == null ? null : request.winner();
+        if (!match.isPlaying() && manual.isEmpty() && winner == null) return view(league, match, userId);
         requireVersion(match, request == null ? null : request.expectedVersion());
-        if (!match.isPlaying()) requireUndecided(match);
+        if (!match.isPlaying()) {
+            // Desempatar una partida cerrada la cambia igual que reabrirla: lo hace quien puede reabrirla.
+            if (winner != null) requireReopenable(league, match, night(match), userId);
+            requireUndecided(match);
+        }
         BoardViews.MatchData data = views.load(match);
+        if (winner != null) {
+            if (BoardRules.COOP.equals(match.getSheet()) || data.sideIds().size() < 2 || !data.sideIds().contains(winner)) {
+                throw BusinessException.badRequest("Jugador no válido");
+            }
+            if (manual.isEmpty()) manual = BoardRules.wonBy(winner, data.outcome().state());
+        }
         if (data.entries().isEmpty() && manual.isEmpty()) throw BusinessException.badRequest("Apunta algo antes de terminar");
-        if (!manual.keySet().stream().allMatch(data.sideIds()::contains)) throw BusinessException.badRequest("Jugador no válido");
+        if (!data.sideIds().containsAll(manual.keySet())) throw BusinessException.badRequest("Jugador no válido");
         Map<Long, Integer> points = request == null || request.points() == null ? Map.of() : request.points();
         if (!points.keySet().stream().allMatch(data.sideIds()::contains)) throw BusinessException.badRequest("Jugador no válido");
         if (points.values().stream().anyMatch(Objects::isNull)) throw BusinessException.badRequest("Faltan los puntos de alguien");
@@ -557,19 +594,26 @@ public class BoardMatchService {
         League league = access.visible(userId, leagueId);
         BoardMatch match = locked(leagueId, matchId);
         if (match.isPlaying()) return view(league, match, userId);
-        // Con la quedada bloqueada: nadie empareja la ronda siguiente mientras se mira si se puede.
-        BoardNight night = (match.getTournamentRound() == null ? nights.findById(match.getNightId())
-                : nights.findWithLockById(match.getNightId())).orElse(null);
-        LocalDate day = night == null ? null : night.getPlayedOn();
-        if (!league.isAdmin(userId) && (day == null || day.isBefore(access.today()))
-                && !fixableInMyTournament(match, night, views.load(match), userId)) {
-            throw BusinessException.forbidden("Solo el administrador reabre partidas de otros días");
-        }
+        requireReopenable(league, match, night(match), userId);
         requireUndecided(match);
         results.clear(views.load(match), access.now());
         bump(match);
         access.changed(league);
         return view(league, match, userId);
+    }
+
+    /** Con la quedada bloqueada si es de un torneo: nadie empareja la ronda siguiente mientras se mira si se puede. */
+    private BoardNight night(BoardMatch match) {
+        return (match.getTournamentRound() == null ? nights.findById(match.getNightId())
+                : nights.findWithLockById(match.getNightId())).orElse(null);
+    }
+
+    private void requireReopenable(League league, BoardMatch match, BoardNight night, Long userId) {
+        LocalDate day = night == null ? null : night.getPlayedOn();
+        if (!league.isAdmin(userId) && (day == null || day.isBefore(access.today()))
+                && !fixableInMyTournament(match, night, views.load(match), userId)) {
+            throw BusinessException.forbidden("Solo el administrador reabre partidas de otros días");
+        }
     }
 
     /** Revancha: el mismo juego con los mismos lados, en la quedada de hoy. Repetida con la misma clave, es la misma. */

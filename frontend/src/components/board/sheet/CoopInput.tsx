@@ -14,6 +14,7 @@ const SCORES: [RegExp, string][] = [
   [/hanabi/, 'Puntos, de 0 a 25'],
   [/just one/, 'Aciertos, de 13'],
   [/the mind/, 'Nivel'],
+  [/exit|escape room/, 'Minutos'],
 ];
 
 /** Cooperativo: un toque en si el grupo ha ganado o perdido y, si se quiere, antes la puntuación. */

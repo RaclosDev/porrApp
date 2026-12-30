@@ -39,6 +39,8 @@ export interface SheetActions {
   remove: (entryId: number) => Promise<boolean>;
   /** Con los puntos de liga a mano, los que se lleva cada lado; resuelve false si no se ha podido terminar. */
   finish: (points?: Record<number, number>) => Promise<boolean> | void;
+  /** Gana ese lado diga lo que diga el marcador: un desempate o una victoria directa. */
+  settle: (winner: number) => Promise<boolean>;
   reopen: () => void;
   rematch: () => void;
   newGame: () => void;

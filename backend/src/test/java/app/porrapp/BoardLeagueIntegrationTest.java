@@ -583,6 +583,62 @@ class BoardLeagueIntegrationTest {
     }
 
     @Test
+    void anyoneBreaksATieAndInACoopEachOneHasTheirOwnRole() throws Exception {
+        UserAccount ana = user("Ana");
+        UserAccount bea = user("Bea");
+        UserAccount outsider = user("Otro");
+        JsonNode league = ok(send("POST", "/api/board", ana, Map.of("creationKey", UUID.randomUUID(),
+                "name", "Desempates", "players", List.of("Carlos", "Dani"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        ok(send("POST", "/api/groups/join", bea, Map.of("joinCode", league.get("joinCode").asText())), 200);
+        Map<String, Long> player = new java.util.HashMap<>();
+        ok(send("GET", base, ana, null), 200).get("players")
+                .forEach(p -> player.put(p.get("name").asText(), p.get("id").asLong()));
+        long azul = ok(send("POST", base + "/games", ana, Map.of("templateKey", "azul")), 201).get("id").asLong();
+        JsonNode match = ok(send("POST", base + "/matches", ana, Map.of("gameId", azul, "sides", List.of(
+                List.of(player.get("Ana")), List.of(player.get("Bea")), List.of(player.get("Carlos"))))), 201);
+        String sheet = base + "/matches/" + match.get("id").asLong();
+        long first = match.get("sides").get(0).get("id").asLong();
+        long second = match.get("sides").get(1).get("id").asLong();
+        long third = match.get("sides").get(2).get("id").asLong();
+        JsonNode tied = ok(send("POST", sheet + "/entries", ana, Map.of("values", List.of(
+                Map.of("sideId", first, "points", 60), Map.of("sideId", second, "points", 60),
+                Map.of("sideId", third, "points", 41)))), 201);
+        assertThat(tied.get("status").asText()).isEqualTo("FINISHED");
+
+        assertThat(send("POST", sheet + "/finish", outsider, Map.of("winner", second)).statusCode()).isEqualTo(404);
+        assertThat(send("POST", sheet + "/finish", bea, Map.of("winner", 999999)).statusCode()).isEqualTo(400);
+        // Bea no administra la liga: el desempate lo pone cualquiera que juegue; los puestos a mano, no.
+        assertThat(send("POST", sheet + "/finish", bea, Map.of("placements", Map.of(second, 1))).statusCode()).isEqualTo(403);
+        JsonNode untied = ok(send("POST", sheet + "/finish", bea, Map.of("winner", second)), 200);
+        assertThat(untied.get("sides").get(0).get("placement").asInt()).isEqualTo(2);
+        assertThat(untied.get("sides").get(1).get("placement").asInt()).isEqualTo(1);
+        assertThat(untied.get("sides").get(1).get("leaguePoints").asInt()).isEqualTo(3);
+        assertThat(untied.get("sides").get(2).get("placement").asInt()).isEqualTo(3);
+        assertThat(ok(send("GET", sheet, ana, null), 200).get("state").get("leaderSideIds").get(0).asLong()).isEqualTo(second);
+
+        long pandemic = ok(send("POST", base + "/games", ana, Map.of("templateKey", "pandemic")), 201).get("id").asLong();
+        JsonNode coop = ok(send("POST", base + "/matches", ana, Map.of("gameId", pandemic, "sides", List.of(
+                List.of(player.get("Ana"), player.get("Carlos"))))), 201);
+        String coopSheet = base + "/matches/" + coop.get("id").asLong();
+        long group = coop.get("sides").get(0).get("id").asLong();
+        Map<String, String> roles = Map.of("rol#" + player.get("Ana"), "Médico", "rol#" + player.get("Carlos"), "Científica",
+                "rol#" + player.get("Dani"), "Piloto");
+        JsonNode dressed = ok(send("PUT", coopSheet + "/fields", ana, Map.of("sideFields", Map.of(group, roles))), 200);
+        assertThat(dressed.get("sides").get(0).get("fields")).hasSize(2);
+        assertThat(send("PUT", coopSheet + "/fields", ana, Map.of("sideFields", Map.of(group,
+                Map.of("inventado#" + player.get("Ana"), "x")))).statusCode()).isEqualTo(400);
+        ok(send("POST", coopSheet + "/entries", ana, Map.of("values", List.of(Map.of("sideId", group, "won", true)))), 201);
+        assertThat(send("POST", coopSheet + "/finish", ana, Map.of("winner", group)).statusCode()).isEqualTo(400);
+        // Al juntar a Carlos con Dani, su papel se va con él, y en su ficha solo sale el suyo.
+        ok(send("POST", base + "/players/" + player.get("Carlos") + "/merge", ana,
+                Map.of("intoPlayerId", player.get("Dani"))), 200);
+        JsonNode stats = ok(send("GET", base + "/players/" + player.get("Dani"), ana, null), 200).get("fieldStats");
+        assertThat(stats).hasSize(1);
+        assertThat(stats.get(0).get("value").asText()).isEqualTo("Científica");
+    }
+
+    @Test
     void aWriteWithAStaleVersionIsRejectedInsteadOfOverwritingTheOtherPhone() throws Exception {
         UserAccount ana = user("Ana");
         UserAccount bea = user("Bea");
