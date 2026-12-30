@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MatchSheet from '../../components/board/MatchSheet';
 import type { SheetActions } from '../../components/board/sheet/sheetTypes';
 import TableMode from '../../components/board/table/TableMode';
@@ -52,7 +52,12 @@ function game(
 
 const magic = () => game('Magic: The Gathering', 'VERSUS', { target: 2 });
 const commander = () => game('Magic: Commander', 'ROUND_POINTS', { mode: 'ELIMINATION' }, 3);
-const mus = () => game('Mus', 'SETS', { setPoints: 40, target: 2 });
+const mus = () =>
+  game('Mus', 'SETS', {
+    setPoints: 40,
+    target: 2,
+    fields: [{ key: 'ordagos', label: 'Órdagos ganados', scope: 'ROUND', type: 'NUMBER' }],
+  });
 
 function open(shown: BoardMatch, sheet = actions(), onClose = vi.fn()) {
   const table = (now: BoardMatch) => (
@@ -74,7 +79,14 @@ const tap = (name: string | RegExp, times = 1) => {
 const seat = (name: string) => screen.getByRole('region', { name });
 const saved = (sheet: SheetActions) => vi.mocked(sheet.add).mock.calls[0][0];
 
-beforeEach(() => localStorage.clear());
+/** La mesa se queda quieta: ya se puede preguntar quién cae. */
+const quiet = () => act(() => vi.advanceTimersByTime(2100));
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+afterEach(() => vi.useRealTimers());
 
 describe('con qué se juega a pantalla completa', () => {
   it('cada juego trae su aparato', () => {
@@ -82,8 +94,12 @@ describe('con qué se juega a pantalla completa', () => {
     expect(tableTool(commander())).toMatchObject({ start: 40, commander: true });
     expect(tableTool(game('Yu-Gi-Oh!', 'VERSUS'))).toMatchObject({ start: 8000, step: 100 });
     expect(tableTool(game('Disney Lorcana', 'VERSUS'))).toMatchObject({ start: 0, goal: 20 });
-    expect(tableTool(mus())).toMatchObject({ kind: 'TALLY', stones: true, instant: 'Órdago' });
-    expect(tableTool(game('Chinchón', 'ROUND_POINTS'))).toEqual({ kind: 'ROUNDS', shortcut: -10 });
+    expect(tableTool(mus())).toMatchObject({ kind: 'TALLY', stones: true, hand: true });
+    expect(tableTool(game('Chinchón', 'ROUND_POINTS'))).toEqual({
+      kind: 'ROUNDS',
+      shortcuts: [-10, -25],
+      deals: true,
+    });
   });
 
   it('donde no aporta nada no se ofrece', () => {
@@ -109,6 +125,8 @@ describe('contador de vidas', () => {
   it('en un duelo, quedarse a cero pregunta antes de apuntar la partida', async () => {
     const { sheet } = open(magic());
     tap('Bea: quitar 1', 20);
+    expect(screen.queryByRole('dialog', { name: 'Gana Ana' })).not.toBeInTheDocument();
+    quiet();
     expect(screen.getByRole('dialog', { name: 'Gana Ana' })).toBeInTheDocument();
     expect(sheet.add).not.toHaveBeenCalled();
     tap('Apuntar');
@@ -122,11 +140,13 @@ describe('contador de vidas', () => {
   it('«Seguir» no vuelve a preguntar hasta que cambie algo, y deshacer devuelve la vida', () => {
     open(magic());
     tap('Bea: quitar 1', 20);
+    quiet();
     tap('Seguir');
     expect(screen.queryByRole('dialog', { name: 'Gana Ana' })).not.toBeInTheDocument();
     tap('Deshacer', 2);
     expect(seat('Bea')).toHaveTextContent('1');
     tap('Bea: quitar 1');
+    quiet();
     expect(screen.getByRole('dialog', { name: 'Gana Ana' })).toBeInTheDocument();
   });
 
@@ -148,18 +168,13 @@ describe('contador de vidas', () => {
   });
 
   it('dejar pulsado cuenta de cinco en cinco sin sumar otro al soltar', () => {
-    vi.useFakeTimers();
-    try {
-      open(magic());
-      const less = screen.getByRole('button', { name: 'Ana: quitar 1' });
-      fireEvent.pointerDown(less);
-      vi.advanceTimersByTime(950);
-      fireEvent.pointerUp(less);
-      fireEvent.click(less);
-      vi.advanceTimersByTime(3000);
-    } finally {
-      vi.useRealTimers();
-    }
+    open(magic());
+    const less = screen.getByRole('button', { name: 'Ana: quitar 1' });
+    fireEvent.pointerDown(less);
+    act(() => vi.advanceTimersByTime(950));
+    fireEvent.pointerUp(less);
+    fireEvent.click(less);
+    quiet();
     tap('Ana: sumar 1');
     expect(seat('Ana')).toHaveTextContent('11');
   });
@@ -169,23 +184,25 @@ describe('contador de vidas', () => {
     tap('Más de Ana');
     tap('Daño del comandante de Bea: sumar 1', 20);
     tap('Listo');
+    quiet();
     expect(seat('Ana')).toHaveTextContent('20');
     expect(screen.queryByRole('button', { name: 'Fuera' })).not.toBeInTheDocument();
     tap('Más de Ana');
     tap('Daño del comandante de Bea: sumar 1');
     tap('Listo');
+    quiet();
     expect(screen.getByRole('dialog', { name: 'Ana: 21 de comandante' })).toBeInTheDocument();
     tap('Fuera');
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     expect(saved(sheet).map((value) => value.points)).toEqual([0, 1, 1]);
   });
 
-  it('drenar quita a cada rival y suma la vida a quien drena', () => {
+  it('drenar quita 1 a cada rival y da 1, sean cuantos sean', () => {
     open(commander());
     tap('Más de Ana');
-    tap('Drenar 1');
+    tap('Rivales −1, yo +1');
     tap('Listo');
-    expect(seat('Ana')).toHaveTextContent('42');
+    expect(seat('Ana')).toHaveTextContent('41');
     expect(seat('Bea')).toHaveTextContent('39');
     expect(seat('Carlos')).toHaveTextContent('39');
   });
@@ -197,6 +214,85 @@ describe('contador de vidas', () => {
     tap('Carlos');
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     expect(saved(sheet).map((value) => value.points)).toEqual([0, 0, 1]);
+  });
+});
+
+describe('lo que pidieron en la tienda', () => {
+  it('si caen los dos no gana quien está a cero: se pregunta', async () => {
+    const { sheet } = open(game('Flesh and Blood', 'VERSUS'));
+    tap('Ana: quitar 1', 40);
+    quiet();
+    tap('Seguir');
+    tap('Bea: quitar 1', 40);
+    quiet();
+    expect(screen.getByRole('dialog', { name: 'Caéis los dos' })).toBeInTheDocument();
+    tap('Empate');
+    await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    expect(saved(sheet).map((value) => value.won)).toEqual([false, false]);
+  });
+
+  it('dos que caen a la vez comparten puesto', async () => {
+    const { sheet } = open(commander());
+    tap('Ana: quitar 1', 40);
+    tap('Bea: quitar 1', 40);
+    quiet();
+    expect(screen.getByRole('dialog', { name: 'Caen Ana y Bea' })).toBeInTheDocument();
+    tap('Fuera');
+    await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    expect(saved(sheet).map((value) => value.points)).toEqual([0, 0, 1]);
+  });
+
+  it('rendirse se confirma', async () => {
+    const { sheet } = open(magic());
+    tap('Más de Ana');
+    tap('Me rindo');
+    expect(sheet.add).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Gana Bea' })).toBeInTheDocument();
+    tap('Apuntar');
+    await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    expect(saved(sheet)).toMatchObject([{ won: false }, { won: true }]);
+  });
+
+  it('la flecha devuelve a la mesa a quien acaba de caer', async () => {
+    const shown = commander();
+    const { sheet, show } = open(shown);
+    tap('Más de Ana');
+    tap('Estoy fuera');
+    tap('Fuera');
+    await act(async () => {});
+    const [entry] = match('ROUND_POINTS').entries;
+    show({ ...shown, entries: [entry] });
+    tap('Deshacer');
+    expect(sheet.remove).toHaveBeenCalledWith(entry.id);
+  });
+
+  it('la siguiente la empieza quien ha perdido', () => {
+    const shown = magic();
+    const { show } = open(shown);
+    show({ ...shown, entries: match('VERSUS').entries });
+    expect(seat('Bea')).toHaveTextContent('Empieza');
+  });
+
+  it('cada uno empieza con la vida de su base, y se recuerda en la siguiente', () => {
+    const shown = game('Star Wars: Unlimited', 'VERSUS', { target: 2 });
+    const { show } = open(shown);
+    tap('Más de Ana');
+    tap('25');
+    tap('Listo');
+    expect(seat('Ana')).toHaveTextContent('25');
+    expect(seat('Bea')).toHaveTextContent('30');
+    show({ ...shown, entries: match('VERSUS').entries });
+    expect(seat('Ana')).toHaveTextContent('25');
+  });
+
+  it('un golpe de cualquier cantidad se escribe', () => {
+    open(game('Yu-Gi-Oh!', 'VERSUS'));
+    tap('Más de Ana');
+    tap('Otra cantidad');
+    ['2', '8', '5', '0'].forEach((key) => tap(key));
+    tap('Quitar');
+    tap('Listo');
+    expect(seat('Ana')).toHaveTextContent('5150');
   });
 });
 
@@ -216,7 +312,61 @@ describe('tanteo', () => {
     tap('Órdago');
     tap('Bea');
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
-    expect(saved(sheet)).toMatchObject([{ won: false }, { won: true }]);
+    expect(saved(sheet)).toMatchObject([
+      { won: false, extras: null },
+      { won: true, extras: { ordagos: 1 } },
+    ]);
+  });
+
+  it('un toque de más al cerrar se deshace desde el aviso', () => {
+    open(mus());
+    tap('Ana: sumar 5', 8);
+    tap('Quitar lo último');
+    expect(screen.queryByRole('dialog', { name: 'Juego para Ana' })).not.toBeInTheDocument();
+    expect(seat('Ana')).toHaveTextContent('35');
+  });
+
+  it('la mano sigue de un juego al siguiente', async () => {
+    const shown = mus();
+    const { show } = open(shown);
+    tap(/Ana es mano/);
+    tap(/Bea es mano/);
+    tap('Ana: sumar 5', 8);
+    tap('Apuntar');
+    await act(async () => {});
+    show({ ...shown, entries: match('SETS').entries });
+    expect(screen.getByRole('button', { name: /Bea es mano/ })).toBeInTheDocument();
+  });
+
+  it('al guiñote, si los dos pasan de 101 se pregunta quién gana', async () => {
+    const { sheet } = open(game('Guiñote', 'SETS', { setPoints: 101, target: 3 }));
+    tap('Ana: sumar 40', 3);
+    tap('Seguir sumando');
+    tap('Bea: sumar 40', 3);
+    tap('Cerrar juego');
+    tap('Bea');
+    await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    expect(saved(sheet)).toMatchObject([
+      { points: 120, won: false },
+      { points: 120, won: true },
+    ]);
+  });
+
+  it('el set de pádel no se cierra 6-5, pero sí 7-6', () => {
+    open(game('Pádel', 'SETS', { setPoints: 6, target: 2 }));
+    tap('Bea: sumar 1', 5);
+    tap('Ana: sumar 1', 6);
+    expect(screen.queryByRole('dialog', { name: /Set para/ })).not.toBeInTheDocument();
+    tap('Bea: sumar 1');
+    tap('Ana: sumar 1');
+    expect(screen.getByRole('dialog', { name: 'Set para Ana' })).toBeInTheDocument();
+  });
+
+  it('dice quién saca: dos cada uno', () => {
+    open(game('Ping-pong', 'SETS', { setPoints: 11, target: 3 }));
+    expect(screen.getByRole('button', { name: /Saca Ana/ })).toBeInTheDocument();
+    tap('Ana: sumar 1', 2);
+    expect(screen.getByRole('button', { name: /Saca Bea/ })).toBeInTheDocument();
   });
 
   it('al ping-pong hay que ganar de dos', () => {
@@ -235,10 +385,64 @@ describe('libreta', () => {
     tap('2');
     tap('5');
     tap('Siguiente');
-    tap('Cierra con -10');
+    tap('−10');
     tap('Apuntar ronda');
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     expect(saved(sheet).map((value) => value.points)).toEqual([25, -10]);
+  });
+
+  it('tras el −10, otra cifra empieza de nuevo', async () => {
+    const { sheet } = open(game('Chinchón', 'ROUND_POINTS', { target: 100 }));
+    tap('−10');
+    tap('5');
+    tap('Apuntar ronda');
+    expect(sheet.add).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Sin puntos: Bea' })).toBeInTheDocument();
+    tap('Cuentan 0');
+    await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    expect(saved(sheet).map((value) => value.points)).toEqual([5, 0]);
+  });
+
+  it('solo reparte quien sigue en pie, y solo donde se reparte', () => {
+    const shown = game('Chinchón', 'ROUND_POINTS', { target: 100 });
+    const [ana, bea] = shown.state.sides;
+    const { show } = open(shown);
+    show({ ...shown, state: { ...shown.state, sides: [{ ...ana, eliminated: true }, bea] } });
+    expect(screen.getByRole('button', { name: /Reparte Bea/ })).toBeInTheDocument();
+    show(game('Tabú', 'ROUND_POINTS'));
+    expect(screen.queryByText(/Reparte/)).not.toBeInTheDocument();
+  });
+
+  it('una ronda de antes se corrige, y sin meta se termina desde la libreta', async () => {
+    const shown = game('Tabú', 'ROUND_POINTS');
+    const { entries } = match('ROUND_POINTS');
+    const { sheet } = open({ ...shown, entries });
+    tap('Rondas anteriores');
+    tap('Corregir la ronda 1');
+    tap('Borrar');
+    tap('8');
+    tap('Guardar');
+    await waitFor(() => expect(sheet.edit).toHaveBeenCalled());
+    expect(vi.mocked(sheet.edit).mock.calls[0][1].map((value) => value.points)).toEqual([8, 5]);
+    tap('Rondas anteriores');
+    tap('Terminar partida');
+    expect(sheet.finish).toHaveBeenCalled();
+  });
+
+  it('a los dardos se ve lo que queda, si se pasa y quién cierra', () => {
+    const shown = game('Dardos 301', 'ROUND_POINTS', {
+      mode: 'COUNTDOWN',
+      start: 301,
+      target: 301,
+    });
+    open(shown);
+    ['3', '0'].forEach((key) => tap(key));
+    expect(screen.getByRole('button', { name: /Ana/ })).toHaveTextContent('Le quedan 271');
+    tap('2');
+    expect(screen.getByRole('button', { name: /Ana/ })).toHaveTextContent('Se pasa');
+    tap('Borrar');
+    tap('1');
+    expect(screen.getByRole('button', { name: 'Cierra Ana' })).toBeEnabled();
   });
 
   it('con una ronda de camino no se apunta otra', () => {

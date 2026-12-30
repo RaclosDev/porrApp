@@ -1,17 +1,29 @@
-import { ArrowLeftRight, Dices, History, LogOut, Menu, Trophy, Undo2 } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Dices,
+  History,
+  LogOut,
+  Menu,
+  RotateCcw,
+  Trophy,
+  Undo2,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { usePortrait } from './usePortrait';
 import LifeDetails, { type Rival } from './LifeDetails';
 import LifeSeatPanel from './LifeSeatPanel';
 import {
+  type LifeState,
   changeCounter,
   changeLife,
   footprint,
   hitBy,
   hitRivals,
+  markFall,
   newGame,
   outBy,
   spare,
+  startWith,
   togglePartners,
 } from './lifeGame';
 import TableDialog from './TableDialog';
@@ -22,6 +34,8 @@ import { useTableState } from './useTableState';
 type Open = { kind: 'seat'; id: number; turn: Turn } | { kind: 'menu' | 'log' | 'winner' } | null;
 
 const SPIN_STEP_MS = 90;
+/** Quien llega a cero no cae mientras se siguen tocando vidas: puede que caiga alguien más a la vez. */
+const SETTLE_MS = 2000;
 
 const anyOf = (ids: number[]) => ids[Math.floor(Math.random() * ids.length)];
 
@@ -38,14 +52,14 @@ export default function LifeTable({
 }: TableProps & { tool: LifeTool }) {
   const duel = match.sheet === 'VERSUS';
   const ids = match.sides.map((side) => side.id);
-  const setup = useTableState<{ order: number[]; start: number; starter: number | null }>(
+  const setup = useTableState<{ order: number[]; start: number; own: Record<number, number> }>(
     `${match.id}:setup`,
-    () => ({ order: ids, start: tool.start, starter: null }),
+    () => ({ order: ids, start: tool.start, own: {} }),
   );
-  const { order, start } = setup.now;
-  // En un duelo, cada partida del mejor de tres empieza de cero.
+  const { order, start, own } = setup.now;
+  // En un duelo, cada partida del mejor de tres empieza de cero, y con lo mismo cada uno.
   const table = useTableState(`${match.id}:${duel ? match.entries.length : 'all'}`, () =>
-    newGame(ids, start, setup.now.starter),
+    newGame(ids, (id) => own[id] ?? start),
   );
   const state = table.now;
   const [open, setOpen] = useState<Open>(null);
@@ -54,6 +68,17 @@ export default function LifeTable({
   const spin = useRef(0);
   useEffect(() => () => window.clearInterval(spin.current), []);
   const portrait = usePortrait();
+  const [leaving, setLeaving] = useState<number | null>(null);
+  const [moving, setMoving] = useState(false);
+  const settle = useRef(0);
+  useEffect(() => () => window.clearTimeout(settle.current), []);
+  /** Un cambio de vidas o contadores: hasta que la mesa se queda quieta no se pregunta quién cae. */
+  const play = (next: (now: LifeState) => LifeState) => {
+    table.change(next);
+    setMoving(true);
+    window.clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => setMoving(false), SETTLE_MS);
+  };
 
   const nameOf = (id: number) => {
     const side = match.sides.find((one) => one.id === id);
@@ -62,12 +87,12 @@ export default function LifeTable({
   const serverSide = (id: number) => match.state.sides.find((side) => side.sideId === id);
   const isOut = (id: number) => !duel && !!serverSide(id)?.eliminated;
   const standing = ids.filter((id) => !isOut(id));
+  const lastEntry = match.entries[match.entries.length - 1];
+  // Todos los que están para caer, también a quien se dejó seguir; `falling`, los que aún no se han preguntado.
+  const down = standing.filter((id) => outBy(state.seats[id], tool));
   const falling = match.state.finished
     ? []
-    : standing.filter(
-        (id) =>
-          outBy(state.seats[id], tool) && state.seats[id].spared !== footprint(state.seats[id]),
-      );
+    : down.filter((id) => state.seats[id].spared !== footprint(state.seats[id]));
   const reached =
     tool.goal !== undefined && !match.state.finished
       ? ids.find(
@@ -77,17 +102,27 @@ export default function LifeTable({
         )
       : undefined;
 
-  const wins = async (winner: number) => {
-    const loser = ids.find((id) => id !== winner) ?? null;
-    const saved = await actions.add(
-      ids.map((id) => ({ sideId: id, won: id === winner, extras: null })),
+  // En un mejor de tres, la siguiente la empieza quien ha perdido.
+  const loser =
+    duel && lastEntry?.values.some((value) => value.won)
+      ? lastEntry.values.find((value) => !value.won)?.sideId
+      : undefined;
+  const starter = state.starter ?? loser;
+  const choosing = state.log.length === 0;
+
+  const wins = (winner: number | null) =>
+    actions.add(
+      ids.map((id) => ({
+        sideId: id,
+        ...(winner === null ? { points: 0 } : {}),
+        won: id === winner,
+        extras: null,
+      })),
       match.entries.length,
     );
-    // La siguiente la empieza quien ha perdido.
-    if (saved) setup.change((now) => ({ ...now, starter: loser }));
-  };
-  const fall = (fallen: number[]) =>
-    actions.add(
+  const fall = async (fallen: number[]) => {
+    const entries = match.entries.length + 1;
+    const saved = await actions.add(
       ids.map((id) => ({
         sideId: id,
         points: standing.includes(id) && !fallen.includes(id) ? 1 : 0,
@@ -96,24 +131,90 @@ export default function LifeTable({
       })),
       match.entries.length,
     );
-  const leave = (id: number) => {
-    setOpen(null);
-    void (duel ? wins(ids.find((other) => other !== id)!) : fall([id]));
+    if (saved)
+      table.change((now) => markFall(now, fallen, fallen.map(nameOf).join(' y '), entries));
   };
-  const restart = (nextStart = start) => {
-    setup.change((now) => ({ ...now, start: nextStart }));
-    table.change((now) => newGame(ids, nextStart, now.starter, now));
+  const restart = (all?: number) => {
+    const next = all === undefined ? { start, own } : { start: all, own: {} };
+    setup.change((now) => ({ ...now, ...next }));
+    table.change((now) =>
+      newGame(
+        ids,
+        (id) => (next.own as Record<number, number>)[id] ?? next.start,
+        now.starter,
+        now,
+      ),
+    );
     setOpen(null);
   };
 
   // Recién empezada la siguiente, deshacer recupera la que se acaba de apuntar.
-  const back = duel && !table.canUndo ? match.entries[match.entries.length - 1] : undefined;
+  const back = duel && !table.canUndo ? lastEntry : undefined;
+  const undo = async () => {
+    if (back) return void actions.remove(back.id);
+    // Lo último ha sido una caída: vuelve a la mesa quien cayó.
+    const fell = state.fell !== undefined && state.fell !== table.before?.fell;
+    if (fell && lastEntry && state.fell === match.entries.length) {
+      if (!(await actions.remove(lastEntry.id))) return;
+    }
+    table.undo();
+  };
+
+  /** Lo que se pregunta antes de apuntar nada, y qué se puede contestar. */
+  const other = (id: number) => ids.find((one) => one !== id)!;
+  const ask = (() => {
+    const winner = (id: number, label = 'Apuntar') => ({ label, run: () => void wins(id) });
+    if (leaving !== null) {
+      return duel
+        ? { title: `Gana ${nameOf(other(leaving))}`, answers: [winner(other(leaving))], who: [] }
+        : {
+            title: `Se va ${nameOf(leaving)}`,
+            answers: [{ label: 'Fuera', run: () => void fall([leaving]) }],
+            who: [],
+          };
+    }
+    if (moving || open) return null;
+    if (reached !== undefined) {
+      return { title: `Gana ${nameOf(reached)}`, answers: [winner(reached)], who: [reached] };
+    }
+    if (falling.length === 0) return null;
+    if (duel && down.length > 1) {
+      return {
+        title: 'Caéis los dos',
+        answers: [
+          match.rules.target
+            ? { label: 'Repetir', run: () => restart() }
+            : { label: 'Empate', run: () => void wins(null) },
+          ...ids.map((id) => winner(id, `Gana ${nameOf(id)}`)),
+        ],
+        who: down,
+      };
+    }
+    if (duel) {
+      const left = other(falling[0]);
+      return { title: `Gana ${nameOf(left)}`, answers: [winner(left)], who: falling };
+    }
+    return {
+      title:
+        down.length > 1
+          ? `Caen ${down.map(nameOf).join(' y ')}`
+          : `${nameOf(down[0])}: ${outBy(state.seats[down[0]], tool)!.toLowerCase()}`,
+      answers: [
+        { label: 'Fuera', run: () => void fall(down) },
+        // A alguien de los caídos se le dejó seguir antes: puede que ahora también.
+        ...(down.length > falling.length
+          ? [{ label: `Solo ${falling.map(nameOf).join(' y ')}`, run: () => void fall(falling) }]
+          : []),
+      ],
+      who: down,
+    };
+  })();
 
   const whoStarts = () => {
     setOpen(null);
     const chosen = anyOf(standing);
-    const settle = () => table.change((now) => ({ ...now, starter: chosen }));
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return settle();
+    const choose = () => table.change((now) => ({ ...now, starter: chosen }));
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return choose();
     // La luz da un par de vueltas y se para en quien empieza.
     const round = order.filter((id) => standing.includes(id));
     let left = round.length * 2 + round.indexOf(chosen) + 1;
@@ -124,7 +225,7 @@ export default function LifeTable({
       if (--left > 0) return;
       window.clearInterval(spin.current);
       window.setTimeout(() => setSpinning(null), 900);
-      settle();
+      choose();
     }, SPIN_STEP_MS);
   };
 
@@ -139,7 +240,6 @@ export default function LifeTable({
     setSwapping(null);
   };
 
-  const lastFall = match.entries[match.entries.length - 1];
   const rows = seating(order.length, portrait);
   let seatAt = 0;
   const details = open?.kind === 'seat' ? open : null;
@@ -169,7 +269,8 @@ export default function LifeTable({
                   seat={state.seats[id]}
                   tool={tool}
                   wins={duel && match.rules.target ? (serverSide(id)?.wins ?? 0) : undefined}
-                  starts={state.starter === id && spinning === null}
+                  starts={starter === id && spinning === null}
+                  choose={tool.own && choosing && match.entries.length === 0}
                   monarch={state.monarch === id}
                   out={isOut(id) ? (serverSide(id)?.placement ?? null) : undefined}
                   lit={spinning === id}
@@ -178,9 +279,7 @@ export default function LifeTable({
                       ? { chosen: swapping.includes(id), onPick: () => pickSeat(id) }
                       : undefined
                   }
-                  onLife={(delta) =>
-                    table.change((now) => changeLife(now, id, delta, nameOf(id), tool))
-                  }
+                  onLife={(delta) => play((now) => changeLife(now, id, delta, nameOf(id), tool))}
                   onDetails={() => setOpen({ kind: 'seat', id, turn })}
                 />
               );
@@ -191,8 +290,8 @@ export default function LifeTable({
           <button
             type="button"
             aria-label="Deshacer"
-            disabled={back ? actions.busy : !table.canUndo}
-            onClick={() => (back ? void actions.remove(back.id) : table.undo())}
+            disabled={actions.busy || (!back && !table.canUndo)}
+            onClick={() => void undo()}
           >
             <Undo2 size={22} aria-hidden="true" />
           </button>
@@ -209,7 +308,11 @@ export default function LifeTable({
 
       {details && (
         <TableDialog
-          title={nameOf(details.id)}
+          title={
+            isOut(details.id)
+              ? nameOf(details.id)
+              : `${nameOf(details.id)} · ${state.seats[details.id].life}`
+          }
           turn={details.turn}
           wide={!isOut(details.id)}
           onClose={() => setOpen(null)}
@@ -222,7 +325,7 @@ export default function LifeTable({
                 // Solo la última caída: las de después cuentan con que esta ya no estaba.
                 disabled={
                   actions.busy ||
-                  !lastFall ||
+                  !lastEntry ||
                   match.entries
                     .slice(0, -1)
                     .some(
@@ -232,7 +335,7 @@ export default function LifeTable({
                 onClick={() => {
                   setOpen(null);
                   table.change((now) => spare(now, [details.id]));
-                  void actions.remove(lastFall.id);
+                  void actions.remove(lastEntry.id);
                 }}
               >
                 Vuelve a la partida
@@ -245,21 +348,26 @@ export default function LifeTable({
               rivals={rivalsOf(details.id)}
               monarch={state.monarch === details.id}
               duel={duel}
+              choosing={choosing}
+              onStart={(life) => {
+                setup.change((now) => ({ ...now, own: { ...now.own, [details.id]: life } }));
+                table.change((now) => startWith(now, details.id, life));
+              }}
+              onLife={(delta) =>
+                play((now) => changeLife(now, details.id, delta, nameOf(details.id), tool))
+              }
               onHit={(key, delta) =>
-                table.change((now) => hitBy(now, details.id, key, delta, nameOf(details.id)))
+                play((now) => hitBy(now, details.id, key, delta, nameOf(details.id)))
               }
               onCounter={(counter, delta) =>
-                table.change((now) =>
-                  changeCounter(now, details.id, counter, delta, nameOf(details.id)),
-                )
+                play((now) => changeCounter(now, details.id, counter, delta, nameOf(details.id)))
               }
               onRivals={(drain) =>
-                table.change((now) =>
+                play((now) =>
                   hitRivals(
                     now,
                     details.id,
                     standing.filter((id) => id !== details.id),
-                    1,
                     drain,
                     nameOf(details.id),
                   ),
@@ -272,12 +380,10 @@ export default function LifeTable({
                   monarch: now.monarch === details.id ? null : details.id,
                 }))
               }
-              onBlow={(amount) =>
-                table.change((now) =>
-                  changeLife(now, details.id, -amount, nameOf(details.id), tool),
-                )
-              }
-              onOut={() => leave(details.id)}
+              onOut={() => {
+                setOpen(null);
+                setLeaving(details.id);
+              }}
             />
           )}
           <button
@@ -290,55 +396,30 @@ export default function LifeTable({
         </TableDialog>
       )}
 
-      {!details && falling.length > 0 && (
-        <TableDialog
-          title={
-            duel
-              ? falling.length > 1
-                ? 'Caéis a la vez'
-                : `Gana ${nameOf(ids.find((id) => id !== falling[0])!)}`
-              : `${falling.map(nameOf).join(' y ')}: ${outBy(state.seats[falling[0]], tool)!.toLowerCase()}`
-          }
-        >
+      {ask && (
+        <TableDialog title={ask.title}>
           <div className="table-choices">
+            {ask.answers.map(({ label: text, run }, index) => (
+              <button
+                key={text}
+                type="button"
+                className={`table-btn${index === 0 ? ' is-main' : ''}`}
+                disabled={actions.busy}
+                onClick={() => {
+                  setLeaving(null);
+                  run();
+                }}
+              >
+                {text}
+              </button>
+            ))}
             <button
               type="button"
-              className="table-btn is-main"
-              disabled={actions.busy}
+              className="table-btn"
               onClick={() => {
-                if (!duel) return void fall(falling);
-                if (falling.length > 1) return restart();
-                void wins(ids.find((id) => id !== falling[0])!);
+                setLeaving(null);
+                if (ask.who.length) table.change((now) => spare(now, ask.who));
               }}
-            >
-              {duel ? (falling.length > 1 ? 'Repetir' : 'Apuntar') : 'Fuera'}
-            </button>
-            <button
-              type="button"
-              className="table-btn"
-              onClick={() => table.change((now) => spare(now, falling))}
-            >
-              Seguir
-            </button>
-          </div>
-        </TableDialog>
-      )}
-
-      {!details && reached !== undefined && (
-        <TableDialog title={`Gana ${nameOf(reached)}`}>
-          <div className="table-choices">
-            <button
-              type="button"
-              className="table-btn is-main"
-              disabled={actions.busy}
-              onClick={() => void wins(reached)}
-            >
-              Apuntar
-            </button>
-            <button
-              type="button"
-              className="table-btn"
-              onClick={() => table.change((now) => spare(now, [reached]))}
             >
               Seguir
             </button>
@@ -348,7 +429,7 @@ export default function LifeTable({
 
       {open?.kind === 'menu' && (
         <TableDialog title={match.gameName} wide onClose={() => setOpen(null)}>
-          {tool.starts.length > 1 && (
+          {tool.starts.length > 1 && !tool.own && (
             <fieldset className="table-starts">
               <legend>Empezar de cero con</legend>
               {tool.starts.map((amount) => (
@@ -356,7 +437,7 @@ export default function LifeTable({
                   key={amount}
                   type="button"
                   className="table-btn"
-                  aria-pressed={amount === state.start}
+                  aria-pressed={amount === start}
                   // Con gente ya fuera, volver a empezar no los devuelve a la mesa.
                   disabled={standing.length < ids.length}
                   onClick={() => restart(amount)}
@@ -367,6 +448,11 @@ export default function LifeTable({
             </fieldset>
           )}
           <div className="table-menu">
+            {(tool.own || tool.starts.length === 1) && (
+              <button type="button" onClick={() => restart()}>
+                <RotateCcw size={22} aria-hidden="true" /> Empezar de cero
+              </button>
+            )}
             <button type="button" onClick={whoStarts}>
               <Dices size={22} aria-hidden="true" /> ¿Quién empieza?
             </button>

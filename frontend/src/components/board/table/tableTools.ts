@@ -14,8 +14,10 @@ export interface LifeTool {
   goal?: number;
   poison?: boolean;
   commander?: boolean;
-  /** Golpes habituales, además de partir por dos (Yu-Gi-Oh!). */
-  blows?: number[];
+  /** Partir por dos (Yu-Gi-Oh!). */
+  half?: boolean;
+  /** Cada uno empieza con lo suyo, según su base o su héroe. */
+  own?: boolean;
 }
 
 /** Tanteo de dos bandos hasta cerrar un juego: lo lleva una persona. */
@@ -24,19 +26,32 @@ export interface TallyTool {
   steps: number[];
   /** Piedras y amarracos en vez de solo la cifra. */
   stones?: boolean;
-  /** Se gana el juego de golpe. */
-  instant?: string;
+  /** Cualquier otra cantidad, con teclado. */
+  typed?: boolean;
+  /** Se gana el juego de golpe; `counts` es el dato extra que suma. */
+  instant?: { label: string; counts?: string };
   /** De quién es la mano, que va rotando. */
   hand?: boolean;
-  /** Hay que ganar de dos. */
+  /** Hay que ganar de dos, salvo que se llegue a `cap`. */
   byTwo?: boolean;
+  cap?: number;
+  /** Saca uno dos veces y luego el otro; desde el empate a uno del final, una cada uno. */
+  serve?: boolean;
+  /** Si los dos pasan de la meta no gana quien más suma: se pregunta. */
+  both?: boolean;
+  /** Cómo se llama lo que se gana. */
+  unit?: string;
 }
 
 /** Libreta: los puntos de cada uno, ronda a ronda, con teclado propio. */
 export interface RoundsTool {
   kind: 'ROUNDS';
-  /** Atajo del juego (el −10 de quien cierra en el chinchón). */
-  shortcut?: number;
+  /** Puntos con nombre propio (el −10 de quien cierra en el chinchón). */
+  shortcuts?: number[];
+  /** Es de cartas y se reparte por turnos. */
+  deals?: boolean;
+  /** Cómo se llama cada ronda. */
+  unit?: string;
 }
 
 export type TableTool = LifeTool | TallyTool | RoundsTool;
@@ -52,22 +67,36 @@ const life = (start: number, starts: number[], more: Partial<LifeTool> = {}): Li
 
 /** Por nombre, como los dibujos: sirve también para un «Magic Modern» creado a mano. */
 const LIFE: [RegExp, LifeTool][] = [
-  [/commander|\bedh\b/, life(40, [40, 30, 25], { poison: true, commander: true })],
+  [/commander|\bedh\b/, life(40, [40, 30, 25, 20], { poison: true, commander: true })],
   [/magic|\bmtg\b/, life(20, [20, 25, 30, 40], { poison: true })],
-  [/yu-?gi-?oh/, life(8000, [8000, 4000], { step: 100, hold: 1000, blows: [50, 500, 1000] })],
+  [/yu-?gi-?oh/, life(8000, [8000, 4000], { step: 100, hold: 1000, half: true })],
   [/lorcana/, life(0, [0], { goal: 20 })],
-  [/star wars: unlimited|\bswu\b/, life(30, [25, 27, 28, 30, 33])],
-  [/flesh and blood/, life(40, [40, 20])],
+  [/star wars: unlimited|\bswu\b/, life(30, [30, 28, 27, 26, 25, 24, 33, 34, 35], { own: true })],
+  [/flesh and blood/, life(40, [40, 38, 36, 32, 30, 20, 18, 15], { own: true })],
 ];
 
 const TALLY: [RegExp, Omit<TallyTool, 'kind'>][] = [
-  [/\bmus\b/, { steps: [1, 2, 3, 5], stones: true, instant: 'Órdago', hand: true }],
-  [/\btruco?\b/, { steps: [1, 2, 3, 4], instant: 'Joc fora', hand: true }],
-  [/guinote/, { steps: [1, 5, 10, 20, 40] }],
-  [/ping|tenis de mesa/, { steps: [1], byTwo: true }],
-  [/padel|tenis/, { steps: [1] }],
-  [/backgammon/, { steps: [1, 2, 3] }],
+  [
+    /\bmus\b/,
+    {
+      steps: [1, 2, 3, 5],
+      stones: true,
+      instant: { label: 'Órdago', counts: 'ordagos' },
+      hand: true,
+    },
+  ],
+  [/\btruco\b/, { steps: [1, 2, 3, 4], hand: true }],
+  [/\btruc\b/, { steps: [1, 2, 3, 4], instant: { label: 'Joc fora' }, hand: true }],
+  [/guinote/, { steps: [1, 5, 10, 20, 40], typed: true, both: true }],
+  [/cuatrola/, { steps: [1, 2, 4, 5] }],
+  [/petanca/, { steps: [1, 2, 3] }],
+  [/ping|tenis de mesa/, { steps: [1], byTwo: true, serve: true }],
+  [/padel|tenis/, { steps: [1], byTwo: true, cap: 7, unit: 'Set' }],
+  [/backgammon/, { steps: [1, 2, 3, 4] }],
 ];
+
+const DEALS =
+  /chinchon|rummy(?!kub)|continental|canasta|corazones|spades|bridge|belote|ocho locos|escoba|butifarra|tute|brisca|skip-bo|toma 6|flip 7|\buno\b/;
 
 const find = <T>(list: [RegExp, T][], name: string) =>
   list.find(([pattern]) => pattern.test(name))?.[1];
@@ -83,10 +112,15 @@ export function tableTool(match: BoardMatch): TableTool | null {
   }
   if (sheet === 'SETS') {
     if (sides.length !== 2 || !rules.setPoints) return null;
-    return { kind: 'TALLY', ...(find(TALLY, name) ?? { steps: [1, 5, 10] }) };
+    return { kind: 'TALLY', ...(find(TALLY, name) ?? { steps: [1, 5, 10], typed: true }) };
   }
   if (sheet !== 'ROUND_POINTS' || (rules.mode && rules.mode !== 'COUNTDOWN')) return null;
-  return { kind: 'ROUNDS', shortcut: /chinchon/.test(name) ? -10 : undefined };
+  return {
+    kind: 'ROUNDS',
+    ...(/chinchon/.test(name) ? { shortcuts: [-10, -25] } : {}),
+    ...(DEALS.test(name) ? { deals: true } : {}),
+    ...(/golf/.test(name) ? { unit: 'Hoyo' } : {}),
+  };
 }
 
 export type Turn = 0 | 90 | 180 | -90;
@@ -104,3 +138,11 @@ export function seating(count: number, portrait: boolean): Turn[][] {
   const top = Math.ceil(count / 2);
   return [Array<Turn>(top).fill(180), Array<Turn>(count - top).fill(0)];
 }
+
+/** Quienes juegan en el orden en que se sientan: las parejas van intercaladas. */
+export const aroundTable = (match: BoardMatch) =>
+  Array.from({ length: Math.max(...match.sides.map((side) => side.playerIds.length)) }, (_, seat) =>
+    match.sides.map((side) => ({ sideId: side.id, name: side.playerNames[seat] })),
+  )
+    .flat()
+    .filter((player) => player.name);

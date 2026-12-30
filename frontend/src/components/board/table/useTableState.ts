@@ -58,7 +58,9 @@ export function useTableState<T>(key: string, initial: () => T) {
       ),
     [],
   );
-  return { now: current.now, change, undo, canUndo: current.past.length > 0 };
+  /** Cómo estaba justo antes de lo último; sin él, no hay nada que deshacer. */
+  const before = current.past[current.past.length - 1] as T | undefined;
+  return { now: current.now, change, undo, before, canUndo: current.past.length > 0 };
 }
 
 /** Al terminar la partida, lo suyo sobra. */

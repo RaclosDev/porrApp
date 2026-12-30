@@ -14,10 +14,11 @@ export interface LifeSeat {
 }
 
 export interface LifeState {
-  start: number;
   seats: Record<number, LifeSeat>;
   starter: number | null;
   monarch: number | null;
+  /** Los apuntes que había tras la última caída: deshacerla borra ese apunte. */
+  fell?: number;
   log: { text: string; key: string; at: number }[];
 }
 
@@ -28,13 +29,12 @@ const fresh = (start: number): LifeSeat => ({ life: start, poison: 0, hits: {}, 
 
 export const newGame = (
   ids: number[],
-  start: number,
+  startOf: (id: number) => number,
   starter: number | null = null,
   before?: LifeState,
 ): LifeState => ({
-  start,
   seats: Object.fromEntries(
-    ids.map((id) => [id, { ...fresh(start), partners: before?.seats[id]?.partners }]),
+    ids.map((id) => [id, { ...fresh(startOf(id)), partners: before?.seats[id]?.partners }]),
   ),
   starter,
   monarch: null,
@@ -114,24 +114,23 @@ export function changeCounter(
   );
 }
 
-/** Todos los rivales en pie pierden `amount`; al drenar, quien lo hace gana lo que pierden entre todos. */
+/** Todos los rivales en pie pierden 1; al drenar, quien lo hace gana 1, sean los que sean. */
 export function hitRivals(
   state: LifeState,
   id: number,
   rivals: number[],
-  amount: number,
   drain: boolean,
   name: string,
 ) {
   let next = state;
   rivals.forEach((rival) => {
-    next = withSeat(next, rival, { life: next.seats[rival].life - amount });
+    next = withSeat(next, rival, { life: next.seats[rival].life - 1 });
   });
-  if (drain) next = withSeat(next, id, { life: next.seats[id].life + amount * rivals.length });
+  if (drain) next = withSeat(next, id, { life: next.seats[id].life + 1 });
   return noted(
     next,
     `${drain ? 'drain' : 'all'}-${id}-${Date.now()}`,
-    drain ? `${name} drena ${amount} a cada rival` : `${name} quita ${amount} a cada rival`,
+    `${name} quita 1 a cada rival${drain ? ' y gana 1' : ''}`,
   );
 }
 
@@ -140,3 +139,19 @@ export const spare = (state: LifeState, ids: number[]) =>
 
 export const togglePartners = (state: LifeState, id: number) =>
   withSeat(state, id, { partners: !state.seats[id].partners });
+
+/** Quien cae suelta la corona. */
+export const markFall = (state: LifeState, fallen: number[], names: string, entries: number) =>
+  noted(
+    {
+      ...state,
+      fell: entries,
+      monarch: state.monarch !== null && fallen.includes(state.monarch) ? null : state.monarch,
+    },
+    `fall-${entries}`,
+    `Fuera: ${names}`,
+  );
+
+/** Con cuánto empieza alguien, antes de que haya pasado nada. */
+export const startWith = (state: LifeState, id: number, life: number) =>
+  withSeat(state, id, { life });

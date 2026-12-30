@@ -2,9 +2,8 @@ import { Crown, Shield, Skull, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { LifeSeat } from './lifeGame';
 import type { LifeTool, Turn } from './tableTools';
+import { usePress } from './usePress';
 
-/** Lo que hay que dejar pulsado para que cuente de más en más, y cada cuánto repite. */
-const HOLD_MS = 450;
 /** El cambio acumulado se queda a la vista este rato: así nadie duda de si ha contado bien. */
 const DELTA_MS = 2200;
 
@@ -17,6 +16,8 @@ interface Props {
   /** Partidas ganadas en un mejor de tres. */
   wins?: number;
   starts: boolean;
+  /** Aún no ha pasado nada y cada uno empieza con lo suyo: se ofrece cambiarlo. */
+  choose?: boolean;
   monarch: boolean;
   /** Puesto en el que ha caído. */
   out?: number | null;
@@ -39,36 +40,13 @@ function LifeZone({
   onTap: () => void;
   onHold: () => void;
 }) {
-  const timer = useRef(0);
-  const held = useRef(false);
-  const repeat = useRef(onHold);
-  useEffect(() => {
-    repeat.current = onHold;
-  });
-  useEffect(() => () => window.clearInterval(timer.current), []);
-  const release = () => window.clearInterval(timer.current);
+  const press = usePress(onTap, onHold);
   return (
     <button
       type="button"
       className={`life-zone ${sign < 0 ? 'is-less' : 'is-more'}`}
       aria-label={label}
-      onPointerDown={() => {
-        held.current = false;
-        release();
-        timer.current = window.setInterval(() => {
-          held.current = true;
-          repeat.current();
-        }, HOLD_MS);
-      }}
-      onPointerUp={release}
-      onPointerLeave={release}
-      onPointerCancel={release}
-      onContextMenu={(event) => event.preventDefault()}
-      onClick={() => {
-        // Al soltar tras dejar pulsado ya ha contado.
-        if (held.current) held.current = false;
-        else onTap();
-      }}
+      {...press}
     >
       <span aria-hidden="true">{sign < 0 ? '−' : '+'}</span>
     </button>
@@ -143,9 +121,10 @@ export default function LifeSeatPanel(props: Props) {
                   <Shield size={16} aria-label="Daño de comandante" /> {worst}
                 </span>
               )}
-              {seat.poison === 0 && worst === 0 && (
-                <SlidersHorizontal size={18} aria-hidden="true" />
-              )}
+              {props.choose
+                ? 'Cambiar'
+                : seat.poison === 0 &&
+                  worst === 0 && <SlidersHorizontal size={18} aria-hidden="true" />}
             </button>
           )}
         </div>

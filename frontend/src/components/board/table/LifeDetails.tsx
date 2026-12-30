@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { Repeat2, Shield, Skull, type LucideIcon } from 'lucide-react';
 import type { LifeSeat } from './lifeGame';
+import NumberPad from './NumberPad';
 import type { LifeTool } from './tableTools';
+import { usePress } from './usePress';
 
 function Counter({
   icon: Icon,
@@ -18,6 +21,14 @@ function Counter({
   note?: string;
   onChange: (delta: number) => void;
 }) {
+  const less = usePress(
+    () => onChange(-1),
+    () => onChange(-5),
+  );
+  const more = usePress(
+    () => onChange(1),
+    () => onChange(5),
+  );
   return (
     <li>
       <Icon size={20} role="img" aria-label={about} />
@@ -25,11 +36,11 @@ function Counter({
         {label}
         {note && <small>{note}</small>}
       </span>
-      <button type="button" aria-label={`${about}: quitar 1`} onClick={() => onChange(-1)}>
+      <button type="button" aria-label={`${about}: quitar 1`} {...less}>
         −
       </button>
       <strong>{value}</strong>
-      <button type="button" aria-label={`${about}: sumar 1`} onClick={() => onChange(1)}>
+      <button type="button" aria-label={`${about}: sumar 1`} {...more}>
         +
       </button>
     </li>
@@ -49,12 +60,14 @@ export default function LifeDetails({
   rivals,
   monarch,
   duel,
+  choosing,
+  onStart,
+  onLife,
   onHit,
   onCounter,
   onRivals,
   onPartners,
   onMonarch,
-  onBlow,
   onOut,
 }: {
   seat: LifeSeat;
@@ -62,17 +75,57 @@ export default function LifeDetails({
   rivals: Rival[];
   monarch: boolean;
   duel: boolean;
+  /** Aún no ha pasado nada: se elige con cuánto se empieza. */
+  choosing: boolean;
+  onStart: (life: number) => void;
+  onLife: (delta: number) => void;
   onHit: (key: string, delta: number) => void;
   onCounter: (counter: 'poison' | 'casts', delta: number) => void;
   onRivals: (drain: boolean) => void;
   onPartners: () => void;
   onMonarch: () => void;
-  /** Un golpe de esa cantidad, o la mitad de lo que queda. */
-  onBlow: (amount: number) => void;
   onOut: () => void;
 }) {
+  const [typing, setTyping] = useState(false);
+  // Aquí no se ven las vidas de los demás: lo pulsado se cuenta en el propio botón.
+  const [dealt, setDealt] = useState({ all: 0, drain: 0 });
+  const times = (count: number) => count > 0 && <small> ×{count}</small>;
+  const use = (then: (amount: number) => void) => (amount: number) => {
+    setTyping(false);
+    then(amount);
+  };
+  if (typing) {
+    return (
+      <NumberPad
+        uses={[
+          { label: 'Quitar', onUse: use((amount) => onLife(-amount)) },
+          { label: 'Sumar', onUse: use(onLife) },
+          {
+            label: 'Dejar en',
+            onUse: use((amount) => (choosing ? onStart(amount) : onLife(amount - seat.life))),
+          },
+        ]}
+      />
+    );
+  }
   return (
     <>
+      {tool.own && choosing && (
+        <fieldset className="table-starts">
+          <legend>Empieza con</legend>
+          {tool.starts.map((amount) => (
+            <button
+              key={amount}
+              type="button"
+              className="table-btn"
+              aria-pressed={amount === seat.life}
+              onClick={() => onStart(amount)}
+            >
+              {amount}
+            </button>
+          ))}
+        </fieldset>
+      )}
       <ul className="life-counters">
         {tool.commander &&
           rivals.map(({ key, name }) => (
@@ -108,11 +161,25 @@ export default function LifeDetails({
       <div className="table-choices is-wide">
         {tool.commander && (
           <>
-            <button type="button" className="table-btn" onClick={() => onRivals(false)}>
-              Rivales −1
+            <button
+              type="button"
+              className="table-btn"
+              onClick={() => {
+                setDealt({ ...dealt, all: dealt.all + 1 });
+                onRivals(false);
+              }}
+            >
+              Rivales −1{times(dealt.all)}
             </button>
-            <button type="button" className="table-btn" onClick={() => onRivals(true)}>
-              Drenar 1
+            <button
+              type="button"
+              className="table-btn"
+              onClick={() => {
+                setDealt({ ...dealt, drain: dealt.drain + 1 });
+                onRivals(true);
+              }}
+            >
+              Rivales −1, yo +1{times(dealt.drain)}
             </button>
             <button type="button" className="table-btn" aria-pressed={monarch} onClick={onMonarch}>
               Monarca
@@ -127,16 +194,14 @@ export default function LifeDetails({
             </button>
           </>
         )}
-        {tool.blows?.map((amount) => (
-          <button key={amount} type="button" className="table-btn" onClick={() => onBlow(amount)}>
-            −{amount}
-          </button>
-        ))}
-        {tool.blows && (
+        <button type="button" className="table-btn" onClick={() => setTyping(true)}>
+          Otra cantidad
+        </button>
+        {tool.half && (
           <button
             type="button"
             className="table-btn"
-            onClick={() => onBlow(Math.floor(seat.life / 2))}
+            onClick={() => onLife(-Math.floor(seat.life / 2))}
           >
             Mitad
           </button>

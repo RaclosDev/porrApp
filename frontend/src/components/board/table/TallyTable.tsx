@@ -3,7 +3,8 @@ import { useState } from 'react';
 import SideFaces from '../sheet/SideFaces';
 import TableDialog from './TableDialog';
 import type { TableProps } from './TableMode';
-import type { TallyTool } from './tableTools';
+import NumberPad from './NumberPad';
+import { aroundTable, type TallyTool } from './tableTools';
 import { useTableState } from './useTableState';
 
 /** Una piedra vale uno y un amarraco cinco. */
@@ -38,29 +39,35 @@ export default function TallyTable({
   const target = match.rules.setPoints!;
   const already = (id: number) =>
     match.state.sides.find((side) => side.sideId === id)?.current ?? 0;
-  const table = useTableState<{ totals: Record<number, number>; hand: number; going?: string }>(
+  const table = useTableState<{ totals: Record<number, number>; going?: boolean }>(
     `${match.id}:${match.entries.length}`,
-    () => ({
-      totals: Object.fromEntries(match.sides.map((side) => [side.id, already(side.id)])),
-      hand: match.entries.length,
-    }),
+    () => ({ totals: Object.fromEntries(match.sides.map((side) => [side.id, already(side.id)])) }),
   );
-  const { totals, hand, going } = table.now;
+  const { totals, going } = table.now;
+  // De quién es la mano o quién sacó primero sigue de un juego a otro.
+  const setup = useTableState(`${match.id}:setup`, () => ({ hand: 0 }));
   const [instant, setInstant] = useState(false);
-  // Alrededor de la mesa las parejas van intercaladas.
-  const around = Array.from(
-    { length: Math.max(...match.sides.map((side) => side.playerIds.length)) },
-    (_, seat) => match.sides.map((side) => side.playerNames[seat]),
-  )
-    .flat()
-    .filter(Boolean);
+  const [typing, setTyping] = useState<number | null>(null);
+  const around = aroundTable(match);
+  const passHand = () => setup.change((now) => ({ hand: now.hand + 1 }));
   const best = [...match.sides].sort((a, b) => totals[b.id] - totals[a.id])[0];
   const gap = Math.abs(totals[match.sides[0].id] - totals[match.sides[1].id]);
-  const closed =
-    !match.state.finished &&
+  const reached =
     totals[best.id] >= target &&
-    gap >= (tool.byTwo ? 2 : 1) &&
-    going !== JSON.stringify(totals);
+    gap >= (tool.byTwo && totals[best.id] < (tool.cap ?? Infinity) ? 2 : 1);
+  const both = !!tool.both && match.sides.every((side) => totals[side.id] >= target);
+  const over = !match.state.finished && (reached || both);
+  const unit = tool.unit ?? 'Juego';
+
+  const played = totals[match.sides[0].id] + totals[match.sides[1].id];
+  const even = 2 * (target - 1);
+  const services = played < even ? Math.floor(played / 2) : target - 1 + played - even;
+  const server = match.sides[(setup.now.hand + match.entries.length + services) % 2];
+  const turn = tool.serve
+    ? `Saca ${label(server)}`
+    : tool.hand && around.length > 1
+      ? `${around[setup.now.hand % around.length].name} es mano`
+      : null;
 
   // Recién empezado el juego, deshacer recupera el que se acaba de apuntar.
   const back = table.canUndo ? undefined : match.entries[match.entries.length - 1];
@@ -70,16 +77,24 @@ export default function TallyTable({
       ...now,
       totals: { ...now.totals, [id]: Math.max(0, now.totals[id] + amount) },
     }));
-  const save = (winner?: number) =>
-    actions.add(
+  const save = async (winner?: number, counts?: string) => {
+    const counted =
+      counts && match.rules.fields?.some((field) => field.key === counts) ? { [counts]: 1 } : null;
+    const saved = await actions.add(
       match.sides.map((side) => ({
         sideId: side.id,
-        points: winner === undefined ? totals[side.id] - already(side.id) : 0,
+        points: counts === undefined ? totals[side.id] - already(side.id) : 0,
         won: side.id === winner,
-        extras: null,
+        extras: side.id === winner ? counted : null,
       })),
       match.entries.length,
     );
+    if (saved && tool.hand) passHand();
+  };
+  const settle = (winner?: number, counts?: string) => {
+    setInstant(false);
+    void save(winner, counts);
+  };
 
   return (
     <>
@@ -88,14 +103,14 @@ export default function TallyTable({
           <button type="button" aria-label="Salir" onClick={onClose}>
             <LogOut size={22} aria-hidden="true" />
           </button>
-          {tool.hand && around.length > 1 ? (
+          {turn ? (
             <button
               type="button"
               className="tally-hand"
-              aria-label={`Mano de ${around[hand % around.length]}: pasar a la siguiente`}
-              onClick={() => table.change((now) => ({ ...now, hand: now.hand + 1 }))}
+              aria-label={`${turn}: pasar al siguiente`}
+              onClick={passHand}
             >
-              <Hand size={18} aria-hidden="true" /> {around[hand % around.length]} es mano
+              <Hand size={18} aria-hidden="true" /> {turn}
             </button>
           ) : (
             <span className="tally-hand">
@@ -114,7 +129,8 @@ export default function TallyTable({
         <div className="tally-sides">
           {match.sides.map((side, index) => {
             const total = totals[side.id];
-            const left = target - total;
+            const rival = match.sides.find((one) => one !== side)!;
+            const left = (tool.byTwo ? Math.max(target, totals[rival.id] + 2) : target) - total;
             const won = match.state.sides.find((one) => one.sideId === side.id)?.wins ?? 0;
             return (
               <section
@@ -126,7 +142,7 @@ export default function TallyTable({
                   <SideFaces side={side} size={32} />
                   <span>{label(side)}</span>
                 </p>
-                <p className="tally-sets" aria-label={`${won} juegos ganados`}>
+                <p className="tally-sets" aria-label={`${won} ganados`}>
                   {Array.from({ length: match.rules.target ?? 1 }, (_, set) => (
                     <i key={set} className={set < won ? 'is-won' : undefined} />
                   ))}
@@ -139,7 +155,9 @@ export default function TallyTable({
                 >
                   <strong>{total}</strong>
                   {tool.stones && <Stones total={total} />}
-                  {left > 0 && left <= Math.max(5, target / 8) && <small>A falta de {left}</small>}
+                  {left > 0 && left <= Math.max(tool.byTwo ? 1 : 5, target / 8) && (
+                    <small>A falta de {left}</small>
+                  )}
                 </button>
                 <div className="tally-keys">
                   {tool.steps.map((step) => (
@@ -152,43 +170,83 @@ export default function TallyTable({
                       +{step}
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    className="is-less"
-                    aria-label={`${label(side)}: quitar 1`}
-                    onClick={() => add(side.id, -1)}
-                  >
-                    −1
-                  </button>
+                  {tool.typed ? (
+                    <button
+                      type="button"
+                      className="is-less"
+                      aria-label={`${label(side)}: otra cantidad`}
+                      onClick={() => setTyping(side.id)}
+                    >
+                      Otra
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="is-less"
+                      aria-label={`${label(side)}: quitar 1`}
+                      onClick={() => add(side.id, -1)}
+                    >
+                      −1
+                    </button>
+                  )}
                 </div>
               </section>
             );
           })}
         </div>
-        {tool.instant && (
+        {over && going ? (
           <button
             type="button"
-            className="table-btn tally-instant"
-            disabled={actions.busy}
-            onClick={() => setInstant(true)}
+            className="table-btn is-main tally-instant"
+            onClick={() => table.change((now) => ({ ...now, going: false }))}
           >
-            {tool.instant}
+            Cerrar {unit.toLowerCase()}
           </button>
+        ) : (
+          tool.instant && (
+            <button
+              type="button"
+              className="table-btn tally-instant"
+              disabled={actions.busy}
+              onClick={() => setInstant(true)}
+            >
+              {tool.instant.label}
+            </button>
+          )
         )}
       </div>
 
+      {typing !== null && (
+        <TableDialog
+          title={label(match.sides.find((side) => side.id === typing)!)}
+          onClose={() => setTyping(null)}
+        >
+          <NumberPad
+            uses={[
+              { label: 'Sumar', sign: 1 },
+              { label: 'Quitar', sign: -1 },
+            ].map(({ label: text, sign }) => ({
+              label: text,
+              onUse: (amount) => {
+                add(typing, sign * amount);
+                setTyping(null);
+              },
+            }))}
+          />
+        </TableDialog>
+      )}
       {instant && (
-        <TableDialog title={`${tool.instant}: ¿quién lo gana?`} onClose={() => setInstant(false)}>
+        <TableDialog
+          title={`${tool.instant!.label}: ¿quién lo gana?`}
+          onClose={() => setInstant(false)}
+        >
           <div className="table-choices">
             {match.sides.map((side, index) => (
               <button
                 key={side.id}
                 type="button"
                 className={`table-btn is-color-${index}`}
-                onClick={() => {
-                  setInstant(false);
-                  void save(side.id);
-                }}
+                onClick={() => settle(side.id, tool.instant!.counts ?? '')}
               >
                 {label(side)}
               </button>
@@ -196,24 +254,34 @@ export default function TallyTable({
           </div>
         </TableDialog>
       )}
-      {closed && (
-        <TableDialog title={`Juego para ${label(best)}`}>
+      {over && !going && typing === null && (
+        <TableDialog
+          title={both ? 'Los dos habéis llegado: ¿quién gana?' : `${unit} para ${label(best)}`}
+        >
           <div className="table-choices">
-            <button
-              type="button"
-              className="table-btn is-main"
-              disabled={actions.busy}
-              onClick={() => void save()}
-            >
-              Apuntar
-            </button>
+            {(both ? match.sides : [best]).map((side) => (
+              <button
+                key={side.id}
+                type="button"
+                className={`table-btn ${both ? `is-color-${match.sides.indexOf(side)}` : 'is-main'}`}
+                disabled={actions.busy}
+                onClick={() => settle(both ? side.id : undefined)}
+              >
+                {both ? label(side) : 'Apuntar'}
+              </button>
+            ))}
             <button
               type="button"
               className="table-btn"
-              onClick={() => table.change((now) => ({ ...now, going: JSON.stringify(now.totals) }))}
+              onClick={() => table.change((now) => ({ ...now, going: true }))}
             >
-              Seguir
+              Seguir sumando
             </button>
+            {table.canUndo && (
+              <button type="button" className="table-btn" onClick={table.undo}>
+                Quitar lo último
+              </button>
+            )}
           </div>
         </TableDialog>
       )}

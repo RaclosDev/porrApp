@@ -442,7 +442,7 @@
 }
 
 .table-starts .table-btn {
-  flex: 1;
+  flex: 1 0 52px;
 }
 
 .table-log {
@@ -550,6 +550,40 @@
   .is-wide .life-counters button {
     height: 40px;
   }
+
+  .number-pad .rounds-pad button,
+  .number-pad .table-btn {
+    min-height: 42px;
+  }
+}
+
+/* ── Teclado ── */
+.number-pad {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 12px;
+}
+
+.number-pad .rounds-pad button {
+  min-height: 52px;
+  background: #2c2f36;
+}
+
+.number-pad-uses {
+  display: grid;
+  grid-template-rows: 1fr repeat(3, 1fr);
+  gap: 6px;
+}
+
+.number-pad-uses output {
+  align-self: center;
+  font-family: Anton, Impact, sans-serif;
+  font-size: 2rem;
+  text-align: center;
+}
+
+.table-dialog.is-wide > .number-pad {
+  grid-column: 1 / -1;
 }
 
 /* ── Tanteo ── */
@@ -825,6 +859,51 @@ button.tally-hand {
 
 .rounds-pad button:active {
   background: #3a3d46;
+}
+
+.rounds-shortcuts {
+  display: flex;
+  gap: 6px;
+}
+
+.rounds-shortcuts button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: #24262c;
+  font-weight: 800;
+}
+
+.rounds-history th button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+}
+
+.table-places {
+  display: grid;
+  gap: 6px;
+  max-height: 40vh;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.table-places li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.table-places strong {
+  font-family: Anton, Impact, sans-serif;
+  font-size: 1.375rem;
+  font-weight: 400;
 }
 
 .rounds-actions {

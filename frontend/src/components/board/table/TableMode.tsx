@@ -17,10 +17,14 @@ export interface TableProps {
   label: (side: BoardSide) => string;
   actions: SheetActions;
   onClose: () => void;
+  onFinish: () => void;
 }
 
 /** La partida a pantalla completa, con el móvil en medio de la mesa: se apunta mientras se juega. */
-export default function TableMode({ tool, ...props }: TableProps & { tool: TableTool }) {
+export default function TableMode({
+  tool,
+  ...props
+}: Omit<TableProps, 'onFinish'> & { tool: TableTool }) {
   const { match, label, onClose } = props;
   // Con un apunte de camino no se hace otro: dos toques seguidos no lo repiten.
   const actions = { ...props.actions, busy: props.actions.busy || !!props.actions.adding };
@@ -50,6 +54,13 @@ export default function TableMode({ tool, ...props }: TableProps & { tool: Table
     };
   }, []);
 
+  const onFinish = () => {
+    forgetTable(match.id);
+    // Los puntos de liga a mano se reparten en la hoja.
+    if (match.rules.leagueSystem === 'MANUAL') onClose();
+    else void actions.finish();
+  };
+  const places = [...match.state.sides].sort((a, b) => a.placement - b.placement);
   const winners = match.sides.filter((side) => match.state.leaderSideIds.includes(side.id));
   return createPortal(
     <div
@@ -60,9 +71,15 @@ export default function TableMode({ tool, ...props }: TableProps & { tool: Table
       aria-label={match.gameName}
       tabIndex={-1}
     >
-      {tool.kind === 'LIFE' && <LifeTable {...props} actions={actions} tool={tool} />}
-      {tool.kind === 'TALLY' && <TallyTable {...props} actions={actions} tool={tool} />}
-      {tool.kind === 'ROUNDS' && <RoundsTable {...props} actions={actions} tool={tool} />}
+      {tool.kind === 'LIFE' && (
+        <LifeTable {...props} actions={actions} onFinish={onFinish} tool={tool} />
+      )}
+      {tool.kind === 'TALLY' && (
+        <TallyTable {...props} actions={actions} onFinish={onFinish} tool={tool} />
+      )}
+      {tool.kind === 'ROUNDS' && (
+        <RoundsTable {...props} actions={actions} onFinish={onFinish} tool={tool} />
+      )}
       {match.state.finished && (
         <TableDialog
           title={
@@ -71,17 +88,22 @@ export default function TableMode({ tool, ...props }: TableProps & { tool: Table
               : `Empate: ${winners.map(label).join(' y ')}`
           }
         >
+          {tool.kind !== 'LIFE' && (
+            <ol className="table-places">
+              {places.map((side) => (
+                <li key={side.sideId}>
+                  <span>{label(match.sides.find((one) => one.id === side.sideId)!)}</span>
+                  <strong>{side.total}</strong>
+                </li>
+              ))}
+            </ol>
+          )}
           <div className="table-choices">
             <button
               type="button"
               className="table-btn is-main"
               disabled={actions.busy}
-              onClick={() => {
-                forgetTable(match.id);
-                // Los puntos de liga a mano se reparten en la hoja.
-                if (match.rules.leagueSystem === 'MANUAL') onClose();
-                else void actions.finish();
-              }}
+              onClick={onFinish}
             >
               Terminar partida
             </button>

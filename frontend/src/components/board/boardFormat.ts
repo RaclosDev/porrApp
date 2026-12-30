@@ -66,7 +66,7 @@ const MODE_FORMS: BoardForm[] = [
     sheet: 'ROUND_POINTS',
     mode: 'ELIMINATION',
     label: 'Orden de caída',
-    hint: 'Un toque en quien va cayendo; gana el último en pie. King of Tokyo, Risk, Jenga.',
+    hint: 'Un toque en quien va cayendo; gana el último en pie. Risk, Jenga.',
   },
   {
     id: 'COUNTDOWN',
