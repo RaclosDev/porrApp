@@ -331,6 +331,11 @@ function SheetView({
         (version) => finishMatch(league.id, id, version, undefined, points),
         'No se pudo terminar',
       )),
+    settle: async (winner) =>
+      !!(await write(
+        (version) => finishMatch(league.id, id, version, undefined, undefined, winner),
+        'No se pudo guardar',
+      )),
     reopen: () =>
       void board.changeMatch(() => enqueue(() => reopenMatch(league.id, id)), 'No se pudo reabrir'),
     rematch: async () => {

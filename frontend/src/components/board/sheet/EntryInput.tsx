@@ -1,5 +1,5 @@
 import BidsInput from './BidsInput';
-import CategoriesInput from './CategoriesInput';
+import BreakdownInput from './BreakdownInput';
 import CoopInput from './CoopInput';
 import DuelInput from './DuelInput';
 import FallInput from './FallInput';
@@ -17,7 +17,7 @@ export default function EntryInput(props: EntryInputProps) {
     case 'BIDS':
       return <BidsInput {...props} />;
     case 'CATEGORIES':
-      return <CategoriesInput {...props} />;
+      return <BreakdownInput {...props} />;
     case 'TIME':
       return <TimeInput {...props} />;
   }

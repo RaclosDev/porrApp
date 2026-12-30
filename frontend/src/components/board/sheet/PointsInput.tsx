@@ -251,11 +251,14 @@ export default function PointsInput(props: EntryInputProps) {
             {label(match.sides[active])}
           </button>
         )}
-        <CountersToggle
-          match={match}
-          open={extrasOpen}
-          onToggle={() => setExtrasOpen((open) => !open)}
-        />
+        {/* Dando solo el total, los apartados no son contadores. */}
+        {mode !== 'CATEGORIES' && (
+          <CountersToggle
+            match={match}
+            open={extrasOpen}
+            onToggle={() => setExtrasOpen((open) => !open)}
+          />
+        )}
       </div>
       {warned && wrong >= 0 && (
         <p className="poker-note board-unbalanced" role="alert">

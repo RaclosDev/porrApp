@@ -1,5 +1,5 @@
-import { ArrowLeftRight, Eye, RotateCcw, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeftRight, Eye, Maximize, RotateCcw, Scale, Trash2, Trophy } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import './boardExtras.css';
 import type { BoardMatch, BoardSide } from '../../services/endpoints/board';
 import { confirmAction } from '../../utils/confirmAction';
@@ -15,11 +15,16 @@ import SheetButtons from './sheet/SheetButtons';
 import SheetResult from './sheet/SheetResult';
 import SheetScore from './sheet/SheetScore';
 import { entryKey, useDrafts, useFormKey } from './sheet/draft';
+import PickWinner from './sheet/PickWinner';
+import { hasBreakdown } from './sheet/entryValues';
 import { finishedText } from './sheet/finishedText';
 import { roundName } from './sheet/lateRound';
 import type { RoundActions, SheetActions, SheetForm } from './sheet/sheetTypes';
 import KeptDraft from './sheet/KeptDraft';
 import { roundTexts, useUnsentRounds } from './sheet/unsentRounds';
+import { tableTool } from './table/tableTools';
+
+const TableMode = lazy(() => import('./table/TableMode'));
 
 interface Props {
   match: BoardMatch;
@@ -74,6 +79,9 @@ export default function MatchSheet({
       from: document.querySelector('.board-winner .board-winner-faces'),
     });
   }, [playing, match]);
+  // Jugar con el móvil en medio de la mesa: vidas, tanteo o libreta, según el juego.
+  const [onTable, setOnTable] = useState(false);
+  const tool = editable ? tableTool(match) : null;
   const manual = match.rules.leagueSystem === 'MANUAL' && !isSolo(match);
   // Una partida de un solo apunte, reabierta: ese resultado sale ya puesto para corregirlo.
   const reopened = single ? match.entries[0] : undefined;
@@ -109,31 +117,34 @@ export default function MatchSheet({
     }
     go();
   };
+  const [picking, setPicking] = useState(false);
+  const close = async (send: () => Promise<boolean> | void) => {
+    if (unsaved) {
+      const correcting = pending.edit || !!reopened;
+      const sure = await confirmAction({
+        title: correcting
+          ? 'Hay una corrección sin guardar'
+          : `Hay una ${roundName(match)} sin apuntar`,
+        message: 'Si terminas ahora, no cuenta.',
+        confirmLabel: 'Terminar sin ella',
+      });
+      if (!sure) return false;
+      setDropped(true);
+    }
+    const ok = (await send()) !== false;
+    if (!ok) setDropped(false);
+    else if (unsaved) {
+      forget('entry', 'edit');
+      unsent.discard();
+    }
+    return ok;
+  };
   const actions: RoundActions | undefined = doing && {
     ...doing,
     send: unsent.send,
     follow: unsent.follow,
-    finish: async (points) => {
-      if (unsaved) {
-        const correcting = pending.edit || !!reopened;
-        const sure = await confirmAction({
-          title: correcting
-            ? 'Hay una corrección sin guardar'
-            : `Hay una ${roundName(match)} sin apuntar`,
-          message: 'Si terminas ahora, no cuenta.',
-          confirmLabel: 'Terminar sin ella',
-        });
-        if (!sure) return false;
-        setDropped(true);
-      }
-      const ok = (await doing.finish(points)) !== false;
-      if (!ok) setDropped(false);
-      else if (unsaved) {
-        forget('entry', 'edit');
-        unsent.discard();
-      }
-      return ok;
-    },
+    finish: (points) => close(() => doing.finish(points)),
+    settle: (winner) => close(() => doing.settle(winner)),
     rematch: () => void leave(doing.rematch),
     newGame: () => void leave(doing.newGame),
   };
@@ -161,6 +172,10 @@ export default function MatchSheet({
     !inCup &&
     match.sides.length > 1 &&
     (match.entries.length === 0 || (match.rules.teams === 'FACTIONS' && single));
+  // Un empate se deshace con un toque, y a veces se gana sin que lo diga el marcador (un objetivo secreto).
+  const rivals = match.sides.length > 1 && match.sheet !== 'COOP' && !manual;
+  const tied = rivals && !playing && match.canReopen && match.state.leaderSideIds.length > 1;
+  const winnable = rivals && editable && !(single && match.sheet !== 'FINAL');
   const menu = actions && (
     <MatchMenu
       title={match.gameName}
@@ -172,6 +187,15 @@ export default function MatchSheet({
             icon: <Eye size={20} aria-hidden="true" />,
             onSelect: () => void actions.watchLink(),
           },
+        (tied || winnable) && {
+          label: tied ? 'Desempatar' : 'Alguien gana ya',
+          icon: tied ? (
+            <Scale size={20} aria-hidden="true" />
+          ) : (
+            <Trophy size={20} aria-hidden="true" />
+          ),
+          onSelect: () => setPicking(true),
+        },
         canRegroup &&
           !!actions.regroup && {
             label: match.rules.teams === 'FACTIONS' ? 'Cambiar bandos' : 'Cambiar equipos',
@@ -195,11 +219,29 @@ export default function MatchSheet({
     />
   );
 
+  const pick = actions && picking && (tied || winnable) && (
+    <PickWinner
+      match={match}
+      label={label}
+      actions={actions}
+      title={tied ? '¿Quién gana el desempate?' : '¿Quién gana?'}
+      among={tied ? match.state.leaderSideIds : match.sides.map((side) => side.id)}
+      onDone={() => setPicking(false)}
+    />
+  );
+
   return (
     <div className={`board-sheet${playing ? '' : ' is-done'}`} hidden={hidden}>
       {playing && (
         <MatchFelt match={match} menu={menu}>
-          {onFelt && input}
+          {pick}
+          {tool && onFelt && !pick && (
+            <button type="button" className="board-tool" onClick={() => setOnTable(true)}>
+              <Maximize size={18} aria-hidden="true" />
+              Pantalla completa
+            </button>
+          )}
+          {onFelt && !pick && input}
           {!onFelt && <SheetScore match={match} names={names} label={label} />}
         </MatchFelt>
       )}
@@ -217,6 +259,17 @@ export default function MatchSheet({
               {match.tournamentRound ? ` · ronda ${match.tournamentRound}` : ''}
             </p>
             <SheetResult match={match} names={names} label={label} />
+            {pick}
+            {/* Unas tablas son un resultado; un empate a puntos casi siempre se desempata. */}
+            {actions && tied && !pick && match.sheet !== 'VERSUS' && match.sheet !== 'WINNER' && (
+              <button
+                type="button"
+                className="glass-btn board-untie"
+                onClick={() => setPicking(true)}
+              >
+                <Scale size={18} aria-hidden="true" /> Desempatar
+              </button>
+            )}
             {actions && <SheetButtons match={match} actions={actions} />}
           </>
         )}
@@ -289,7 +342,7 @@ export default function MatchSheet({
             !(
               single &&
               match.entries.length === 1 &&
-              (playing ? !manual : match.rules.mode !== 'CATEGORIES')
+              (playing ? !manual : !hasBreakdown(match))
             ))) && (
           <EntryList
             match={match}
@@ -304,6 +357,17 @@ export default function MatchSheet({
         <FieldsPanel match={match} label={label} actions={actions} onDraft={on.fields} />
         {actions && playing && <SheetButtons match={match} actions={actions} />}
       </section>
+      {onTable && tool && actions && (
+        <Suspense fallback={null}>
+          <TableMode
+            tool={tool}
+            match={match}
+            label={label}
+            actions={actions}
+            onClose={() => setOnTable(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

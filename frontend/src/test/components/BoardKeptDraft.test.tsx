@@ -14,6 +14,7 @@ const act: SheetActions = {
   edit: vi.fn(),
   remove: vi.fn(),
   finish: vi.fn(),
+  settle: vi.fn().mockResolvedValue(true),
   reopen: vi.fn(),
   rematch: vi.fn(),
   newGame: vi.fn(),

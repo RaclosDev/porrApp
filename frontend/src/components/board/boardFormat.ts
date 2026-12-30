@@ -66,7 +66,7 @@ const MODE_FORMS: BoardForm[] = [
     sheet: 'ROUND_POINTS',
     mode: 'ELIMINATION',
     label: 'Orden de caída',
-    hint: 'Un toque en quien va cayendo; gana el último en pie. King of Tokyo, Risk, Jenga.',
+    hint: 'Un toque en quien va cayendo; gana el último en pie. Risk, Jenga.',
   },
   {
     id: 'COUNTDOWN',
@@ -129,9 +129,14 @@ export function formatTime(seconds: number): string {
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
 }
 
-/** Puntos de una ronda de bazas pedidas: acertar da 10 y 5 más por baza; fallar resta 5 por baza de diferencia. */
-export const bidPoints = (bid: number, made: number) =>
-  bid === made ? 10 + 5 * made : -5 * Math.abs(bid - made);
+/**
+ * Puntos de una ronda de bazas pedidas: acertar da 10 y 5 más por baza; fallar resta 5 por baza de diferencia. En el
+ * Wizard, 20 y 10 más por baza, y 10 menos por cada una de diferencia.
+ */
+export const bidPoints = (bid: number, made: number, game = '') => {
+  const [hit, each] = /\bwizard\b/i.test(game) ? [20, 10] : [10, 5];
+  return bid === made ? hit + each * made : -each * Math.abs(bid - made);
+};
 
 /** Lo que se enseña como marcador de un lado: lo que le queda en una cuenta atrás, el tiempo o el total. */
 export function shownTotal(rules: BoardRules, total: number): string {

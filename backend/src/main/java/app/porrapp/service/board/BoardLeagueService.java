@@ -373,6 +373,7 @@ public class BoardLeagueService {
         sidePlayers.deleteAll(moved);
         sidePlayers.flush();
         moved.forEach(row -> sidePlayers.save(new BoardSidePlayer(row.getSideId(), intoPlayerId, leagueId)));
+        moveSideFields(moved, playerId, intoPlayerId);
         moveNights(playerId, intoPlayerId);
         Long account = source.getUserId();
         players.delete(source);
@@ -382,6 +383,19 @@ public class BoardLeagueService {
             players.save(target);
         }
         return changed(league, userId);
+    }
+
+    /** Lo que cada uno llevaba en los cooperativos (su rol, su héroe) va con el número del jugador: pasa al que queda. */
+    private void moveSideFields(List<BoardSidePlayer> moved, Long playerId, Long intoPlayerId) {
+        String mark = BoardMatchService.PLAYER_MARK + playerId;
+        for (BoardMatchSide side : sides.findAllById(moved.stream().map(BoardSidePlayer::getSideId).toList())) {
+            if (side.getFields().keySet().stream().noneMatch(key -> key.endsWith(mark))) continue;
+            Map<String, String> fields = new HashMap<>();
+            side.getFields().forEach((key, value) -> fields.put(!key.endsWith(mark) ? key
+                    : key.substring(0, key.length() - mark.length()) + BoardMatchService.PLAYER_MARK + intoPlayerId, value));
+            side.setFields(fields);
+            sides.save(side);
+        }
     }
 
     /** Dos jugadores de una misma partida no son la misma persona. */
@@ -574,7 +588,7 @@ public class BoardLeagueService {
         if (rules == null) return Rules.empty();
         if (rules.direction() != null && !Set.of("HIGH", "LOW").contains(rules.direction())) throw invalid();
         if (rules.teams() != null && !Set.of("SOLO", "TEAMS", "FACTIONS").contains(rules.teams())) throw invalid();
-        if (rules.atTarget() != null && !Set.of("WIN", "OUT").contains(rules.atTarget())) throw invalid();
+        if (rules.atTarget() != null && !Set.of("WIN", "ALONE", "OUT").contains(rules.atTarget())) throw invalid();
         if (rules.target() != null && (rules.target() < 1 || rules.target() > 1_000_000)) throw invalid();
         if (rules.rounds() != null && (rules.rounds() < 1 || rules.rounds() > 500)) throw invalid();
         if (rules.setPoints() != null && (rules.setPoints() < 1 || rules.setPoints() > 100_000)) throw invalid();

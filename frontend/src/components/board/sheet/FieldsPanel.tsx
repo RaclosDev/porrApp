@@ -79,27 +79,19 @@ export default function FieldsPanel({ match, label, actions, onDraft }: Props) {
     if (field.type === 'BOOL') void save(next);
   };
 
-  const playerInput = (field: BoardField, side: BoardSide, name: string) => (
+  const playerInput = (field: BoardField, side: BoardSide, name: string, key = field.key) => (
     <FieldInput
-      key={`${field.key}-${side.id}`}
-      field={{ ...field, key: `${field.key}-${side.id}` }}
+      key={`${key}-${side.id}`}
+      field={{ ...field, key: `${key}-${side.id}` }}
       label={name}
-      placeholder={
-        match.sheet === 'COOP'
-          ? side.playerNames
-              .slice(0, 2)
-              .map((name) => `${name}: …`)
-              .join(', ')
-          : undefined
-      }
-      value={edits.sides[side.id]?.[field.key] ?? side.fields[field.key] ?? ''}
+      value={edits.sides[side.id]?.[key] ?? side.fields[key] ?? ''}
       disabled={!canEdit}
       onChange={(value) =>
         update(field, {
           ...edits,
           sides: {
             ...edits.sides,
-            [side.id]: { ...edits.sides[side.id], [field.key]: value },
+            [side.id]: { ...edits.sides[side.id], [key]: value },
           },
         })
       }
@@ -148,7 +140,20 @@ export default function FieldsPanel({ match, label, actions, onDraft }: Props) {
               {label(side)}
             </legend>
             <div className="board-grid-2">
-              {playerFields.map((field) => playerInput(field, side, field.label))}
+              {match.sheet !== 'COOP'
+                ? playerFields.map((field) => playerInput(field, side, field.label))
+                : playerFields.flatMap((field) => [
+                    // Lo apuntado antes para todo el grupo a la vez se sigue viendo.
+                    ...(side.fields[field.key] ? [playerInput(field, side, field.label)] : []),
+                    ...side.playerIds.map((id, seat) =>
+                      playerInput(
+                        field,
+                        side,
+                        `${field.label} de ${side.playerNames[seat]}`,
+                        `${field.key}#${id}`,
+                      ),
+                    ),
+                  ])}
             </div>
           </fieldset>
         ))}

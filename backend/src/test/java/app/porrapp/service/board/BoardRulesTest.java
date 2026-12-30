@@ -52,6 +52,45 @@ class BoardRulesTest {
     }
 
     @Test
+    void aTieAtTheTopPlaysAnotherRoundOnlyIfTheGameSaysSo() {
+        List<EntryInput> tied = List.of(points(200, 200, 50));
+        List<Long> three = List.of(1L, 2L, 3L);
+        assertThat(BoardRules.evaluate(BoardRules.ROUND_POINTS, rules(null, 200L, "WIN", null, null), three, tied)
+                .state().finished()).isTrue();
+        Rules alone = rules(null, 200L, "ALONE", null, null);
+        assertThat(BoardRules.evaluate(BoardRules.ROUND_POINTS, alone, three, tied).state().finished()).isFalse();
+        Outcome decided = BoardRules.evaluate(BoardRules.ROUND_POINTS, alone, three,
+                List.of(points(200, 200, 50), points(10, 30, 0)));
+        assertThat(decided.state().finished()).isTrue();
+        assertThat(placements(decided)).containsExactly(2, 1, 3);
+    }
+
+    @Test
+    void whoBuysBackInKeepsPlaying() {
+        Rules chinchon = rules("LOW", 100L, "OUT", null, null);
+        List<EntryInput> rounds = new ArrayList<>(List.of(points(110, 40, 20)));
+        List<Long> three = List.of(1L, 2L, 3L);
+        assertThat(BoardRules.evaluate(BoardRules.ROUND_POINTS, chinchon, three, rounds).side(1L).eliminated()).isTrue();
+        rounds.add(points(-70, 5, 10));
+        Outcome back = BoardRules.evaluate(BoardRules.ROUND_POINTS, chinchon, three, rounds);
+        assertThat(back.side(1L).eliminated()).isFalse();
+        assertThat(back.side(1L).total()).isEqualTo(40);
+    }
+
+    @Test
+    void theWinnerSaidByHandGoesFirstAndTheRestKeepTheirOrder() {
+        Rules table = rules(null, null, null, null, null);
+        Outcome scored = BoardRules.evaluate(BoardRules.FINAL, table, FOUR, List.of(points(30, 30, 10, 20)));
+        Map<Long, Integer> untied = BoardRules.wonBy(2L, scored.state());
+        assertThat(untied).isEqualTo(Map.of(1L, 2, 2L, 1, 3L, 4, 4L, 3));
+        // Sin nada apuntado solo se sabe quién gana: nadie ha quedado segundo.
+        Map<Long, Integer> only = BoardRules.wonBy(3L,
+                BoardRules.evaluate(BoardRules.FINAL, table, FOUR, List.of()).state());
+        assertThat(BoardRules.evaluate(BoardRules.FINAL, table, FOUR, List.of(), only).leaguePoints())
+                .isEqualTo(Map.of(1L, 0, 2L, 0, 3L, 3, 4L, 0));
+    }
+
+    @Test
     void aSingleVersusKeepsTheScoreThatWasWritten() {
         Outcome won = BoardRules.evaluate(BoardRules.VERSUS, Rules.empty(), TWO, List.of(points(3, 1)));
         assertThat(won.side(1L).total()).isEqualTo(3);

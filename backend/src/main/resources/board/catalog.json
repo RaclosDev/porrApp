@@ -9,7 +9,7 @@
   "sheet": "SETS",
   "rules": {
    "teams": "TEAMS",
-   "target": 3,
+   "target": 2,
    "setPoints": 40,
    "fields": [
     {
@@ -17,18 +17,12 @@
      "label": "Órdagos ganados",
      "scope": "ROUND",
      "type": "NUMBER"
-    },
-    {
-     "key": "amarracos",
-     "label": "Amarracos",
-     "scope": "ROUND",
-     "type": "NUMBER"
     }
    ]
   },
   "minPlayers": 4,
   "maxPlayers": 4,
-  "hint": "Apunta las piedras de cada mano; el juego se cierra a 40 y la vaca al ganar 3 juegos. Un órdago ganado cierra el juego."
+  "hint": "Apunta las piedras de cada mano; el juego se cierra a 40 y la vaca al ganar 2. Un órdago ganado cierra el juego."
  },
  {
   "key": "tute",
@@ -88,7 +82,7 @@
   },
   "minPlayers": 2,
   "maxPlayers": 8,
-  "hint": "Puntos que le quedan a cada uno; quien cierra apunta −10. Se queda fuera quien pasa de 100."
+  "hint": "Puntos que le quedan a cada uno; con las 7 cartas ligadas, −10. Se queda fuera quien pasa de 100."
  },
  {
   "key": "brisca",
@@ -135,7 +129,7 @@
   "sheet": "SETS",
   "rules": {
    "teams": "TEAMS",
-   "target": 2,
+   "target": 3,
    "setPoints": 101,
    "fields": [
     {
@@ -229,25 +223,26 @@
   "aliases": [
    "7 y media"
   ],
-  "sheet": "ROUND_POINTS",
-  "rules": {},
+  "sheet": "FINAL",
+  "rules": {
+   "mode": "CHIPS"
+  },
   "minPlayers": 2,
   "maxPlayers": 8,
-  "hint": "Fichas ganadas o perdidas en cada mano."
+  "hint": "Fichas ganadas o perdidas por cada uno al acabar; tiene que cuadrar."
  },
  {
   "key": "truc",
   "name": "Truc",
   "category": "Baraja española",
   "aliases": [
-   "truco",
    "truque"
   ],
   "sheet": "SETS",
   "rules": {
    "teams": "TEAMS",
    "target": 2,
-   "setPoints": 12,
+   "setPoints": 24,
    "fields": [
     {
      "key": "trucos",
@@ -267,24 +262,44 @@
   "maxPlayers": 6
  },
  {
+  "key": "truco-argentino",
+  "name": "Truco argentino",
+  "category": "Baraja española",
+  "aliases": [
+   "truco"
+  ],
+  "sheet": "SETS",
+  "rules": {
+   "teams": "TEAMS",
+   "target": 1,
+   "setPoints": 30
+  },
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
   "key": "julepe",
   "name": "Julepe",
   "category": "Baraja española",
   "aliases": [],
-  "sheet": "ROUND_POINTS",
-  "rules": {},
+  "sheet": "FINAL",
+  "rules": {
+   "mode": "CHIPS"
+  },
   "minPlayers": 3,
   "maxPlayers": 8,
-  "hint": "Fichas ganadas o perdidas en cada mano."
+  "hint": "Fichas ganadas o perdidas por cada uno al acabar; tiene que cuadrar."
  },
  {
   "key": "cuatrola",
   "name": "Cuatrola",
   "category": "Baraja española",
   "aliases": [],
-  "sheet": "ROUND_POINTS",
+  "sheet": "SETS",
   "rules": {
-   "teams": "TEAMS"
+   "teams": "TEAMS",
+   "target": 1,
+   "setPoints": 21
   },
   "minPlayers": 4,
   "maxPlayers": 4
@@ -293,10 +308,34 @@
   "key": "burro",
   "name": "Burro",
   "category": "Baraja española",
+  "aliases": [],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "mode": "ELIMINATION",
+   "direction": "HIGH"
+  },
+  "minPlayers": 3,
+  "maxPlayers": 8
+ },
+ {
+  "key": "culo",
+  "name": "Culo",
+  "category": "Baraja española",
   "aliases": [
-   "mentiroso",
-   "culo",
-   "presidente"
+   "presidente",
+   "culo o presidente"
+  ],
+  "sheet": "WINNER",
+  "rules": {},
+  "minPlayers": 3,
+  "maxPlayers": 8
+ },
+ {
+  "key": "mentiroso",
+  "name": "Mentiroso",
+  "category": "Baraja española",
+  "aliases": [
+   "mentirosa"
   ],
   "sheet": "WINNER",
   "rules": {},
@@ -466,7 +505,9 @@
   ],
   "sheet": "ROUND_POINTS",
   "rules": {
-   "direction": "LOW"
+   "direction": "LOW",
+   "target": 100,
+   "atTarget": "WIN"
   },
   "minPlayers": 2,
   "maxPlayers": 8
@@ -480,10 +521,12 @@
    "texas holdem"
   ],
   "sheet": "FINAL",
-  "rules": {},
+  "rules": {
+   "mode": "CHIPS"
+  },
   "minPlayers": 2,
   "maxPlayers": 10,
-  "hint": "Fichas al acabar o el puesto de cada uno. Para torneos con ciegas y premios, usa una liga de póker."
+  "hint": "Fichas ganadas o perdidas por cada uno al acabar. Para torneos con ciegas y premios, usa una liga de póker."
  },
  {
   "key": "parchis",
@@ -710,7 +753,7 @@
    "apalabrados",
    "intelect"
   ],
-  "sheet": "FINAL",
+  "sheet": "ROUND_POINTS",
   "rules": {
    "fields": [
     {
@@ -728,7 +771,8 @@
    ]
   },
   "minPlayers": 2,
-  "maxPlayers": 4
+  "maxPlayers": 4,
+  "hint": "Los puntos de cada palabra, o solo el total al acabar. Las fichas que sobran, en negativo."
  },
  {
   "key": "trivial-pursuit",
@@ -771,9 +815,12 @@
    "rummy-o"
   ],
   "sheet": "ROUND_POINTS",
-  "rules": {},
+  "rules": {
+   "direction": "HIGH"
+  },
   "minPlayers": 2,
-  "maxPlayers": 4
+  "maxPlayers": 4,
+  "hint": "Lo que le queda a cada uno, en negativo; quien cierra suma lo de los demás."
  },
  {
   "key": "yahtzee",
@@ -867,7 +914,7 @@
   },
   "minPlayers": 2,
   "maxPlayers": 6,
-  "hint": "Toca a quien va cayendo: gana el último en pie y el resto queda por orden de caída."
+  "hint": "Toca a quien va cayendo: gana el último en pie. Si alguien cumple su objetivo, «Alguien gana ya» en «···»."
  },
  {
   "key": "stratego",
@@ -918,9 +965,7 @@
    "majong"
   ],
   "sheet": "ROUND_POINTS",
-  "rules": {
-   "rounds": 16
-  },
+  "rules": {},
   "minPlayers": 4,
   "maxPlayers": 4
  },
@@ -933,7 +978,7 @@
    "no gracias",
    "geschenkt"
   ],
-  "sheet": "ROUND_POINTS",
+  "sheet": "FINAL",
   "rules": {
    "direction": "LOW"
   },
@@ -963,15 +1008,14 @@
   },
   "minPlayers": 3,
   "maxPlayers": 5,
-  "hint": "Cartas que le quedan a cada uno al acabar la ronda; gana quien menos."
+  "hint": "Cartas que le quedan a cada uno: número 1, acción 5 y polilla 10. Una ronda por jugador; gana quien menos."
  },
  {
   "key": "uno",
   "name": "Uno",
   "category": "Familiares y fiesta",
   "aliases": [
-   "uno flip",
-   "dos"
+   "uno flip"
   ],
   "sheet": "ROUND_POINTS",
   "rules": {
@@ -1023,7 +1067,7 @@
   "sheet": "ROUND_POINTS",
   "rules": {
    "target": 200,
-   "atTarget": "WIN",
+   "atTarget": "ALONE",
    "fields": [
     {
      "key": "flip7",
@@ -1035,6 +1079,136 @@
   },
   "minPlayers": 3,
   "maxPlayers": 18
+ },
+ {
+  "key": "skyjo",
+  "name": "Skyjo",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "sky jo"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "direction": "LOW",
+   "target": 100,
+   "atTarget": "WIN"
+  },
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "hint": "Acaba cuando alguien llega a 100; gana quien menos tiene."
+ },
+ {
+  "key": "phase-10",
+  "name": "Phase 10",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "fase 10"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "direction": "LOW"
+  },
+  "minPlayers": 2,
+  "maxPlayers": 6,
+  "hint": "Las cartas que le quedan a cada uno. Termina cuando alguien cierra la fase 10; gana quien menos tiene."
+ },
+ {
+  "key": "munchkin",
+  "name": "Munchkin",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "WINNER",
+  "rules": {},
+  "minPlayers": 3,
+  "maxPlayers": 6,
+  "hint": "Gana quien llega antes a nivel 10."
+ },
+ {
+  "key": "hitster",
+  "name": "Hitster",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "WINNER",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 10,
+  "hint": "Gana quien completa antes 10 canciones."
+ },
+ {
+  "key": "skull-king",
+  "name": "Skull King",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "rounds": 10
+  },
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "hint": "Los puntos de cada ronda, con sus bonus."
+ },
+ {
+  "key": "wizard",
+  "name": "Wizard",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "mode": "BIDS",
+   "direction": "HIGH",
+   "fields": [
+    {
+     "key": "bid",
+     "label": "Pide",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "made",
+     "label": "Hace",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 3,
+  "maxPlayers": 6,
+  "hint": "Bazas que pide y que hace cada uno: acertar da 20 puntos y 10 más por baza; fallar resta 10 por baza de diferencia."
+ },
+ {
+  "key": "sea-salt-paper",
+  "name": "Sea Salt & Paper",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "sea salt and paper"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "hint": "Se juega a 40 entre dos, a 35 entre tres y a 30 entre cuatro."
+ },
+ {
+  "key": "qwixx",
+  "name": "Qwixx",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 5
+ },
+ {
+  "key": "secret-hitler",
+  "name": "Secret Hitler",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "WINNER",
+  "rules": {
+   "teams": "FACTIONS"
+  },
+  "minPlayers": 5,
+  "maxPlayers": 10
  },
  {
   "key": "sushi-go",
@@ -1059,11 +1233,10 @@
    "carta de amor"
   ],
   "sheet": "ROUND_WINS",
-  "rules": {
-   "target": 4
-  },
+  "rules": {},
   "minPlayers": 2,
-  "maxPlayers": 6
+  "maxPlayers": 6,
+  "hint": "Un toque por ficha ganada. Se juega a 6 entre dos, a 5 entre tres, a 4 entre cuatro y a 3 si sois más."
  },
  {
   "key": "skull",
@@ -1086,24 +1259,11 @@
   "aliases": [
    "saboteador"
   ],
-  "sheet": "ROUND_POINTS",
-  "rules": {
-   "rounds": 3,
-   "fields": [
-    {
-     "key": "rol",
-     "label": "Rol",
-     "scope": "PLAYER",
-     "type": "CHOICE",
-     "options": [
-      "Minero",
-      "Saboteador"
-     ]
-    }
-   ]
-  },
+  "sheet": "FINAL",
+  "rules": {},
   "minPlayers": 3,
-  "maxPlayers": 10
+  "maxPlayers": 10,
+  "hint": "El oro de cada uno al acabar las tres rondas."
  },
  {
   "key": "virus",
@@ -1136,7 +1296,7 @@
   "aliases": [
    "spot it"
   ],
-  "sheet": "FINAL",
+  "sheet": "WINNER",
   "rules": {
    "fields": [
     {
@@ -1165,7 +1325,7 @@
   "name": "Halli Galli",
   "category": "Familiares y fiesta",
   "aliases": [],
-  "sheet": "FINAL",
+  "sheet": "WINNER",
   "rules": {},
   "minPlayers": 2,
   "maxPlayers": 6
@@ -1346,10 +1506,8 @@
   "aliases": [
    "king of new york"
   ],
-  "sheet": "ROUND_POINTS",
+  "sheet": "WINNER",
   "rules": {
-   "mode": "ELIMINATION",
-   "direction": "HIGH",
    "fields": [
     {
      "key": "monstruo",
@@ -1361,7 +1519,7 @@
   },
   "minPlayers": 2,
   "maxPlayers": 6,
-  "hint": "Toca a quien va cayendo: gana el último en pie y el resto queda por orden de caída."
+  "hint": "Gana quien llega a 20 estrellas o el último en pie."
  },
  {
   "key": "camel-up",
@@ -1380,7 +1538,7 @@
   "aliases": [
    "cortex challenge"
   ],
-  "sheet": "FINAL",
+  "sheet": "WINNER",
   "rules": {},
   "minPlayers": 2,
   "maxPlayers": 6
@@ -1502,7 +1660,7 @@
   },
   "minPlayers": 3,
   "maxPlayers": 6,
-  "hint": "Puntos de victoria de cada uno al acabar, o solo quién gana."
+  "hint": "Puntos de victoria de cada uno al acabar."
  },
  {
   "key": "carcassonne",
@@ -1569,12 +1727,6 @@
      ]
     },
     {
-     "key": "ruta",
-     "label": "Ruta más larga",
-     "scope": "PLAYER",
-     "type": "BOOL"
-    },
-    {
      "key": "mapa",
      "label": "Mapa",
      "scope": "MATCH",
@@ -1585,11 +1737,37 @@
       "Nórdicos",
       "Otro"
      ]
+    },
+    {
+     "key": "trenes",
+     "label": "Trenes",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "billetes",
+     "label": "Billetes",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "ruta-mas-larga",
+     "label": "Ruta más larga",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "estaciones",
+     "label": "Estaciones",
+     "scope": "ROUND",
+     "type": "NUMBER"
     }
-   ]
+   ],
+   "mode": "CATEGORIES"
   },
   "minPlayers": 2,
-  "maxPlayers": 5
+  "maxPlayers": 5,
+  "hint": "Los puntos de cada apartado al acabar, o solo el total."
  },
  {
   "key": "splendor",
@@ -1609,6 +1787,19 @@
   },
   "minPlayers": 2,
   "maxPlayers": 4
+ },
+ {
+  "key": "ciudadelas",
+  "name": "Ciudadelas",
+  "category": "Juegos modernos",
+  "aliases": [
+   "citadels"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "hint": "Los puntos de cada ciudad al acabar."
  },
  {
   "key": "azul",
@@ -1665,8 +1856,7 @@
   "name": "7 Wonders",
   "category": "Juegos modernos",
   "aliases": [
-   "siete maravillas",
-   "7 wonders duel"
+   "siete maravillas"
   ],
   "sheet": "FINAL",
   "rules": {
@@ -1724,7 +1914,33 @@
   },
   "minPlayers": 2,
   "maxPlayers": 7,
-  "hint": "Los puntos de cada apartado al acabar; la suma sale sola."
+  "hint": "Los puntos de cada apartado al acabar, o solo el total."
+ },
+ {
+  "key": "7-wonders-duel",
+  "name": "7 Wonders Duel",
+  "category": "Juegos modernos",
+  "aliases": [
+   "siete maravillas duel"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "victoria",
+     "label": "Victoria",
+     "scope": "MATCH",
+     "type": "CHOICE",
+     "options": [
+      "Puntos",
+      "Militar",
+      "Científica"
+     ]
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
  },
  {
   "key": "wingspan",
@@ -1735,9 +1951,50 @@
    "wingspan aves"
   ],
   "sheet": "FINAL",
-  "rules": {},
+  "rules": {
+   "mode": "CATEGORIES",
+   "fields": [
+    {
+     "key": "aves",
+     "label": "Aves",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "cartas-de-bonus",
+     "label": "Cartas de bonus",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "objetivos",
+     "label": "Objetivos",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "huevos",
+     "label": "Huevos",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "comida-en-cartas",
+     "label": "Comida en cartas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "cartas-solapadas",
+     "label": "Cartas solapadas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
   "minPlayers": 1,
-  "maxPlayers": 5
+  "maxPlayers": 5,
+  "hint": "Los puntos de cada apartado al acabar, o solo el total."
  },
  {
   "key": "terraforming-mars",
@@ -1766,11 +2023,49 @@
      "label": "Expansiones",
      "scope": "MATCH",
      "type": "TEXT"
+    },
+    {
+     "key": "valoracion",
+     "label": "Valoración",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "hitos",
+     "label": "Hitos",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "recompensas",
+     "label": "Recompensas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "bosques",
+     "label": "Bosques",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "ciudades",
+     "label": "Ciudades",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "cartas",
+     "label": "Cartas",
+     "scope": "ROUND",
+     "type": "NUMBER"
     }
-   ]
+   ],
+   "mode": "CATEGORIES"
   },
   "minPlayers": 1,
-  "maxPlayers": 5
+  "maxPlayers": 5,
+  "hint": "Los puntos de cada apartado al acabar, o solo el total."
  },
  {
   "key": "agricola",
@@ -1780,9 +2075,86 @@
    "agrícola"
   ],
   "sheet": "FINAL",
-  "rules": {},
+  "rules": {
+   "mode": "CATEGORIES",
+   "fields": [
+    {
+     "key": "campos",
+     "label": "Campos",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "pastos",
+     "label": "Pastos",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "cereales",
+     "label": "Cereales",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "hortalizas",
+     "label": "Hortalizas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "ovejas",
+     "label": "Ovejas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "jabalies",
+     "label": "Jabalíes",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "vacas",
+     "label": "Vacas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "casillas-vacias",
+     "label": "Casillas vacías",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "establos",
+     "label": "Establos",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "habitaciones",
+     "label": "Habitaciones",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "familia",
+     "label": "Familia",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "extras",
+     "label": "Extras",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
   "minPlayers": 1,
-  "maxPlayers": 4
+  "maxPlayers": 4,
+  "hint": "Los puntos de cada apartado al acabar, o solo el total."
  },
  {
   "key": "puerto-rico",
@@ -1822,9 +2194,62 @@
   "category": "Juegos modernos",
   "aliases": [],
   "sheet": "FINAL",
-  "rules": {},
+  "rules": {
+   "mode": "CATEGORIES",
+   "fields": [
+    {
+     "key": "oso",
+     "label": "Oso",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "alce",
+     "label": "Alce",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "salmon",
+     "label": "Salmón",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "halcon",
+     "label": "Halcón",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "zorro",
+     "label": "Zorro",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "habitats",
+     "label": "Hábitats",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "mayorias",
+     "label": "Mayorías",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "pinas",
+     "label": "Piñas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
   "minPlayers": 1,
-  "maxPlayers": 4
+  "maxPlayers": 4,
+  "hint": "Los puntos de cada apartado al acabar, o solo el total."
  },
  {
   "key": "everdell",
@@ -1907,7 +2332,8 @@
    ]
   },
   "minPlayers": 2,
-  "maxPlayers": 4
+  "maxPlayers": 4,
+  "hint": "Puntos de cada facción. Si alguien gana por dominación, «Alguien gana ya» en «···»."
  },
  {
   "key": "scythe",
@@ -1999,7 +2425,7 @@
   },
   "minPlayers": 1,
   "maxPlayers": 6,
-  "hint": "Apunta el puesto de cada uno en la carrera (1 el primero)."
+  "hint": "Apunta el puesto de cada uno en la carrera (1 el primero). Un campeonato, carrera a carrera."
  },
  {
   "key": "harmonies",
@@ -2007,9 +2433,50 @@
   "category": "Juegos modernos",
   "aliases": [],
   "sheet": "FINAL",
-  "rules": {},
+  "rules": {
+   "mode": "CATEGORIES",
+   "fields": [
+    {
+     "key": "arboles",
+     "label": "Árboles",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "montanas",
+     "label": "Montañas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "campos",
+     "label": "Campos",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "edificios",
+     "label": "Edificios",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "agua",
+     "label": "Agua",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "animales",
+     "label": "Animales",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
   "minPlayers": 1,
-  "maxPlayers": 4
+  "maxPlayers": 4,
+  "hint": "Los puntos de cada apartado al acabar, o solo el total."
  },
  {
   "key": "patchwork",
@@ -2233,6 +2700,12 @@
      "label": "Misión",
      "scope": "MATCH",
      "type": "NUMBER"
+    },
+    {
+     "key": "intentos",
+     "label": "Intentos",
+     "scope": "MATCH",
+     "type": "NUMBER"
     }
    ]
   },
@@ -2262,7 +2735,7 @@
   "rules": {},
   "minPlayers": 2,
   "maxPlayers": 5,
-  "hint": "Puntuación final de 0 a 25."
+  "hint": "De 0 a 25; perdéis si salen las tres fichas rojas."
  },
  {
   "key": "just-one",
@@ -2301,8 +2774,7 @@
   "name": "La isla prohibida",
   "category": "Cooperativos",
   "aliases": [
-   "forbidden island",
-   "el desierto prohibido"
+   "forbidden island"
   ],
   "sheet": "COOP",
   "rules": {
@@ -2325,12 +2797,33 @@
   "maxPlayers": 4
  },
  {
+  "key": "el-desierto-prohibido",
+  "name": "El desierto prohibido",
+  "category": "Cooperativos",
+  "aliases": [
+   "forbidden desert"
+  ],
+  "sheet": "COOP",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 5
+ },
+ {
   "key": "mysterium",
   "name": "Mysterium",
   "category": "Cooperativos",
   "aliases": [],
   "sheet": "COOP",
-  "rules": {},
+  "rules": {
+   "fields": [
+    {
+     "key": "fantasma",
+     "label": "Fantasma",
+     "scope": "MATCH",
+     "type": "TEXT"
+    }
+   ]
+  },
   "minPlayers": 2,
   "maxPlayers": 7
  },
@@ -2365,7 +2858,7 @@
    ]
   },
   "minPlayers": 1,
-  "maxPlayers": 4
+  "maxPlayers": 6
  },
  {
   "key": "gloomhaven",
@@ -2453,7 +2946,7 @@
       "Justicia",
       "Liderazgo",
       "Protección",
-      "Masacre"
+      "Masacrismo"
      ]
     }
    ]
@@ -2542,7 +3035,10 @@
       "Legacy",
       "Draft",
       "Sellado",
-      "Pauper"
+      "Pauper",
+      "Casual",
+      "Vintage",
+      "Cubo"
      ]
     }
    ]
@@ -2643,6 +3139,29 @@
   },
   "minPlayers": 2,
   "maxPlayers": 2
+ },
+ {
+  "key": "riftbound",
+  "name": "Riftbound",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "riftbound league of legends"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "target": 2,
+   "fields": [
+    {
+     "key": "leyenda",
+     "label": "Leyenda",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "hint": "Cada partida del enfrentamiento es un apunte; gana quien gana 2."
  },
  {
   "key": "one-piece-tcg",
@@ -2830,6 +3349,12 @@
      "label": "Ejército",
      "scope": "PLAYER",
      "type": "TEXT"
+    },
+    {
+     "key": "puntos",
+     "label": "Puntos de lista",
+     "scope": "MATCH",
+     "type": "NUMBER"
     }
    ]
   },
@@ -2867,7 +3392,27 @@
   "name": "Star Wars: X-Wing",
   "category": "Cartas coleccionables y miniaturas",
   "aliases": [
-   "x-wing",
+   "x-wing"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "faccion",
+     "label": "Facción",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "star-wars-legion",
+  "name": "Star Wars: Legión",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
    "star wars legion",
    "legion"
   ],
@@ -2934,13 +3479,22 @@
   ],
   "sheet": "VERSUS",
   "rules": {
-   "target": 2,
    "fields": [
     {
      "key": "identidad",
      "label": "Identidad",
      "scope": "PLAYER",
      "type": "TEXT"
+    },
+    {
+     "key": "bando",
+     "label": "Bando",
+     "scope": "PLAYER",
+     "type": "CHOICE",
+     "options": [
+      "Corporación",
+      "Corredor"
+     ]
     }
    ]
   },
@@ -2975,10 +3529,9 @@
   "category": "Bar, deporte y videojuegos",
   "aliases": [
    "diana",
-   "darts",
-   "501"
+   "darts"
   ],
-  "sheet": "SETS",
+  "sheet": "ROUND_WINS",
   "rules": {
    "target": 3,
    "fields": [
@@ -3020,6 +3573,40 @@
   "minPlayers": 1,
   "maxPlayers": 8,
   "hint": "Cada uno empieza en 301 y se apunta lo que resta en cada ronda: gana quien llega a cero."
+ },
+ {
+  "key": "dardos-501",
+  "name": "Dardos 501",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "501"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "mode": "COUNTDOWN",
+   "start": 501,
+   "target": 501,
+   "atTarget": "WIN",
+   "direction": "HIGH"
+  },
+  "minPlayers": 1,
+  "maxPlayers": 8,
+  "hint": "Cada uno empieza en 501 y se apunta lo que resta en cada ronda: gana quien llega a cero."
+ },
+ {
+  "key": "dardos-cricket",
+  "name": "Dardos cricket",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "cricket"
+  ],
+  "sheet": "ROUND_WINS",
+  "rules": {
+   "target": 3
+  },
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "hint": "Un toque en quien gana cada leg."
  },
  {
   "key": "contrarreloj",
@@ -3095,6 +3682,7 @@
   ],
   "sheet": "SETS",
   "rules": {
+   "teams": "TEAMS",
    "target": 3,
    "setPoints": 11
   },
@@ -3127,11 +3715,11 @@
    "petanque",
    "bolas"
   ],
-  "sheet": "ROUND_POINTS",
+  "sheet": "SETS",
   "rules": {
    "teams": "TEAMS",
-   "target": 13,
-   "atTarget": "WIN"
+   "target": 1,
+   "setPoints": 13
   },
   "minPlayers": 2,
   "maxPlayers": 6
@@ -3185,9 +3773,8 @@
   "aliases": [
    "mariokart"
   ],
-  "sheet": "ROUND_POINTS",
+  "sheet": "FINAL",
   "rules": {
-   "rounds": 4,
    "fields": [
     {
      "key": "personaje",
@@ -3199,7 +3786,7 @@
   },
   "minPlayers": 2,
   "maxPlayers": 12,
-  "hint": "Puntos de cada carrera."
+  "hint": "Los puntos de la copa."
  },
  {
   "key": "ea-sports-fc",

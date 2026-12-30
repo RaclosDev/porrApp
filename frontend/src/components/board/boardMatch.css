@@ -247,6 +247,13 @@
     transform: translateX(-50%) rotate(-6deg);
   }
 
+  .board-untie {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 1rem auto 0;
+  }
+
   .board-winner-faces > * + *:not(.board-crown + *) {
     margin-left: -0.6rem;
   }

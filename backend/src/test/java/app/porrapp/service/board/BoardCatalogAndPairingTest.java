@@ -34,6 +34,9 @@ class BoardCatalogAndPairingTest {
         assertThat(catalog.search("6 nimmt", 5)).first().extracting(Template::name).isEqualTo("Toma 6");
         assertThat(catalog.search("chinchon", 5)).first().extracting(Template::name).isEqualTo("Chinchón");
         assertThat(catalog.search("warhammer", 10)).extracting(Template::name).contains("Warhammer 40.000");
+        assertThat(catalog.search("culo", 5)).first().extracting(Template::key).isEqualTo("culo");
+        assertThat(catalog.search("truco", 5)).first().extracting(Template::key).isEqualTo("truco-argentino");
+        assertThat(catalog.search("legion", 5)).first().extracting(Template::key).isEqualTo("star-wars-legion");
         assertThat(catalog.search("zzzz", 5)).isEmpty();
     }
 

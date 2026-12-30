@@ -1,5 +1,6 @@
 import { Hash, Skull, Trophy } from 'lucide-react';
 import { useState } from 'react';
+import { foldText } from '../../../utils/text';
 import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import { correctionTitle } from '../boardFormat';
 import KeptDraft from './KeptDraft';
@@ -8,6 +9,14 @@ import { keptEntry, useEntryDraft } from './draft';
 import { notWhole, parseWhole, savedValue, sendEntry } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
 
+/** Donde lo que cuenta es hasta dónde se llega, la casilla sale puesta y con su nombre. */
+const SCORES: [RegExp, string][] = [
+  [/hanabi/, 'Puntos, de 0 a 25'],
+  [/just one/, 'Aciertos, de 13'],
+  [/the mind/, 'Nivel'],
+  [/exit|escape room/, 'Minutos'],
+];
+
 /** Cooperativo: un toque en si el grupo ha ganado o perdido y, si se quiere, antes la puntuación. */
 export default function CoopInput(props: EntryInputProps) {
   const { match, label, actions, editing, onDone, closed } = props;
@@ -15,7 +24,8 @@ export default function CoopInput(props: EntryInputProps) {
   const saved = savedValue(editing, side.id);
   const [before] = useState(() => keptEntry(props)?.value as { points: string } | undefined);
   const [points, setPoints] = useState(() => (before ?? saved)?.points?.toString() ?? '');
-  const [scoring, setScoring] = useState(points !== '');
+  const scoreName = SCORES.find(([game]) => game.test(foldText(match.gameName)))?.[1];
+  const [scoring, setScoring] = useState(points !== '' || !!scoreName);
   const [warned, setWarned] = useState(false);
   const total = parseWhole(points);
   const wrong = Number.isNaN(total);
@@ -23,7 +33,7 @@ export default function CoopInput(props: EntryInputProps) {
   const draft = useEntryDraft(props, { points }, values(saved?.won === true));
   const clear = () => {
     setPoints('');
-    setScoring(false);
+    setScoring(!!scoreName);
     draft.done();
   };
   const save = (won: boolean) => {
@@ -63,8 +73,8 @@ export default function CoopInput(props: EntryInputProps) {
           <input
             className="glass-input board-points-input"
             inputMode="numeric"
-            aria-label="Puntuación o nivel"
-            placeholder="Puntuación o nivel"
+            aria-label={scoreName ?? 'Puntuación o nivel'}
+            placeholder={scoreName ?? 'Puntuación o nivel'}
             value={points}
             readOnly={closed}
             aria-invalid={(warned && wrong) || undefined}

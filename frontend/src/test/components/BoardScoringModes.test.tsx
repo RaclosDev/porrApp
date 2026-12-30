@@ -26,6 +26,7 @@ function actions(overrides: Partial<SheetActions> = {}): SheetActions {
     edit: vi.fn().mockResolvedValue(true),
     remove: vi.fn().mockResolvedValue(true),
     finish: vi.fn(),
+    settle: vi.fn().mockResolvedValue(true),
     reopen: vi.fn(),
     rematch: vi.fn(),
     newGame: vi.fn(),

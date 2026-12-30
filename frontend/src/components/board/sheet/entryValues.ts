@@ -136,3 +136,8 @@ export function useCells(props: EntryInputProps, parse = parseWhole) {
     put: setCells,
   };
 }
+
+/** Un resultado por apartados con sus apartados puestos: también se puede dar solo el total. */
+export const hasBreakdown = (match: BoardMatch) =>
+  match.rules.mode === 'CATEGORIES' &&
+  match.entries.some((entry) => entry.values.some((value) => value.extras));

@@ -388,7 +388,11 @@ public class BoardStatsService {
             }
             mine.fields().forEach((key, value) -> {
                 if (value == null || value.isBlank()) return;
-                int[] row = fieldStats.computeIfAbsent(result.gameId() + "\u0000" + key + "\u0000" + value,
+                // En un cooperativo, lo de cada uno cuenta solo para él.
+                int at = key.lastIndexOf(BoardMatchService.PLAYER_MARK);
+                if (at >= 0 && !key.substring(at + 1).equals(String.valueOf(playerId))) return;
+                String field = at < 0 ? key : key.substring(0, at);
+                int[] row = fieldStats.computeIfAbsent(result.gameId() + "\u0000" + field + "\u0000" + value,
                         id -> new int[2]);
                 row[0]++;
                 if (won) row[1]++;
