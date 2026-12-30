@@ -39,6 +39,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -281,6 +282,31 @@ class CompetitionSeasonServiceTest {
         assertThat(em.find(Prediction.class, prediction.getId()).getScoreCalculatedAt()).isNull();
         // La liga sigue en la fila archivada.
         assertThat(em.find(Edition.class, edition.getId()).getCompetition().getId()).isEqualTo(old.getId());
+    }
+
+    @Test
+    @DisplayName("Del Apertura al Clausura del mismo año, la fila nueva se lleva sus partidos por identificador")
+    void movesFromOneShortTournamentToTheNext() {
+        Competition apertura = em.persistFlushFind(Competition.builder().name("Liga de prueba")
+                .externalId("test.torneos").formatType("LEAGUE").season("Apertura 2026").build());
+        played(apertura, START.minus(Duration.ofDays(200)));
+        // Aplazado del Apertura, después de empezar el Clausura: no es suyo.
+        Match postponed = match(apertura, START.plus(Duration.ofDays(3)), false, MatchStatusNormalized.POSTPONED);
+        Match opener = em.persistAndFlush(Match.builder().competition(apertura).externalId("test-mx-1")
+                .matchDate(START).finished(false).status(MatchStatusNormalized.SCHEDULED).build());
+        Season clausura = new Season("Clausura 2026", START, END);
+
+        Competition next = seasons.enterSeason(apertura.getId(), clausura, Set.of("test-mx-1", "test-mx-2"));
+        em.flush();
+        em.clear();
+
+        assertThat(next.getSeason()).isEqualTo("Clausura 2026");
+        assertThat(seasonOf(apertura)).isEqualTo("Apertura 2026");
+        assertThat(reload(apertura).isArchived()).isTrue();
+        assertThat(matches.findByCompetitionId(next.getId())).extracting(Match::getId).containsExactly(opener.getId());
+        assertThat(matches.findByCompetitionId(apertura.getId())).extracting(Match::getId).contains(postponed.getId());
+        // La siguiente importación ya no cambia nada.
+        assertThat(seasons.enterSeason(next.getId(), clausura, Set.of("test-mx-1")).getId()).isEqualTo(next.getId());
     }
 
     @Test

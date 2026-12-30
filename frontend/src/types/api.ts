@@ -107,6 +107,8 @@ export interface Competition {
    * regular: desde entonces ya no se predicen las zonas. Null si aún no hay partidos de la fase regular.
    */
   seasonPool?: { standingsCloseAt: string | null } | null;
+  /** Torneo corto que se juega («Clausura 2027»); null si su temporada no se parte en torneos. */
+  tournament?: string | null;
 }
 
 export interface Match {

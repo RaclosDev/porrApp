@@ -282,6 +282,31 @@ class MatchEventProcessorTest {
     }
 
     @Test
+    @DisplayName("Un partido del Clausura no se guarda mientras la competición sigue el Apertura")
+    void matchesOfAnotherTournamentAreNotSaved() throws Exception {
+        Competition apertura = Competition.builder().id(14L).name("Liga BBVA MX").externalId("mex.1")
+                .formatType("LEAGUE").season("Apertura 2026").build();
+        JsonNode clausura = event("pre", false, "", "", "", "América", "227", "Toluca", "223", "[]");
+        ((tools.jackson.databind.node.ObjectNode) clausura).put("date", "2027-01-09T01:00Z")
+                .putObject("season").put("year", 2026).put("slug", "torneo-clausura");
+
+        processor.process(clausura, cache, new SyncBatch(apertura));
+
+        verifyNoInteractions(matchRepository, teamRepository);
+    }
+
+    @Test
+    @DisplayName("Las eliminatorias de un torneo corto y sus repescas no son jornadas")
+    void mapsTheKnockoutsOfAShortTournament() {
+        assertEquals("r16", EventRounds.fromSlug("apertura---round-of-16"));
+        assertEquals("qf", EventRounds.fromSlug("clausura---quarterfinals"));
+        assertEquals("final", EventRounds.fromSlug("apertura---finals"));
+        assertEquals("playoff", EventRounds.fromSlug("clausura-2026---7th-seed-game"));
+        assertNull(EventRounds.fromSlug("torneo-clausura"));
+        assertNull(EventRounds.fromSlug("group-stage---otra-cosa"));
+    }
+
+    @Test
     @DisplayName("Cada season.slug de ESPN se traduce a su ronda")
     void mapsEverySeasonSlug() {
         assertEquals("playin", EventRounds.fromSlug("play-in"));
@@ -951,7 +976,7 @@ class MatchEventProcessorTest {
         assertEquals("final", EventRounds.fromSlug("apertura---finals"));
         assertEquals("playoff", EventRounds.fromSlug("apertura---play-in"));
         assertEquals("qualifying", EventRounds.fromSlug("second-stage"));
-        assertNull(EventRounds.fromSlug("apertura---something-new"));
+        assertEquals("playoff", EventRounds.fromSlug("apertura---something-new"));
         assertNull(EventRounds.fromSlug("torneo-apertura"));
     }
 

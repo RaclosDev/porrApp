@@ -108,7 +108,8 @@ export default function SummaryStep({
         ? `${draft.customName.trim()} (personalizada)`
         : competition?.tennis && draft.tennisScope
           ? `${TENNIS_SCOPE_LABELS[draft.tennisScope]}, desde hoy`
-          : (competition?.tennis?.tournament ?? competition?.name),
+          : (competition?.tennis?.tournament ??
+            [competition?.name, competition?.tournament].filter(Boolean).join(' · ')),
       step: competition?.tennis && draft.tennisScope && !draft.custom ? 'format' : 'competition',
     },
     ...(competition?.tennis && !draft.custom

@@ -80,8 +80,15 @@ public class Competition {
         return archivedAt != null;
     }
 
-    /** Año en que empieza su temporada ("2026/27" → 2026); null si no está anotada o no se entiende. */
+    /** Torneo corto que sigue («Clausura 2027»); null si su temporada no se parte en torneos. */
+    public ShortTournament shortTournament() {
+        return ShortTournament.ofSeason(season);
+    }
+
+    /** Año en que empieza su temporada ("2026/27" → 2026, "Clausura 2027" → 2027); null si no está anotada o no se entiende. */
     public Integer seasonStartYear() {
+        ShortTournament tournament = shortTournament();
+        if (tournament != null) return tournament.year();
         if (season == null || !season.matches("[0-9]{4}(/[0-9]{2})?")) return null;
         return Integer.valueOf(season.substring(0, 4));
     }

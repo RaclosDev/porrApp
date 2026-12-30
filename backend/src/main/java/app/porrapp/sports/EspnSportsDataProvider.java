@@ -1,5 +1,6 @@
 package app.porrapp.sports;
 
+import app.porrapp.model.ShortTournament;
 import app.porrapp.util.BoundedHttp;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -18,6 +19,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -157,12 +161,13 @@ public class EspnSportsDataProvider implements SportsDataProvider {
         JsonNode root = executeGet(siteUrl(slug) + "/statistics");
         JsonNode year = root.path("season").path("year");
         Integer seasonYear = year.isNumber() ? Integer.valueOf(year.asInt()) : null;
+        String phase = root.path("season").path("name").asText(null);
         for (JsonNode stat : root.path("stats")) {
             if ("goalsLeaders".equals(stat.path("name").asText())) {
-                return new ScoringLeaders(seasonYear, stat.path("leaders"));
+                return new ScoringLeaders(seasonYear, phase, stat.path("leaders"));
             }
         }
-        return new ScoringLeaders(seasonYear, objectMapper.createArrayNode());
+        return new ScoringLeaders(seasonYear, phase, objectMapper.createArrayNode());
     }
 
     @Override
@@ -180,6 +185,41 @@ public class EspnSportsDataProvider implements SportsDataProvider {
         String url = BASE_STANDINGS_URL + sportPath(slug) + "/standings" + (NflSchedule.isNfl(slug) ? "?level=3" : "");
 
         return executeGet(url);
+    }
+
+    /**
+     * Tabla de un torneo corto. ESPN da por defecto la de la fase en curso o la última jugada, que puede ser la
+     * del torneo anterior: entonces se pide la suya, que viene en la lista de temporadas de la misma respuesta.
+     *
+     * @return null si ESPN no tiene la tabla de ese torneo
+     */
+    public JsonNode fetchStandings(String competitionSlug, ShortTournament tournament) throws Exception {
+        JsonNode current = fetchStandings(competitionSlug);
+        for (JsonNode season : current.path("seasons")) {
+            int year = season.path("year").asInt(0);
+            for (JsonNode type : season.path("types")) {
+                Instant start = instant(type.path("startDate").asText(null));
+                // La fase se abre días antes del primer partido: la del Clausura, a veces, a finales de diciembre.
+                if (start == null || !type.path("hasStandings").asBoolean(false)
+                        || !tournament.equals(ShortTournament.ofRegularPhase(type.path("name").asText(null), year,
+                                start.plus(Duration.ofDays(15))))) continue;
+                String id = type.path("id").asText("");
+                JsonNode shown = current.path("children").path(0).path("standings");
+                if (shown.path("season").asInt(0) == year && id.equals(shown.path("seasonType").asText(""))) return current;
+                if (!id.matches("[0-9]{1,6}")) return null;
+                return executeGet(BASE_STANDINGS_URL + sportPath(resolveSlug(competitionSlug)) + "/standings?season="
+                        + year + "&seasontype=" + id);
+            }
+        }
+        return null;
+    }
+
+    private static Instant instant(String isoDate) {
+        try {
+            return isoDate == null ? null : ZonedDateTime.parse(isoDate).toInstant();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     @Override

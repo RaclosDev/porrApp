@@ -90,6 +90,7 @@ export default function CompetitionStep({ draft, update, pick, errors, ctx }: St
                   onChange={() => update({ custom: false, competitionId: competition.id })}
                   onTap={pick && (() => pick({ custom: false, competitionId: competition.id }))}
                   title={competition.name}
+                  description={competition.tournament}
                   icon={<CompetitionMark competition={competition} />}
                   disabledReason={competitionUnavailableReason(competition)}
                 />

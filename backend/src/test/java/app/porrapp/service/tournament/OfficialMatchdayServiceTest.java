@@ -172,6 +172,43 @@ class OfficialMatchdayServiceTest {
     }
 
     @Test
+    void aPostponedMatchKeepsItsMatchdayAndDoesNotMoveTheRest() {
+        Instant weekend = AppTime.fromLocal(LocalDateTime.of(2027, 1, 9, 18, 0));
+        List<Match> season = new ArrayList<>();
+        int[][][] rounds = {{{0, 1}, {2, 3}}, {{1, 2}, {3, 0}}, {{0, 2}, {1, 3}}, {{1, 0}, {3, 2}}};
+        for (int round = 0; round < rounds.length; round++) {
+            for (int[] teams : rounds[round]) season.add(match(teams[0], teams[1], weekend.plus(7L * round, ChronoUnit.DAYS)));
+        }
+        // Un partido de la 1 se juega entre la 3 y la 4.
+        Match postponed = season.get(0);
+        postponed.setBracketDate(postponed.getMatchDate());
+        postponed.setMatchDate(weekend.plus(17, ChronoUnit.DAYS));
+
+        Map<Match, Integer> result = OfficialMatchdayService.inferMatchdays(season);
+
+        for (int i = 0; i < season.size(); i++) assertThat(result).containsEntry(season.get(i), i / 2 + 1);
+    }
+
+    @Test
+    void theClausuraOfLigaMxHasSeventeenMatchdaysOfNineMatches() throws Exception {
+        List<Match> clausura = new ArrayList<>();
+        try (var input = getClass().getResourceAsStream("/espn/mex-2026-27.json")) {
+            for (var event : new tools.jackson.databind.ObjectMapper().readTree(input)) {
+                if (!event.path("season").path("slug").asText().equals("torneo-clausura")) continue;
+                var teams = event.path("competitions").path(0).path("competitors");
+                clausura.add(match(teams.path(0).path("team").path("id").asInt(), teams.path(1).path("team").path("id").asInt(),
+                        java.time.OffsetDateTime.parse(event.path("date").asText()).toInstant()));
+            }
+        }
+
+        Map<Integer, Long> perMatchday = OfficialMatchdayService.inferMatchdays(clausura).values().stream()
+                .collect(java.util.stream.Collectors.groupingBy(round -> round, java.util.stream.Collectors.counting()));
+
+        assertThat(perMatchday).hasSize(17).containsOnlyKeys(java.util.stream.IntStream.rangeClosed(1, 17).boxed().toList());
+        assertThat(perMatchday.values()).containsOnly(9L);
+    }
+
+    @Test
     void knockoutRoundsOfALeagueAreNotNumbered() {
         Instant weekend = AppTime.fromLocal(LocalDateTime.of(2026, 1, 21, 21, 0));
         Match leaguePhase = match(0, 1, weekend);

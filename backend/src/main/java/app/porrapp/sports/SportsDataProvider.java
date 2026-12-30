@@ -85,9 +85,10 @@ public interface SportsDataProvider {
      * Goleadores de una temporada.
      *
      * @param seasonYear año en que empieza la temporada según el proveedor; null si no lo dice
+     * @param phase      fase de la temporada a la que pertenece («Clausura - Finals»); null si no lo dice
      * @param leaders    árbol JSON con un elemento por goleador: {@code value} (goles) y {@code athlete}
      */
-    record ScoringLeaders(Integer seasonYear, JsonNode leaders) {
+    record ScoringLeaders(Integer seasonYear, String phase, JsonNode leaders) {
     }
 
     /**

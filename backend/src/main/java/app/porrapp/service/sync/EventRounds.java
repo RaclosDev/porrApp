@@ -29,7 +29,11 @@ public final class EventRounds {
         // Playoffs con prefijo de la fase: «eastern-conference-playoffs---round-one» (MLS),
         // «apertura---quarterfinals» (Liga MX).
         int phase = key.indexOf("---");
-        if (phase >= 0) return phasedRound(key.substring(0, phase), key.substring(phase + 3));
+        if (phase >= 0) {
+            String round = phasedRound(key.substring(0, phase), key.substring(phase + 3));
+            // Una repesca con nombre propio («clausura-2026---7th-seed-game») no es una jornada más.
+            return round == null && key.matches("(torneo-)?(apertura|clausura|intermedio|inicial)-.*") ? "playoff" : round;
+        }
         return switch (key) {
             case "play-in" -> "playin";
             case "group-stage" -> "group";
@@ -64,7 +68,8 @@ public final class EventRounds {
         boolean conference = prefix.contains("conference");
         return switch (stage) {
             case "wild-card", "play-in" -> "playoff";
-            case "round-one" -> "r16";
+            case "round-of-32" -> "r32";
+            case "round-one", "round-of-16" -> "r16";
             case "quarterfinals" -> "qf";
             case "semifinals" -> conference ? "qf" : "sf";
             case "final", "finals" -> conference ? "sf" : "final";

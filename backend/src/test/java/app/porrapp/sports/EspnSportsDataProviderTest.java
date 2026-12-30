@@ -338,7 +338,7 @@ class EspnSportsDataProviderTest {
     @DisplayName("La tabla de goleadores llega con la temporada a la que pertenece")
     void fetchScoringLeaders_returnsTheGoalLeadersOfTheSeason() throws Exception {
         String json = """
-                {"season": {"year": 2026},
+                {"season": {"year": 2026, "name": "Torneo Apertura"},
                  "stats": [
                    {"name": "assistsLeaders", "leaders": [{"value": 9, "athlete": {"displayName": "Lamine Yamal"}}]},
                    {"name": "goalsLeaders", "leaders": [
@@ -352,12 +352,49 @@ class EspnSportsDataProviderTest {
         SportsDataProvider.ScoringLeaders leaders = provider.fetchScoringLeaders("esp.1");
 
         assertEquals(2026, leaders.seasonYear());
+        assertEquals("Torneo Apertura", leaders.phase());
         assertEquals(2, leaders.leaders().size());
         assertEquals("Kylian Mbappé", leaders.leaders().get(0).path("athlete").path("displayName").asText());
         ArgumentCaptor<HttpRequest> request = ArgumentCaptor.forClass(HttpRequest.class);
         verify(httpClient).send(request.capture(), any());
         assertEquals("https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/statistics",
                 request.getValue().uri().toString());
+    }
+
+    private static final String LIGA_MX_SEASONS = """
+            "seasons": [{"year": 2026, "types": [
+              {"id": "1", "name": "2026 Torneo Apertura", "startDate": "2026-07-01T04:00Z", "hasStandings": true},
+              {"id": "2", "name": "Apertura - Quarterfinals", "startDate": "2026-11-24T05:00Z", "hasStandings": false},
+              {"id": "5", "name": "2026 Torneo Clausura", "startDate": "2026-12-20T05:00Z", "hasStandings": true}]}]""";
+
+    private JsonNode ligaMxStandings(String shown, app.porrapp.model.ShortTournament tournament) throws Exception {
+        String json = "{\"children\": [{\"standings\": {\"season\": 2026, \"seasonType\": \"%s\"}}], %s}"
+                .formatted(shown, LIGA_MX_SEASONS);
+        when(httpResponse.statusCode()).thenReturn(200);
+        when(httpResponse.body()).thenReturn(json.getBytes(StandardCharsets.UTF_8));
+        when(httpResponse.headers()).thenReturn(HttpHeaders.of(Map.of(), (k, v) -> true));
+        when(httpClient.<byte[]>send(any(HttpRequest.class), any())).thenReturn(httpResponse);
+        return provider.fetchStandings("mex.1", tournament);
+    }
+
+    @Test
+    @DisplayName("Si ESPN enseña la tabla del Apertura, la del Clausura se pide aparte")
+    void asksForTheStandingsOfTheFollowedTournament() throws Exception {
+        assertNotNull(ligaMxStandings("1", new app.porrapp.model.ShortTournament("Clausura", 2027)));
+
+        ArgumentCaptor<HttpRequest> request = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(httpClient, times(2)).send(request.capture(), any());
+        assertTrue(request.getValue().uri().toString().endsWith("/soccer/mex.1/standings?season=2026&seasontype=5"));
+    }
+
+    @Test
+    @DisplayName("Si la tabla que enseña ESPN ya es la del torneo, vale; y si no la tiene, no hay tabla")
+    void usesTheShownStandingsOnlyForTheirTournament() throws Exception {
+        assertNotNull(ligaMxStandings("5", new app.porrapp.model.ShortTournament("Clausura", 2027)));
+        verify(httpClient, times(1)).send(any(HttpRequest.class), any());
+
+        assertNull(ligaMxStandings("5", new app.porrapp.model.ShortTournament("Apertura", 2027)));
+        verify(httpClient, times(2)).send(any(HttpRequest.class), any());
     }
 
     @Test

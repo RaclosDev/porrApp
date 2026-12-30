@@ -301,9 +301,9 @@ public class OfficialMatchdayService {
     private static final Duration NEW_SEASON_GAP = Duration.ofDays(60);
 
     /**
-     * Jornadas de la temporada en curso cuando no hay calendario oficial: en orden de fecha, una jornada se
-     * cierra cuando un equipo volvería a jugar o ya tiene todos sus partidos (la mitad de los equipos). Los
-     * partidos de antes del último parón largo son de otra temporada y no se numeran.
+     * Jornadas de la temporada en curso cuando no hay calendario oficial: en orden de su fecha original
+     * (aplazar o adelantar un partido no mueve los demás de jornada), una jornada se cierra cuando un equipo
+     * volvería a jugar o ya tiene todos sus partidos (la mitad de los equipos). Los partidos de antes del último parón largo son de otra temporada y no se numeran.
      */
     static Map<Match, Integer> inferMatchdays(List<Match> matches) {
         List<Match> dated = matches.stream()
@@ -313,11 +313,11 @@ public class OfficialMatchdayService {
                         && m.getHomeTeam().getId() != null && m.getAwayTeam().getId() != null
                         && !app.porrapp.model.Team.isPlaceholder(m.getHomeTeam())
                         && !app.porrapp.model.Team.isPlaceholder(m.getAwayTeam()))
-                .sorted(Match.BY_DATE)
+                .sorted(Match.BY_BRACKET)
                 .toList();
         int seasonStart = 0;
         for (int i = 1; i < dated.size(); i++) {
-            if (Duration.between(dated.get(i - 1).getMatchDate(), dated.get(i).getMatchDate()).compareTo(NEW_SEASON_GAP) > 0) {
+            if (Duration.between(originalDate(dated.get(i - 1)), originalDate(dated.get(i))).compareTo(NEW_SEASON_GAP) > 0) {
                 seasonStart = i;
             }
         }
@@ -343,6 +343,10 @@ public class OfficialMatchdayService {
             result.put(match, round);
         }
         return result;
+    }
+
+    private static Instant originalDate(Match match) {
+        return match.getBracketDate() != null ? match.getBracketDate() : match.getMatchDate();
     }
 
     private static Instant kickoff(Match match) {

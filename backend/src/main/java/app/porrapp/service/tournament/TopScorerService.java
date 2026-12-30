@@ -2,6 +2,7 @@ package app.porrapp.service.tournament;
 
 import app.porrapp.model.Competition;
 import app.porrapp.model.TournamentFormat;
+import app.porrapp.model.ShortTournament;
 import app.porrapp.model.Sport;
 import app.porrapp.repository.CompetitionRepository;
 import app.porrapp.repository.EditionRepository;
@@ -222,7 +223,10 @@ public class TopScorerService {
     private List<TopScorerDTO> scorersFromLeadersTable(Competition competition) throws Exception {
         SportsDataProvider.ScoringLeaders table = sportsDataProvider.fetchScoringLeaders(competition.getExternalId());
         if (table == null || table.leaders() == null) return null;
-        Integer season = competition.seasonStartYear();
+        ShortTournament tournament = competition.shortTournament();
+        // El Clausura 2027 es de la temporada 2026 del proveedor: entre torneos manda el nombre de la fase.
+        if (tournament != null && !tournament.couldBe(table.phase())) return null;
+        Integer season = tournament != null ? null : competition.seasonStartYear();
         if (season != null && table.seasonYear() != null && !season.equals(table.seasonYear())) return null;
 
         List<TopScorerDTO> scorers = new ArrayList<>();

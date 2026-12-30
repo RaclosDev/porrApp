@@ -171,6 +171,23 @@ class SyncServiceTest {
     }
 
     @Test
+    @DisplayName("En una liga de torneos cortos se entra en el torneo que toca, no en la temporada entera del proveedor")
+    void importEntersTheShortTournament() throws Exception {
+        when(provider.fetchTeams("esp.1")).thenReturn(JSON.createArrayNode());
+        when(provider.fetchScoreboardEvents(anyString(), anyString())).thenReturn(JSON.readTree("""
+                [{"id": "apertura", "date": "2020-02-01T20:00Z", "season": {"year": 2020, "slug": "torneo-apertura"},
+                  "competitions": [{"status": {"type": {"name": "STATUS_FULL_TIME", "state": "post", "completed": true}}}]},
+                 {"id": "clausura", "date": "%s", "season": {"year": 2020, "slug": "torneo-clausura"},
+                  "competitions": [{"status": {"type": {"name": "STATUS_SCHEDULED", "state": "pre", "completed": false}}}]}]"""
+                .formatted(Instant.now().plus(java.time.Duration.ofDays(1)).truncatedTo(java.time.temporal.ChronoUnit.MINUTES))));
+
+        importService.importCompetitionData(5L);
+
+        verify(seasonService).enterSeason(eq(5L), argThat(season -> season.label().startsWith("Clausura ")),
+                eq(java.util.Set.of("clausura")));
+    }
+
+    @Test
     @DisplayName("Si la competición cambia de temporada, lo descargado se guarda en la fila nueva")
     void importGoesToTheNewSeasonRow() throws Exception {
         Competition next = Competition.builder().id(77L).name("LaLiga EA Sports").externalId("esp.1")
