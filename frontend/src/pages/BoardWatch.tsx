@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
-import GameHeader from '../components/board/GameHeader';
 import MatchSheet from '../components/board/MatchSheet';
 import { RosterFaces } from '../components/RosterFaces';
 import '../styles/poker.css';
@@ -65,13 +64,11 @@ export default function BoardWatch() {
   return (
     <RosterFaces players={[...names.keys()].map((id) => ({ id }))}>
       <section className="poker board board-play board-watch">
-        <GameHeader
-          match={match}
-          note={match.status === 'PLAYING' ? 'En directo' : match.leagueName}
-        />
-        <section className="paper-panel album-sheet poker-panel">
-          <MatchSheet match={match} names={names} />
-        </section>
+        <h1 className="poker-note board-watch-note">
+          {match.status === 'PLAYING' ? 'En directo · ' : ''}
+          {match.leagueName}
+        </h1>
+        <MatchSheet match={match} names={names} />
         <a className="glass-btn primary-btn board-watch-cta" href="/">
           Crear mi liga gratis
         </a>

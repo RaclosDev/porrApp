@@ -124,9 +124,9 @@ describe('lo escrito cuando otro cierra la partida', () => {
       fields: [{ key: 'color', label: 'Color', scope: 'PLAYER', type: 'TEXT' }],
     });
     const { rerender } = render(sheet(base));
-    fireEvent.change(screen.getAllByLabelText('Color')[0], { target: { value: 'Rojo' } });
+    fireEvent.change(screen.getByLabelText('Ana'), { target: { value: 'Rojo' } });
     rerender(sheet(closed(base)));
-    expect(screen.getAllByLabelText('Color')[0]).toHaveValue('Rojo');
+    expect(screen.getByLabelText('Ana')).toHaveValue('Rojo');
     expect(screen.getByText(lost)).toBeInTheDocument();
   });
 

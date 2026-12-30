@@ -21,39 +21,6 @@
     height: 80%;
   }
 
-  /* Cabecera de la partida */
-  .board-game-head {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.85rem;
-  }
-
-  .board-game-head > div {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .board-game-head h1 {
-    color: var(--text-main);
-    font-size: 1.75rem;
-    line-height: 1.1;
-    overflow-wrap: anywhere;
-  }
-
-  .board-game-head p {
-    margin: 0.15rem 0 0;
-    color: var(--text-muted);
-    font-size: 0.875rem;
-  }
-
-  .board-game-head nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    justify-content: flex-end;
-  }
-
   /* Elegir juego: el dibujo manda y el nombre va debajo. */
   .board .board-game-tiles {
     grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr));
@@ -130,18 +97,8 @@
     padding: 0.5rem;
   }
 
-  .board .board-points-list > li + li:not(.is-leader) {
+  .board .board-points-list > li + li {
     border-top: 1px solid var(--border-color);
-  }
-
-  .board-points-list.is-scored > li:not(:has(> .board-bid-fields)) {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  .board .board-points-list > li.is-leader,
-  .board .board-winner-btn.is-leader {
-    background: rgb(212 168 44 / 0.16);
-    border-radius: 0.75rem;
   }
 
   .board-winner-btn .board-score-faces {
@@ -161,28 +118,6 @@
     -webkit-line-clamp: 2;
   }
 
-  /* Con «Gana el juego», dos filas: quiénes y cuánto llevan arriba; el botón y la casilla debajo. */
-  .board-points-list > li:has(> .create-league-small-btn) {
-    row-gap: 0.5rem;
-  }
-
-  .board-points-list > li:has(> .create-league-small-btn) > .board-points-name {
-    grid-area: 1 / 1 / auto / 3;
-  }
-
-  .board-points-list > li:has(> .create-league-small-btn) > .board-score-total {
-    grid-area: 1 / 3;
-  }
-
-  .board-points-list > li:has(> .create-league-small-btn) > .board-points-field {
-    grid-area: 2 / 2 / auto / -1;
-  }
-
-  .board-points-list > li > .create-league-small-btn {
-    grid-area: 2 / 1;
-    justify-self: start;
-  }
-
   .board-points-name .board-score-sub {
     gap: 0 0.4rem;
     font-weight: 500;
@@ -190,11 +125,6 @@
 
   .board-sheet .board-points-name .board-score-sub {
     justify-content: flex-start;
-  }
-
-  .board-points-list .board-score-total {
-    min-width: 2.5rem;
-    text-align: right;
   }
 
   /* El ± forma una sola pieza con la casilla. */
@@ -279,10 +209,6 @@
     font-size: 1.125rem;
   }
 
-  .board-sheet .board-winner-btn.is-leader {
-    border-color: var(--felt-gold);
-  }
-
   /* Final: quien gana, sobre rayos del color del juego. */
   .board-winner {
     display: grid;
@@ -319,7 +245,7 @@
     padding-top: 0;
   }
 
-  .board-winner-faces > svg {
+  .board-crown {
     position: absolute;
     z-index: 1;
     top: 0;
@@ -331,7 +257,7 @@
     transform: translateX(-50%) rotate(-6deg);
   }
 
-  .board-winner-faces > * + *:not(:nth-child(2)) {
+  .board-winner-faces > * + *:not(.board-crown + *) {
     margin-left: -0.6rem;
   }
 
@@ -398,7 +324,7 @@
 
   /* Reabrir y borrar, a un toque de más: no se pulsan sin querer. */
   .board-more,
-  .board-sheet-actions > .glass-btn:nth-child(odd):has(+ .board-more) {
+  .board-sheet-actions:not(.is-done) > .glass-btn:nth-child(odd):has(+ .board-more) {
     grid-column: 1 / -1;
   }
 
@@ -742,10 +668,6 @@
     text-transform: uppercase;
   }
 
-  .board-sheet .board-sheet-head {
-    margin: 0 0 0.3rem;
-  }
-
   .board .board-extras-toggle {
     display: inline-flex;
     align-items: center;
@@ -821,7 +743,7 @@
 
   /* Escritorio: dos columnas en vez de filas de lado a lado. */
   @media (min-width: 960px) {
-    .board-play:has(> .board-sheet-panel) {
+    .board-play:has(> .board-sheet.is-done) {
       display: grid;
       grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
       gap: 0.85rem;
@@ -830,7 +752,7 @@
 
     /* Sin nada que poner al lado, una columna centrada, con su cabecera encima. */
     .board-play:has(> .board-setup),
-    .board-play:has(> .board-sheet-panel:last-child) {
+    .board-play:has(> .board-sheet.is-done:last-child) {
       display: block;
       max-width: 44rem;
       margin-inline: auto;
@@ -934,10 +856,6 @@
   .board .board-points-list > li:has(> .board-bid-fields) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .board .board-points-list > li:has(> .board-score-total ~ .board-bid-fields) {
-    grid-template-columns: minmax(0, 1fr) auto auto;
   }
 
   .board .board-bid-head {
@@ -1080,13 +998,6 @@
     margin-block-end: 0.85rem;
   }
 
-  /* Apuntando manda la hoja: el dibujo, más pequeño, y lo de apuntar sube. */
-  @media (max-width: 959px) {
-    .board-play > .board-table-card .board-scene {
-      width: min(11rem, 42vw);
-    }
-  }
-
   .poker-panel > .poker-note.board-match-when {
     margin: 0 0 0.85rem;
   }
@@ -1148,24 +1059,257 @@
   }
 
   @media (min-width: 960px) {
-    .board-play:has(> .board-table-card):has(> .board-sheet-panel) {
+    .board-sheet:not(.is-done, [hidden]) {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 0.85rem;
       align-items: start;
-      max-width: none;
     }
 
-    .board-play > .board-mesa-tabs,
     .board-cup > .board-quiet-danger {
       grid-column: 1 / -1;
       margin-bottom: 0;
     }
 
     .board-cup > .poker-felt,
-    .board-play:has(> .board-table-card) > .poker-felt,
-    .board-play:has(> .board-table-card) > .poker-panel {
+    .board-sheet:not(.is-done, [hidden]):has(> .board-sheet-panel:empty) {
+      display: block;
+      max-width: 36rem;
+      margin-inline: auto;
+    }
+
+    .board-sheet > .poker-felt,
+    .board-sheet > .poker-panel {
       margin: 0;
     }
+  }
+}
+
+/* ---- La partida en la mesa: el tapete es el marcador ---- */
+@layer games {
+  .board-sheet > .board-table-card {
+    padding-bottom: 1rem;
+  }
+
+  /* Apuntando manda el marcador: el dibujo es pequeño y las caras quedan a la vista. */
+  .board-sheet > .board-table-card .board-scene {
+    width: min(8.5rem, 34vw);
+  }
+
+  .board-sheet > .poker-felt.board-table-card .poker-empty-stage:has(.poker-empty-row) {
+    --crupier-size: min(8.5rem, 34vw);
+  }
+
+  .board-crown {
+    width: 1.6rem;
+  }
+
+  .board-winner .board-crown {
+    width: 2.75rem;
+  }
+
+  .board-live-score {
+    align-self: stretch;
+    gap: 0.75rem 0.5rem;
+    margin-top: 0;
+  }
+
+  .board-live-score > li {
+    align-content: start;
+    flex: 1 1 3.9rem;
+    max-width: 8rem;
+  }
+
+  .board-live-score > li:only-child {
+    max-width: 100%;
+  }
+
+  .board-live-score > li.is-out {
+    opacity: 0.55;
+  }
+
+  .board-live-score .board-scoreline-faces {
+    position: relative;
+    padding-top: 1rem;
+  }
+
+  .board-live-score .board-crown + * {
+    margin-left: 0;
+  }
+
+  .board-live-score .board-score-total {
+    color: #f4ead0;
+    font-size: 1.75rem;
+  }
+
+  .board-live-score > li.is-leader .board-score-total {
+    color: #ffd23f;
+  }
+
+  .board-live-score .board-score-sub {
+    font-size: 0.75rem;
+  }
+
+  .poker-felt .board-felt-hint {
+    margin: 0.75rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+    text-wrap: balance;
+  }
+
+  /* Lo que se apunta de un toque, sobre el tapete: una carta por cada uno. */
+  .board-table-card > .board-input {
+    align-self: stretch;
+    margin: 0;
+  }
+
+  /* Mirar a un lado y quitar al otro: el nombre del juego queda en medio. */
+  .board-sheet .poker-empty-corner {
+    left: 0.6rem;
+    display: flex;
+    pointer-events: none;
+  }
+
+  .board-sheet .poker-corner-btn {
+    pointer-events: auto;
+  }
+
+  .board-corner-end {
+    margin-left: auto;
+  }
+
+  .board-sheet > .poker-felt.poker-empty.poker-next-card h2 {
+    padding-inline: 3.4rem;
+  }
+
+  .board-sheet > .board-sheet-panel:empty {
+    display: none;
+  }
+
+  .board-table-card .board-round-title {
+    color: #f4ead0;
+    text-align: center;
+  }
+
+  .board-table-card .board-winner-btn {
+    color: #111;
+    background: #fbf5e4;
+    border: 2px solid var(--wood-line);
+  }
+
+  .board-table-card .board-winner-btn .board-score-sub {
+    color: #55504a;
+  }
+
+  .board-table-card .board-winner-btn.is-leader {
+    background: #ffe9a3;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .board .board-table-card .board-winner-btn:not(:disabled):hover {
+      color: #111;
+      background: #fff;
+    }
+  }
+
+  /* Cuatro, de dos en dos: el último no se queda solo. */
+  .board-table-card .board-winner-grid:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .board-draw-btn {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .board-duel-switch {
+    min-height: 44px;
+    color: var(--text-main);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  /* Un marcador (3-1): cara, nombre y su casilla grande, uno frente a otro. */
+  .board .board-table-card .board-points-list {
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    gap: 0.75rem;
+  }
+
+  .board .board-table-card .board-points-list > li {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-between;
+    justify-items: center;
+    border: 0;
+  }
+
+  .board-table-card .board-points-list .board-points-name {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .board-table-card .board-points-field {
+    background: #fbf5e4;
+  }
+
+  .board-table-card .board-points-field > .board-points-input {
+    width: 6rem;
+    min-height: 3.75rem;
+    padding: 0;
+    color: #111;
+    font-size: 2rem;
+    text-align: center;
+  }
+
+  .board-table-card .board-points-input::placeholder {
+    color: rgb(17 17 17 / 0.35);
+  }
+
+  /* Con «Gana el juego»: quién, el botón y su casilla, en la misma fila si caben. */
+  .board .board-points-list > li:has(> .create-league-small-btn) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .board-points-list > li:has(> .create-league-small-btn) > .board-points-field {
+    order: 1;
+  }
+
+  /* Un solo dato por jugador: su nombre y la casilla en la misma línea. */
+  .board-fields-single {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .board-fields-single > .field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+    gap: 0.75rem;
+    align-items: center;
+    margin: 0;
+  }
+
+  .board-fields-single .field-label {
+    margin: 0;
+  }
+
+  /* Terminada: la revancha a lo ancho y, debajo, lo demás. */
+  .board-sheet-actions.is-done > .primary-btn {
+    grid-column: 1 / -1;
+  }
+
+  .board-sheet-actions > .glass-btn:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .board-watch-note {
+    margin: 0 0 0.6rem;
+    font-family: inherit;
+    font-weight: 600;
+    text-align: center;
   }
 }

@@ -3,7 +3,6 @@ import { bidPoints, correctionTitle, signed } from '../boardFormat';
 import EntryButtons from './EntryButtons';
 import KeptDraft from './KeptDraft';
 import SideFaces from './SideFaces';
-import { SideTotal } from './SideStatus';
 import WrongCell from './WrongCell';
 import { useEntryDraft } from './draft';
 import { FROM_ZERO, parseUpTo, sendEntry, useCells } from './entryValues';
@@ -53,12 +52,7 @@ export default function BidsInput(props: EntryInputProps) {
         {match.sides.map((side) => {
           const result = round(side);
           return (
-            <li
-              key={side.id}
-              className={
-                !editing && match.state.leaderSideIds.includes(side.id) ? 'is-leader' : undefined
-              }
-            >
+            <li key={side.id}>
               <span className="board-points-name">
                 <SideFaces side={side} size={32} />
                 <span>
@@ -70,7 +64,6 @@ export default function BidsInput(props: EntryInputProps) {
                   </span>
                 </span>
               </span>
-              {!editing && <SideTotal match={match} side={side} label={label(side)} />}
               <span className="board-bid-fields">
                 {(['bid', 'made'] as const).map((key) => (
                   <input

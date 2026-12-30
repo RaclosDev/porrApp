@@ -5,7 +5,6 @@ import EntryButtons from './EntryButtons';
 import KeptDraft from './KeptDraft';
 import RoundCounters, { CountersToggle } from './RoundCounters';
 import SideFaces from './SideFaces';
-import SideStatus, { SideTotal } from './SideStatus';
 import { keptEntry, useEntryDraft } from './draft';
 import {
   confirmMissing,
@@ -135,8 +134,8 @@ export default function PointsInput(props: EntryInputProps) {
     await save(setWinner ?? undefined);
   };
 
-  // Cómo va cada uno, en la misma fila donde se le apunta.
-  const scored = !editing && !isSingleShot(match.sheet, match.rules);
+  // Restar solo tiene sentido donde se suman puntos: un 3-1 o una mano de mus no bajan de cero.
+  const signs = (match.sheet === 'ROUND_POINTS' && mode !== 'COUNTDOWN') || match.sheet === 'FINAL';
   const balance = match.sides.reduce((total, side) => total + (parsed(side.id) || 0), 0);
   const unbalanced = mode === 'CHIPS' && balance !== 0;
   if (draft.hidden) return null;
@@ -157,39 +156,27 @@ export default function PointsInput(props: EntryInputProps) {
                     ? `Juego ${match.state.currentSet ?? 1}: puntos de esta mano`
                     : `Ronda ${late.next}`}
       </p>
-      <ul className={`board-points-list${scored ? ' is-scored' : ''}`}>
+      <ul className="board-points-list">
         {match.sides.map((side, index) => {
           const out = !alive.includes(side);
           return (
-            <li
-              key={side.id}
-              className={
-                [
-                  out && 'is-out',
-                  scored && match.state.leaderSideIds.includes(side.id) && 'is-leader',
-                ]
-                  .filter(Boolean)
-                  .join(' ') || undefined
-              }
-            >
+            <li key={side.id} className={out ? 'is-out' : undefined}>
               <span className="board-points-name">
                 <SideFaces side={side} size={36} />
-                <span>
-                  <span className="board-points-who">{label(side)}</span>
-                  {scored && <SideStatus match={match} side={side} />}
-                </span>
+                <span className="board-points-who">{label(side)}</span>
               </span>
-              {scored && <SideTotal match={match} side={side} label={label(side)} />}
               <span className="board-points-field">
-                <button
-                  type="button"
-                  disabled={closed}
-                  className={`board-sign${(points[side.id] ?? '').trim().startsWith('-') ? ' is-negative' : ''}`}
-                  aria-label={`Cambiar el signo de ${label(side)}`}
-                  onClick={() => invertSign(side.id)}
-                >
-                  ±
-                </button>
+                {signs && (
+                  <button
+                    type="button"
+                    disabled={closed}
+                    className={`board-sign${(points[side.id] ?? '').trim().startsWith('-') ? ' is-negative' : ''}`}
+                    aria-label={`Cambiar el signo de ${label(side)}`}
+                    onClick={() => invertSign(side.id)}
+                  >
+                    ±
+                  </button>
+                )}
                 <input
                   ref={(element) => {
                     inputs.current[index] = element;

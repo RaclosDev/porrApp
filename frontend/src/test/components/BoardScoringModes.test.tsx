@@ -129,7 +129,11 @@ describe('maneras nuevas de apuntar una partida', () => {
     render(<MatchSheet match={base} names={names} actions={sheet} />);
     expect(screen.getByLabelText('Bea: 5')).toHaveTextContent('296');
     expect(screen.getByText('Ronda 2: puntos que hace cada uno')).toBeInTheDocument();
-    expect(screen.getAllByText('de 301').length).toBeGreaterThan(0);
+    expect(screen.getByText('Desde').nextElementSibling).toHaveTextContent('301');
+    // De una cuenta atrás solo se resta: no hay signo que cambiar.
+    expect(
+      screen.queryByRole('button', { name: 'Cambiar el signo de Ana' }),
+    ).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Puntos de Ana'), { target: { value: '60' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());

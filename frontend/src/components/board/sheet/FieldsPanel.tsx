@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BoardField } from '../../../services/endpoints/board';
+import type { BoardField, BoardSide } from '../../../services/endpoints/board';
 import FieldInput from '../FieldInput';
 import KeptDraft from './KeptDraft';
 import { keptForm, useDraft } from './draft';
@@ -28,6 +28,8 @@ export default function FieldsPanel({ match, label, actions, onDraft }: Props) {
   // Aquí solo lo que se ha tocado: lo demás sale siempre de la partida, que otro puede estar cambiando.
   const [before] = useState(() => keptForm(actions?.kept, 'fields')?.value as Edits | undefined);
   const [edits, setEdits] = useState(before ?? NO_EDITS);
+  // Un solo dato por jugador (su equipo, su mazo): da nombre al bloque y cada uno va en una línea.
+  const single = matchFields.length === 0 && playerFields.length === 1 && match.sheet !== 'COOP';
   const canEdit = !!actions && match.canEdit;
   const filled =
     Object.values(match.fields ?? {}).some(Boolean) ||
@@ -81,10 +83,37 @@ export default function FieldsPanel({ match, label, actions, onDraft }: Props) {
     if (field.type === 'BOOL') void save(next);
   };
 
+  const playerInput = (field: BoardField, side: BoardSide, name: string) => (
+    <FieldInput
+      key={`${field.key}-${side.id}`}
+      field={{ ...field, key: `${field.key}-${side.id}` }}
+      label={name}
+      placeholder={
+        match.sheet === 'COOP'
+          ? side.playerNames
+              .slice(0, 2)
+              .map((name) => `${name}: …`)
+              .join(', ')
+          : undefined
+      }
+      value={edits.sides[side.id]?.[field.key] ?? side.fields[field.key] ?? ''}
+      disabled={!canEdit}
+      onChange={(value) =>
+        update(field, {
+          ...edits,
+          sides: {
+            ...edits.sides,
+            [side.id]: { ...edits.sides[side.id], [field.key]: value },
+          },
+        })
+      }
+    />
+  );
+
   return (
     // Se guarda al salir de cada campo; terminar la partida también envía lo que quede.
     <details className="board-fields" open={open} onBlur={() => void save(edits)}>
-      <summary>Datos extra</summary>
+      <summary>{single ? playerFields[0].label : 'Datos extra'}</summary>
       {draft.notice && (
         <KeptDraft
           text={draft.notice}
@@ -109,7 +138,13 @@ export default function FieldsPanel({ match, label, actions, onDraft }: Props) {
           ))}
         </div>
       )}
-      {playerFields.length > 0 &&
+      {single && (
+        <div className="board-grid-2 board-fields-single">
+          {match.sides.map((side) => playerInput(playerFields[0], side, label(side)))}
+        </div>
+      )}
+      {!single &&
+        playerFields.length > 0 &&
         match.sides.map((side) => (
           <fieldset key={side.id} className="board-fieldset">
             {/* En un cooperativo solo hay un grupo: su nombre no aclara nada. */}
@@ -117,32 +152,7 @@ export default function FieldsPanel({ match, label, actions, onDraft }: Props) {
               {label(side)}
             </legend>
             <div className="board-grid-2">
-              {playerFields.map((field) => (
-                <FieldInput
-                  key={field.key}
-                  field={{ ...field, key: `${field.key}-${side.id}` }}
-                  label={field.label}
-                  placeholder={
-                    match.sheet === 'COOP'
-                      ? side.playerNames
-                          .slice(0, 2)
-                          .map((name) => `${name}: …`)
-                          .join(', ')
-                      : undefined
-                  }
-                  value={edits.sides[side.id]?.[field.key] ?? side.fields[field.key] ?? ''}
-                  disabled={!canEdit}
-                  onChange={(value) =>
-                    update(field, {
-                      ...edits,
-                      sides: {
-                        ...edits.sides,
-                        [side.id]: { ...edits.sides[side.id], [field.key]: value },
-                      },
-                    })
-                  }
-                />
-              ))}
+              {playerFields.map((field) => playerInput(field, side, field.label))}
             </div>
           </fieldset>
         ))}

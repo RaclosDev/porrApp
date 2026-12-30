@@ -1,8 +1,9 @@
 import type { BoardMatch, BoardSide } from '../../../services/endpoints/board';
 import { PlaceBadge } from '../../PlaceBadge';
 import { RosterAvatar } from '../../RosterFaces';
-import { isSolo, pointsLabel, shownTotal, signed, winnerText } from '../boardFormat';
+import { hasScore, isSolo, pointsLabel, shownTotal, signed, winnerText } from '../boardFormat';
 import { gameLook } from '../gameLook';
+import Crown from './Crown';
 import SideFaces from './SideFaces';
 
 interface Props {
@@ -20,9 +21,7 @@ export default function SheetResult({ match, names, label }: Props) {
   const people = shown.flatMap((side) => side.playerIds);
   const prizes = new Set(winners.map((side) => side.leaguePoints ?? 0));
   const [prize] = prizes;
-  // Donde solo cuenta quién gana o quién cae, no hay cifra que enseñar.
-  const counted =
-    match.sheet !== 'WINNER' && match.sheet !== 'COOP' && match.rules.mode !== 'ELIMINATION';
+  const counted = hasScore(match);
   const totalOf = (side: BoardSide) =>
     shownTotal(match.rules, match.state.sides.find((item) => item.sideId === side.id)?.total ?? 0);
 
@@ -33,11 +32,7 @@ export default function SheetResult({ match, names, label }: Props) {
         style={crowned ? { backgroundColor: gameLook(match.gameName).color } : undefined}
       >
         <span className="board-winner-faces">
-          {crowned && (
-            <svg viewBox="0 0 40 26" aria-hidden="true">
-              <path d="M3 23L1.5 6l10 7L20 2l8.5 11 10-7L37 23z" strokeLinejoin="round" />
-            </svg>
-          )}
+          {crowned && <Crown />}
           {people.slice(0, 5).map((id) => (
             <RosterAvatar
               key={id}

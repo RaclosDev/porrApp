@@ -40,11 +40,11 @@ export default function SideStatus({ match, side }: Props) {
       {match.sheet === 'SETS' && own && (
         <>
           {own.current}
-          {match.rules.setPoints ? ` / ${match.rules.setPoints}` : ''} en este juego
+          {match.rules.setPoints ? ` / ${match.rules.setPoints}` : ''}
         </>
       )}
       {mode === 'ELIMINATION' && own?.eliminated && `${own.placement}.º puesto`}
-      {mode === 'COUNTDOWN' && (own?.eliminated ? 'Fuera' : `de ${match.rules.start ?? '?'}`)}
+      {mode === 'COUNTDOWN' && own?.eliminated && 'Fuera'}
       {!mode && match.sheet === 'ROUND_POINTS' && own?.eliminated && 'Fuera'}
       {!mode &&
         match.sheet === 'ROUND_POINTS' &&
@@ -52,14 +52,10 @@ export default function SideStatus({ match, side }: Props) {
         own?.toTarget !== null &&
         own?.toTarget !== undefined &&
         (match.rules.atTarget === 'OUT'
-          ? `Le quedan ${own.toTarget}`
+          ? `Quedan ${own.toTarget}`
           : own.toTarget > 0
-            ? `Le faltan ${own.toTarget}`
+            ? `Faltan ${own.toTarget}`
             : '¡Objetivo!')}
-      {(match.sheet === 'ROUND_WINS' || match.sheet === 'VERSUS') &&
-        match.rules.target &&
-        own &&
-        `de ${match.rules.target}`}
     </span>
   );
 }

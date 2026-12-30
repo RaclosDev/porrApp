@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './boardExtras.css';
 import type { BoardMatch, BoardSide } from '../../services/endpoints/board';
 import { confirmAction } from '../../utils/confirmAction';
 import { celebrate } from '../../utils/celebrate';
-import { isSingleShot, isSolo, rulesHint, sideName } from './boardFormat';
-import EntryInput from './sheet/EntryInput';
+import { formatDay, isSingleShot, isSolo, sideName } from './boardFormat';
+import EntryInput, { isTapped } from './sheet/EntryInput';
 import EntryList from './sheet/EntryList';
 import FieldsPanel from './sheet/FieldsPanel';
+import MatchFelt from './sheet/MatchFelt';
 import ManualPoints from './sheet/ManualPoints';
 import SheetButtons from './sheet/SheetButtons';
 import SheetResult from './sheet/SheetResult';
@@ -24,6 +25,10 @@ interface Props {
   actions?: SheetActions;
   /** Si hay algo escrito sin guardar en la hoja. */
   onUnsaved?: (unsaved: boolean) => void;
+  /** Con la partida acabada, a dónde seguir desde su cabecera. */
+  link?: ReactNode;
+  /** La hoja sigue montada detrás de otra vista: no pierde lo escrito. */
+  hidden?: boolean;
 }
 
 /**
@@ -31,12 +36,18 @@ interface Props {
  * y lo que le falta a cada uno, cómo apuntar lo siguiente, los apuntes hechos (tocar uno lo corrige) y,
  * al acabar, quién ha ganado. Todos los cálculos vienen del servidor.
  */
-export default function MatchSheet({ match, names, actions: doing, onUnsaved }: Props) {
+export default function MatchSheet({
+  match,
+  names,
+  actions: doing,
+  onUnsaved,
+  link,
+  hidden,
+}: Props) {
   const playing = match.status === 'PLAYING';
   const editable = !!doing && match.canEdit && playing;
   const label = (side: BoardSide) => sideName(side, (id) => names.get(id) ?? '?');
   const single = isSingleShot(match.sheet, match.rules);
-  const hint = rulesHint(match.sheet, match.rules);
   const unsent = useUnsentRounds(match, doing);
   // «Gana el juego» apunta de un toque: unos segundos para deshacerlo si fue sin querer.
   const [undoWin, setUndoWin] = useState<{ name: string; entries: number } | null>(null);
@@ -69,8 +80,6 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
     !(single && manual && match.entries.length > 0) &&
     // Con la partida ya decidida solo queda terminarla (o corregir un apunte de la lista).
     !(match.state.finished && !single);
-  // Si cada uno se apunta en la fila que ya dice cómo va, no hace falta otro marcador encima.
-  const scoredInForm = canNote;
   // Con algo escrito sin guardar, el formulario sigue siendo el mismo aunque otro cierre la partida o la reabra.
   const { pending, on } = useDrafts(doing?.kept);
   const inputKey = useFormKey(pending.entry, entryKey(reopened));
@@ -127,109 +136,137 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
     newGame: () => void leave(doing.newGame),
   };
 
+  // Tocar a quien gana (o cae) se hace en el tapete, sobre su cara; lo que se escribe, en la hoja.
+  const onFelt = canNote && isTapped(match);
+  // El formulario de un solo resultado ya nombra a cada uno: el tapete no los repite. En equipo no hay filas.
+  const scoreOnFelt = !onFelt && !(canNote && single && match.sheet !== 'COOP');
+  const input = actions && (canNote || keeps.entry) && (
+    <EntryInput
+      key={inputKey}
+      match={match}
+      label={label}
+      actions={actions}
+      editing={reopened}
+      onInstantWin={(name, entries) => setUndoWin({ name, entries })}
+      onDraft={on.entry}
+      closed={!canNote}
+    />
+  );
+
   return (
-    <div className="board-sheet">
-      {playing && hint && <p className="poker-note board-sheet-head">{hint}</p>}
-
-      {playing && !scoredInForm && <SheetScore match={match} names={names} label={label} />}
-
-      {!playing && <SheetResult match={match} names={names} label={label} />}
-
-      {actions && editable && match.state.finished && !single && !manual && (
-        <div className="board-banner panel-in" role="status">
-          <span>{finishedText(match, label)}</span>
-          <button
-            type="button"
-            className="glass-btn primary-btn"
-            disabled={actions.busy}
-            onClick={() => actions.finish()}
-          >
-            Terminar partida
-          </button>
-        </div>
-      )}
-
-      {actions && (canNote || keeps.entry) && (
-        <EntryInput
-          key={inputKey}
+    <div className={`board-sheet${playing ? '' : ' is-done'}`} hidden={hidden}>
+      {playing && (
+        <MatchFelt
           match={match}
-          label={label}
-          actions={actions}
-          editing={reopened}
-          onInstantWin={(name, entries) => setUndoWin({ name, entries })}
-          onDraft={on.entry}
-          closed={!canNote}
-        />
+          watchLink={doing?.watchLink}
+          remove={match.canDelete && !match.tournamentRound ? doing?.deleteMatch : undefined}
+          busy={doing?.busy}
+        >
+          {onFelt && input}
+          {scoreOnFelt && <SheetScore match={match} names={names} label={label} />}
+        </MatchFelt>
       )}
+      <section className="paper-panel album-sheet poker-panel board-sheet-panel">
+        {!playing && (
+          <>
+            <header className="home-list-header">
+              <h2>{match.gameName}</h2>
+              {link}
+            </header>
+            <p className="poker-note board-match-when">
+              Partida {match.number}
+              {match.playedOn && ` · ${formatDay(match.playedOn)}`}
+              {match.tournamentRound ? ` · ronda ${match.tournamentRound}` : ''}
+            </p>
+            <SheetResult match={match} names={names} label={label} />
+          </>
+        )}
 
-      {actions && unsent.missing.length > 0 && (
-        <KeptDraft
-          text={roundTexts(match, label, unsent.missing).map(
-            (text) => `${canNote ? 'Falta la' : 'Ya decidida, sin la'} ${text}`,
-          )}
-          onRetry={canNote ? unsent.retry : undefined}
-          disabled={actions.busy}
-          clearLabel="Descartar"
-          onClear={unsent.discard}
-        />
-      )}
+        {actions && editable && match.state.finished && !single && !manual && (
+          <div className="board-banner panel-in" role="status">
+            <span>{finishedText(match, label)}</span>
+            <button
+              type="button"
+              className="glass-btn primary-btn"
+              disabled={actions.busy}
+              onClick={() => actions.finish()}
+            >
+              Terminar partida
+            </button>
+          </div>
+        )}
 
-      {/* Solo mientras sea la última mano: si otro apunta detrás, se borraría la suya. */}
-      {actions && editable && undoWin && match.entries.length === undoWin.entries && (
-        <p className="board-undo panel-in" role="status">
-          <span>
-            Juego para <strong>{undoWin.name}</strong>.
-          </span>
-          <button
-            type="button"
+        {!onFelt && input}
+
+        {actions && unsent.missing.length > 0 && (
+          <KeptDraft
+            text={roundTexts(match, label, unsent.missing).map(
+              (text) => `${canNote ? 'Falta la' : 'Ya decidida, sin la'} ${text}`,
+            )}
+            onRetry={canNote ? unsent.retry : undefined}
             disabled={actions.busy}
-            onClick={() => {
-              const last = match.entries[match.entries.length - 1];
-              setUndoWin(null);
-              void actions.remove(last.id);
-            }}
-          >
-            Deshacer
-          </button>
-          <i
-            className="undo-toast-timer"
-            aria-hidden="true"
-            style={{ animationDuration: '8000ms' }}
+            clearLabel="Descartar"
+            onClear={unsent.discard}
           />
-        </p>
-      )}
+        )}
 
-      {actions && ((editable && manual && match.entries.length > 0) || pending.points) && (
-        <ManualPoints
-          match={match}
-          label={label}
-          actions={actions}
-          closed={!editable}
-          onDraft={on.points}
-        />
-      )}
+        {/* Solo mientras sea la última mano: si otro apunta detrás, se borraría la suya. */}
+        {actions && editable && undoWin && match.entries.length === undoWin.entries && (
+          <p className="board-undo panel-in" role="status">
+            <span>
+              Juego para <strong>{undoWin.name}</strong>.
+            </span>
+            <button
+              type="button"
+              disabled={actions.busy}
+              onClick={() => {
+                const last = match.entries[match.entries.length - 1];
+                setUndoWin(null);
+                void actions.remove(last.id);
+              }}
+            >
+              Deshacer
+            </button>
+            <i
+              className="undo-toast-timer"
+              aria-hidden="true"
+              style={{ animationDuration: '8000ms' }}
+            />
+          </p>
+        )}
 
-      {(keeps.edit ||
-        (match.entries.length > 0 &&
-          !(
-            single &&
-            match.entries.length === 1 &&
-            (playing ? !manual : match.rules.mode !== 'CATEGORIES')
-          ))) && (
-        <EntryList
-          match={match}
-          label={label}
-          actions={editable || keeps.edit ? actions : undefined}
-          closed={!editable}
-          onDraft={on.edit}
-          written={pending.edit}
-        />
-      )}
+        {actions && ((editable && manual && match.entries.length > 0) || pending.points) && (
+          <ManualPoints
+            match={match}
+            label={label}
+            actions={actions}
+            closed={!editable}
+            onDraft={on.points}
+          />
+        )}
 
-      {/* Terminada, lo siguiente es la revancha: los datos extra van detrás. */}
-      {actions && !playing && <SheetButtons match={match} actions={actions} />}
-      <FieldsPanel match={match} label={label} actions={actions} onDraft={on.fields} />
-      {actions && playing && <SheetButtons match={match} actions={actions} />}
+        {(keeps.edit ||
+          (match.entries.length > 0 &&
+            !(
+              single &&
+              match.entries.length === 1 &&
+              (playing ? !manual : match.rules.mode !== 'CATEGORIES')
+            ))) && (
+          <EntryList
+            match={match}
+            label={label}
+            actions={editable || keeps.edit ? actions : undefined}
+            closed={!editable}
+            onDraft={on.edit}
+            written={pending.edit}
+          />
+        )}
+
+        {/* Terminada, lo siguiente es la revancha: los datos extra van detrás. */}
+        {actions && !playing && <SheetButtons match={match} actions={actions} />}
+        <FieldsPanel match={match} label={label} actions={actions} onDraft={on.fields} />
+        {actions && playing && <SheetButtons match={match} actions={actions} />}
+      </section>
     </div>
   );
 }

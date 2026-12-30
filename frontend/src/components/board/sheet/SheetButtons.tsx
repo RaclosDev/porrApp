@@ -1,5 +1,3 @@
-import { Check } from 'lucide-react';
-import { useCopiedFlag } from '../../../hooks/useCopiedFlag';
 import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import { isSingleShot, isSolo } from '../boardFormat';
 import type { SheetPartProps } from './sheetTypes';
@@ -15,29 +13,32 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
     !match.tournamentRound &&
     (match.entries.length === 0 || (match.rules.teams === 'FACTIONS' && single));
   const canReopen = !playing && match.canReopen;
-  const canDelete = match.canDelete && !match.tournamentRound;
-  // «Enlace para mirar» dice «Copiado» 2 s tras copiar.
-  const [copied, copiedFlag] = useCopiedFlag<'watch'>();
+  // En juego se quita desde la esquina de la mesa.
+  const canDelete = !playing && match.canDelete && !match.tournamentRound;
+  const canFinish =
+    playing &&
+    match.canEdit &&
+    match.entries.length > 0 &&
+    (!match.state.finished || single) &&
+    !manual;
+  const regroup = playing && canRegroup && match.sides.length > 1 ? actions.regroup : undefined;
+  if (playing && !canFinish && !regroup) return null;
   // Una de un solo resultado, reabierta sin querer, se vuelve a cerrar tal como estaba.
   return (
-    <div className="tracker-actions board-sheet-actions">
-      {playing &&
-        match.canEdit &&
-        match.entries.length > 0 &&
-        (!match.state.finished || single) &&
-        !manual && (
-          <button
-            type="button"
-            className="glass-btn"
-            disabled={actions.busy}
-            onClick={(event) => {
-              ignoreDoubleTap(event);
-              actions.finish();
-            }}
-          >
-            Terminar partida
-          </button>
-        )}
+    <div className={`tracker-actions board-sheet-actions${playing ? '' : ' is-done'}`}>
+      {canFinish && (
+        <button
+          type="button"
+          className="glass-btn"
+          disabled={actions.busy}
+          onClick={(event) => {
+            ignoreDoubleTap(event);
+            actions.finish();
+          }}
+        >
+          Terminar partida
+        </button>
+      )}
       {!playing && (
         <>
           <button
@@ -68,25 +69,8 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
           </button>
         </>
       )}
-      {playing && match.watchToken && (
-        <button
-          type="button"
-          className="glass-btn"
-          onClick={async () => {
-            if ((await actions.watchLink()) === true) copiedFlag('watch');
-          }}
-        >
-          {copied === 'watch' ? (
-            <span className="icon-swap">
-              <Check size={16} strokeWidth={2.25} aria-hidden="true" /> Copiado
-            </span>
-          ) : (
-            'Enlace para mirar'
-          )}
-        </button>
-      )}
-      {playing && actions.regroup && canRegroup && match.sides.length > 1 && (
-        <button type="button" className="glass-btn" onClick={actions.regroup}>
+      {regroup && (
+        <button type="button" className="glass-btn" onClick={regroup}>
           {match.rules.teams === 'FACTIONS' ? 'Cambiar bandos' : 'Cambiar equipos'}
         </button>
       )}
@@ -114,7 +98,7 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
                 disabled={actions.busy}
                 onClick={actions.deleteMatch}
               >
-                {playing ? 'Quitar partida' : 'Borrar partida'}
+                Borrar partida
               </button>
             )}
           </div>
