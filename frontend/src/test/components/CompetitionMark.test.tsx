@@ -12,7 +12,10 @@ describe('logos de las competiciones al crear una liga', () => {
     expect(competitionLogo({ externalId: 'uefa.champions' })).toEqual({
       light: expect.stringContaining('/i/leaguelogos/soccer/500/2.png&w=64'),
       dark: expect.stringContaining('/i/leaguelogos/soccer/500-dark/2.png&w=64'),
+      plate: false,
     });
+    // La de México es la misma en los dos temas, de letras oscuras: va sobre una placa clara.
+    expect(competitionLogo({ externalId: 'mex.1' })?.plate).toBe(true);
     // La UFC no tiene variante oscura: vale la misma.
     const ufc = competitionLogo({ externalId: 'mma.ufc' });
     expect(ufc?.light).toBe(ufc?.dark);
