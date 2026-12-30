@@ -109,6 +109,7 @@ public final class BoardRules {
         boolean draw = sideIds.size() > 1 && !entries.isEmpty()
                 && sideIds.stream().allMatch(id -> calc.placement.getOrDefault(id, 1) == 1);
         Map<Long, Integer> leaguePoints = leaguePoints(sheet, r, calc, draw,
+                WINNER.equals(sheet) && (manualPlacements == null || manualPlacements.isEmpty()),
                 manualPoints == null ? Map.of() : manualPoints);
         List<Long> leaders = entries.isEmpty() ? List.of()
                 : sideIds.stream().filter(id -> calc.placement.getOrDefault(id, 1) == 1
@@ -344,10 +345,11 @@ public final class BoardRules {
      * Puntos de liga de cada lado. La tabla de puestos es lo normal; «SIZE» da un punto por cada lado superado
      * (ganar a cinco vale más que ganar a dos), «GAME» los puntos de la propia partida (si gana quien más) y «MANUAL» lo que reparta
      * quien organiza. Encima van el peso del juego y, si la liga lo quiere, un punto solo por jugar. En solitario,
-     * sin rival (y fuera de los cooperativos), no se suma nada.
+     * sin rival (y fuera de los cooperativos), no se suma nada. Si solo se apunta quién ganó ({@code onlyWinner}), los
+     * demás comparten el segundo puesto porque no se sabe más: nadie ha quedado segundo y no suman por ello.
      */
     private static Map<Long, Integer> leaguePoints(String sheet, Rules rules, Calc calc, boolean draw,
-                                                   Map<Long, Integer> manualPoints) {
+                                                   boolean onlyWinner, Map<Long, Integer> manualPoints) {
         List<Integer> table = rules.leaguePoints() == null || rules.leaguePoints().isEmpty()
                 ? DEFAULT_LEAGUE_POINTS : rules.leaguePoints();
         int drawPoints = rules.drawPoints() == null ? DEFAULT_DRAW_POINTS : rules.drawPoints();
@@ -378,7 +380,7 @@ public final class BoardRules {
                         .filter(other -> calc.placement.getOrDefault(other, 1) > placement).count();
             } else if (draw) {
                 value = drawPoints;
-            } else if (sides == 2) {
+            } else if (sides == 2 || onlyWinner) {
                 value = placement == 1 ? table.getFirst() : 0;
             } else {
                 value = placement - 1 < table.size() ? table.get(placement - 1) : 0;
