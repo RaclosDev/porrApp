@@ -50,6 +50,9 @@ public class ClientErrorController {
     private static final Pattern CRAWLER =
             Pattern.compile("\\+https?://|bot/|crawler|spider|HeadlessChrome", Pattern.CASE_INSENSITIVE);
 
+    /** El móvil viejo de pruebas (un BQ con Android 7): sus fallos solo se escriben en el log. */
+    private static final Pattern TEST_DEVICE = Pattern.compile("Aquaris E5");
+
     private final KeyedLimiter reports = new KeyedLimiter(MAX_PER_HOUR, Duration.ofHours(1), Clock.systemUTC());
 
     public record ClientErrorReport(String kind, String message, String stack, String path) {}
@@ -66,12 +69,16 @@ public class ClientErrorController {
                 crawler ? "un rastreador" : "el cliente", clean(report.kind(), 20, false), clean(path, MAX_PATH, false),
                 clean(report.message(), MAX_MESSAGE, false), clean(report.stack(), MAX_STACK, true));
         // Sin SENTRY_DSN, Sentry está apagado y esto no hace nada.
-        if (!crawler) Sentry.captureEvent(toSentryEvent(report, path));
+        if (!crawler && !isTestDevice(userAgent)) Sentry.captureEvent(toSentryEvent(report, path));
         return ResponseEntity.noContent().build();
     }
 
     static boolean isCrawler(String userAgent) {
         return userAgent != null && CRAWLER.matcher(userAgent).find();
+    }
+
+    private static boolean isTestDevice(String userAgent) {
+        return userAgent != null && TEST_DEVICE.matcher(userAgent).find();
     }
 
     /** Un issue de Sentry por tipo y mensaje, con la ruta como transacción y la traza legible. */

@@ -94,6 +94,27 @@ class SeasonStandingsFreezerTest {
     }
 
     @Test
+    @DisplayName("Una competición recién dada de alta espera a sus equipos sin dar un error; ya importada, lo da")
+    void aTableWithoutItsTeamsImportedYetIsNotAnError() {
+        when(frozen.findFrozenTables(5L)).thenReturn(Set.of());
+        when(standings.getStandings(5L)).thenReturn(leaguePhase(8, 12));
+        var log = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(SeasonStandingsFreezer.class);
+        var logged = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        logged.start();
+        log.addAppender(logged);
+        try {
+            when(matches.countByCompetitionId(5L)).thenReturn(0L, 189L);
+            assertEquals(0, freezer.freeze(champions, NOW));
+            assertEquals(0, logged.list.size());
+
+            assertEquals(0, freezer.freeze(champions, NOW));
+            assertEquals(1, logged.list.size());
+        } finally {
+            log.detachAppender(logged);
+        }
+    }
+
+    @Test
     @DisplayName("La clasificación calculada cuando no responde el proveedor no se congela, aunque esté completa")
     void neverFreezesTheFallbackTable() {
         when(frozen.findFrozenTables(5L)).thenReturn(Set.of());
