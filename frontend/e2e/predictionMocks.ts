@@ -172,8 +172,7 @@ export async function mockPredictionApp(page: Page, activeGroupId: 1 | 2 | 3) {
   await page.route('**/*', (route) => {
     const request = route.request();
     const url = new URL(request.url());
-    if (['fonts.googleapis.com', 'fonts.gstatic.com', 'flagcdn.com'].includes(url.hostname))
-      return route.continue();
+    if (url.hostname === 'flagcdn.com') return route.continue();
     if (url.origin !== ORIGIN) return route.abort();
     if (!url.pathname.startsWith('/api/')) return route.continue();
     if (request.method() !== 'GET' && !url.pathname.startsWith('/api/auth/')) {

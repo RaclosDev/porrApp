@@ -94,9 +94,16 @@ export default defineConfig({
         // Las plantillas se descargan y la baja de los correos la sirve el servidor: abrir su dirección no
         // debe devolver la app.
         navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/plantillas\//, /^\/baja-avisos/],
-        globPatterns: ['**/*.{js,css,html,ico,svg}'],
+        globPatterns: ['**/*.{js,css,html,ico,svg,woff2}'],
         // Las banderas y logos (≈650 KB) se guardan al verlos, no todos en la primera visita.
-        globIgnores: ['**/updates/**', '**/og-portada.jpg', '**/flags/**', '**/logos/**'],
+        // `latin-ext` (nombres turcos, polacos…) tampoco: se descarga si sale uno.
+        globIgnores: [
+          '**/updates/**',
+          '**/og-portada.jpg',
+          '**/flags/**',
+          '**/logos/**',
+          '**/*-latin-ext-*',
+        ],
         runtimeCaching: [
           {
             // Solo la API propia: sin sameOrigin también atrapaba fotos externas como randomuser.me/api/…,

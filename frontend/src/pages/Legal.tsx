@@ -146,11 +146,10 @@ function PrivacyContent() {
           Google sin ese cifrado.
         </li>
         <li>
-          Al cargar la página, tu navegador pide las letras a Google Fonts y los escudos, fotos y
-          banderas a ESPN, flagcdn y otras webs de imágenes, que ven tu IP como en cualquier visita.
-          El escudo de un equipo propio puede venir de la web que eligió quien administra la liga.
-          La música del modo TV del póker, si se usa, la ponen YouTube o Spotify, que pueden usar
-          sus propias cookies.
+          Al cargar la página, tu navegador pide los escudos, fotos y banderas a ESPN, flagcdn y
+          otras webs de imágenes, que ven tu IP como en cualquier visita. El escudo de un equipo
+          propio puede venir de la web que eligió quien administra la liga. La música del modo TV
+          del póker, si se usa, la ponen YouTube o Spotify, que pueden usar sus propias cookies.
         </li>
         <li>
           Algunos de estos proveedores están en EE. UU. Las transferencias se amparan en el Marco de

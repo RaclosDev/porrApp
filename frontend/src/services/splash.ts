@@ -46,27 +46,13 @@ export function subscribeSplashGone(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** La hoja de Google Fonts ya se ha aplicado (se carga sin bloquear, con media="print"). */
-function fontStylesheetReady(): Promise<void> {
-  const link = document.querySelector<HTMLLinkElement>(
-    'link[rel="stylesheet"][href*="fonts.googleapis.com"]',
-  );
-  if (!link || link.sheet) return Promise.resolve();
-  return new Promise((resolve) => {
-    link.addEventListener('load', () => resolve(), { once: true });
-    link.addEventListener('error', () => resolve(), { once: true });
-  });
-}
-
 /**
  * Las fuentes de la primera pantalla, para no enseñarla con la de sistema y cambiarla al momento.
  * Con un tope: en la primera visita con mala conexión es mejor ver el texto que esperar.
  */
 function firstScreenFontsReady(): Promise<unknown> {
   if (!('fonts' in document)) return Promise.resolve();
-  const fonts = fontStylesheetReady().then(() =>
-    Promise.all(FIRST_SCREEN_FONTS.map((font) => document.fonts.load(font))),
-  );
+  const fonts = Promise.all(FIRST_SCREEN_FONTS.map((font) => document.fonts.load(font)));
   const timeout = new Promise((resolve) => setTimeout(resolve, FONT_WAIT_MS));
   return Promise.race([fonts.catch(() => undefined), timeout]);
 }

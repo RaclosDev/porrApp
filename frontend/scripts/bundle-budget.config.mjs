@@ -29,6 +29,9 @@
  * 245,4 KB, 39 archivos). No entra nada grande: es la suma de los arreglos del 23 al 29 de diciembre, que
  * agotaron el margen.
  *
+ * 2026-12-30: totalAssets sube a 1300 KB (medido 1238,2 KB, 191 archivos). Entran las letras Anton e Inter,
+ * que antes se pedían a Google Fonts; `latin-ext` solo se descarga si aparece un nombre que lo necesita.
+ *
  * El margen deja pasar los cambios pequeños y obliga a decidir los grandes. No se mide tiempo
  * (Lighthouse, etc.): en los runners compartidos de la CI varía demasiado y daría falsos fallos.
  *
@@ -48,5 +51,5 @@ const kb = (n) => Math.round(n * 1000);
 export const budgets = {
   initialJs: { label: 'JavaScript inicial', maxBytes: kb(250) },
   initialCss: { label: 'CSS inicial', maxBytes: kb(59) },
-  totalAssets: { label: 'Total de assets/', maxBytes: kb(1060) },
+  totalAssets: { label: 'Total de assets/', maxBytes: kb(1300) },
 };

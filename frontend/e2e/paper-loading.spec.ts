@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { isFontRequest, realFonts } from './fonts';
+import { realFonts } from './fonts';
 import type { Group } from '../src/types/api';
 import { withLeagueKind } from './leagueKind';
 import { ORIGIN } from './origin';
@@ -51,7 +51,6 @@ for (const viewport of [
         let groupLoaded = false;
         await page.route('**/*', async (route) => {
           const url = new URL(route.request().url());
-          if (isFontRequest(url)) return route.continue();
           if (url.origin !== ORIGIN) return route.abort();
           if (!url.pathname.startsWith('/api/')) return route.continue();
           if (url.pathname === '/api/groups/1') {

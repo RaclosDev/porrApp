@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { isFontRequest } from './fonts';
 import { ORIGIN } from './origin';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -60,7 +59,6 @@ async function openWizard(page: Page) {
   });
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
-    if (isFontRequest(url)) return route.continue();
     if (url.origin !== ORIGIN) return route.abort();
     if (!url.pathname.startsWith('/api/')) return route.continue();
     const responses: Record<string, unknown> = {

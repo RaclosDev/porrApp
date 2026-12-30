@@ -53,8 +53,6 @@ public class SecurityConfig {
     static final String INDEX_LANDING_SCRIPT_HASH = "'sha256-gkTnp/vH9H1LXw1xX4p9pMSVFc4bSwq2nnbBfsCgDJM='";
     /** Hash del contenido de &lt;script type="speculationrules"&gt; de frontend/index.html. */
     static final String INDEX_SPECULATION_RULES_HASH = "'sha256-I3eLRc1Jk/ZvRCXECwqrMwPVfsi5QuCkSMpeXQKg2Fw='";
-    /** Hash de onload="this.media = 'all'" de la hoja de fuentes de frontend/index.html. */
-    static final String INDEX_FONT_ONLOAD_HASH = "'sha256-C6b/4Iv4ZcrPnfjsnUI/tt1KLtFSZRbC4PywNhjbLfw='";
 
     /** El portfolio del autor: la única web ajena que puede enseñar la demo dentro de un marco. */
     static final String PORTFOLIO_ORIGIN = "https://portfolio.raclos.es";
@@ -142,12 +140,11 @@ public class SecurityConfig {
                 .contentSecurityPolicy(csp -> csp
                     .policyDirectives("default-src 'self'; object-src 'none'; base-uri 'self'; " +
                             // Sin 'unsafe-inline': solo los scripts inline de index.html (tema, portada
-                            // prerenderizada y reglas de precarga) y el onload de las fuentes, por su hash. Si cambian, hay que
+                            // prerenderizada y reglas de precarga), por su hash. Si cambian, hay que
                             // actualizar los hashes (lo comprueba cspHashes.test.ts en el frontend).
                             "script-src 'self' " + INDEX_THEME_SCRIPT_HASH + " " + INDEX_LANDING_SCRIPT_HASH
                             + " " + INDEX_SPECULATION_RULES_HASH
-                            + " 'unsafe-hashes' "
-                            + INDEX_FONT_ONLOAD_HASH + " https://accounts.google.com https://apis.google.com"
+                            + " https://accounts.google.com https://apis.google.com"
                             // Google Analytics: solo se carga si el visitante acepta la analítica.
                             + " https://www.googletagmanager.com"
                             // Umami: analítica sin cookies, se carga siempre (no necesita consentimiento).
@@ -157,8 +154,8 @@ public class SecurityConfig {
                             // API de reproductor de YouTube: avisa al modo TV del póker cuando acaba cada canción.
                             + " https://www.youtube.com; " +
                             // accounts.google.com/gsi/style: la hoja de estilos del botón «Continuar con Google».
-                            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; " +
-                            "font-src 'self' https://fonts.gstatic.com; " +
+                            "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; " +
+                            "font-src 'self'; " +
                             // blob: para la vista previa local de una foto antes de subirla.
                             "img-src 'self' data: blob: https:; " +
                             // 'self' ya incluye el WebSocket del mismo origen (ws/wss). flagcdn, porque el service
