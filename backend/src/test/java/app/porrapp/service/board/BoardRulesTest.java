@@ -156,8 +156,16 @@ class BoardRulesTest {
 
         assertThat(outcome.state().finished()).isTrue();
         assertThat(placements(outcome)).containsExactly(2, 2, 1, 2);
-        assertThat(outcome.leaguePoints()).containsEntry(3L, 3).containsEntry(1L, 1);
+        assertThat(outcome.leaguePoints()).isEqualTo(Map.of(1L, 0, 2L, 0, 3L, 3, 4L, 0));
         assertThat(BoardRules.singleShot(BoardRules.WINNER, Rules.empty())).isTrue();
+    }
+
+    @Test
+    void winnerSheetPaysTheSecondOnlyWhenThePlacesAreSetByHand() {
+        Outcome outcome = BoardRules.evaluate(BoardRules.WINNER, Rules.empty(), FOUR, List.of(won(3, 4)),
+                Map.of(3L, 1, 1L, 2, 2L, 3, 4L, 4), Map.of());
+
+        assertThat(outcome.leaguePoints()).isEqualTo(Map.of(1L, 1, 2L, 0, 3L, 3, 4L, 0));
     }
 
     @Test

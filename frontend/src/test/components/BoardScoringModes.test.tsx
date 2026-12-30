@@ -9,6 +9,7 @@ import {
   formOf,
   formatTime,
   leaguePointsSummary,
+  pointSystemHint,
   pointSystemOf,
   rulesSummary,
   shownTotal,
@@ -651,6 +652,10 @@ describe('textos de las reglas y de los puntos', () => {
 
   it('dice cómo reparte los puntos de liga cada sistema', () => {
     expect(leaguePointsSummary({}, 'FINAL')).toBe('1.º 3 · 2.º 1');
+    // Donde solo se apunta quién gana, nadie más suma.
+    expect(leaguePointsSummary({}, 'WINNER')).toBe('1.º 3');
+    expect(pointSystemHint('PODIUM', 'WINNER')).toBe('3 puntos a quien gana y nada al resto.');
+    expect(pointSystemHint('PODIUM', 'FINAL')).toMatch(/1 al segundo/);
     expect(leaguePointsSummary({ leagueSystem: 'SIZE', weight: 2 }, 'FINAL')).toBe(
       '1 por cada rival superado · cuenta doble',
     );

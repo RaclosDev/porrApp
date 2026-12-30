@@ -13,6 +13,7 @@ import {
   POINT_SYSTEMS,
   formOf,
   gamePointsFit,
+  pointSystemHint,
   pointSystemOf,
   type PointSystemId,
 } from './boardFormat';
@@ -484,7 +485,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
             </Field>
           )}
         </div>
-        <p className="poker-note">{systemInfo.hint}</p>
+        <p className="poker-note">{pointSystemHint(system, sheet)}</p>
         {system !== 'MANUAL' && (
           <label className="board-check">
             <input

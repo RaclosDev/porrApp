@@ -227,6 +227,16 @@ export const POINT_SYSTEMS: {
 const sameTable = (a: number[], b: number[]) =>
   a.length === b.length && a.every((value, index) => value === b[index]);
 
+/** Lo que hace un reparto, en una frase. Si solo se apunta quién gana, los puestos siguientes no suman. */
+export function pointSystemHint(id: PointSystemId, sheet: BoardSheet): string {
+  const system = POINT_SYSTEMS.find((item) => item.id === id) ?? POINT_SYSTEMS[0];
+  if (sheet !== 'WINNER') return system.hint;
+  if (id === 'PODIUM') return '3 puntos a quien gana y nada al resto.';
+  if (id === 'LONG') return '5 puntos a quien gana y nada al resto.';
+  if (id === 'CUSTOM') return 'Quien gana se lleva el primer número y el resto, nada.';
+  return system.hint;
+}
+
 export function pointSystemOf(rules: BoardRules): PointSystemId {
   if (rules.leagueSystem === 'SIZE' || rules.leagueSystem === 'GAME') return rules.leagueSystem;
   if (rules.leagueSystem === 'MANUAL') return 'MANUAL';
@@ -249,7 +259,9 @@ export const gamePointsFit = (sheet: BoardSheet, rules: BoardRules) =>
 /** Puntos de liga de un juego, en texto: «1.º 3 · 2.º 1», «1 por cada rival superado · cuenta doble». */
 export function leaguePointsSummary(rules: BoardRules, sheet: BoardSheet): string {
   if (rules.leagueSystem === 'MANUAL') return 'se reparten a mano al terminar';
-  const table = rules.leaguePoints?.length ? rules.leaguePoints : [3, 1];
+  const places = rules.leaguePoints?.length ? rules.leaguePoints : [3, 1];
+  // Si solo se apunta quién gana, nadie más suma.
+  const table = sheet === 'WINNER' ? places.slice(0, 1) : places;
   const parts = [
     rules.leagueSystem === 'SIZE'
       ? '1 por cada rival superado'
