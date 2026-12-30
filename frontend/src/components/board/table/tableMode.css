@@ -551,8 +551,8 @@
     height: 40px;
   }
 
-  .number-pad .rounds-pad button,
-  .number-pad .table-btn {
+  .is-wide .number-pad .rounds-pad button,
+  .is-wide .number-pad .table-btn {
     min-height: 42px;
   }
 }
