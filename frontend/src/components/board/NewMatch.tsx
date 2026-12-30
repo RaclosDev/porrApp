@@ -1,5 +1,5 @@
 import SelectMenu from '../SelectMenu';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFlip } from '../../hooks/useFlip';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -12,6 +12,7 @@ import {
 import type { useBoardLeague } from '../../hooks/useBoardLeague';
 import GameArt from './GameArt';
 import GamePicker from './GamePicker';
+import GameSettings from './GameSettings';
 import { rulesHint } from './boardFormat';
 import { forgetSetup, readSetup, useKeepSetup } from './keptSetup';
 import { chooseWithArrows, focusOnMount } from './radioKeys';
@@ -149,9 +150,17 @@ export default function NewMatch({ board, league }: Props) {
   const [ownGame, setOwnGame] = useState(inLeague(kept?.gameId));
   const [shownGame] = useState(inLeague(people.gameId) ?? league.games[0]?.id);
   const gameId = ownGame ?? shownGame;
-  const [picking, setPicking] = useState(league.games.length === 0);
+  const [wantsPicker, setPicking] = useState(false);
+  // Sin juegos no hay otra cosa que hacer: el catálogo.
+  const picking = wantsPicker || league.games.length === 0;
+  // El juego cuyas reglas se están cambiando.
+  const [settings, setSettings] = useState<BoardGame | null>(null);
   // Al cerrar el catálogo, el foco va al juego elegido.
   const [picked, setPicked] = useState(picking);
+  const closeSettings = useCallback(() => {
+    setSettings(null);
+    setPicked(true);
+  }, []);
   const [selected, setSelected] = useState(people.players);
   // Los mismos, al día también mientras se añade a alguien.
   const players = useRef(selected);
@@ -303,8 +312,10 @@ export default function NewMatch({ board, league }: Props) {
   return (
     <div className="board-new">
       <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-new-game">
-        <h2 id="board-new-game">¿A qué jugáis?</h2>
-        {picking ? (
+        <h2 id="board-new-game">{settings ? `Reglas de ${settings.name}` : '¿A qué jugáis?'}</h2>
+        {settings ? (
+          <GameSettings board={board} league={league} game={settings} onDone={closeSettings} />
+        ) : picking ? (
           <GamePicker
             busy={board.busy}
             taken={league.games.map((item) => item.name)}
@@ -345,16 +356,21 @@ export default function NewMatch({ board, league }: Props) {
                 <strong>Otro juego</strong>
               </button>
             </div>
-            <p className="poker-note" role={game ? undefined : 'status'}>
+            <p className="poker-note board-rules-line" role={game ? undefined : 'status'}>
               {game
                 ? rulesHint(game.sheet, game.rules)
                 : 'Ese juego ya no está en la liga: elige otro.'}
+              {game && (
+                <button type="button" onClick={() => setSettings(game)}>
+                  Cambiar reglas
+                </button>
+              )}
             </p>
           </>
         )}
       </section>
 
-      {!picking && game && (
+      {!picking && !settings && game && (
         <section
           className="paper-panel album-sheet poker-panel"
           aria-labelledby="board-new-players"

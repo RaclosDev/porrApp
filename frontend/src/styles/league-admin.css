@@ -507,6 +507,31 @@
     cursor: pointer;
   }
 
+  /* Administrar: corregir o juntar a un jugador sin cuenta. */
+  .board-guest-editor {
+    display: grid;
+    flex-basis: 100%;
+    gap: 0.6rem;
+    padding-top: 0.6rem;
+  }
+
+  .board-guest-editor > * {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6rem;
+    gap: 0.5rem;
+  }
+
+  .board-guest-editor .glass-input {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+  }
+
+  .board-guest-editor .league-admin-mini-btn {
+    min-height: 44px;
+    font-size: 0.875rem;
+  }
+
   .league-admin-mini-btn.is-danger {
     border-color: rgba(185, 28, 28, 0.4);
     background: rgba(185, 28, 28, 0.16);

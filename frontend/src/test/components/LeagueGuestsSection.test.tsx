@@ -7,8 +7,14 @@ import {
   removePokerGuest,
   separatePokerPlayer,
 } from '../../services/endpoints/poker';
+import { chooseOption, getSelectMenu } from '../selectMenu';
 import { confirmAction } from '../../utils/confirmAction';
-import { deleteBoardPlayer, fetchBoardLeague } from '../../services/endpoints/board';
+import {
+  deleteBoardPlayer,
+  fetchBoardLeague,
+  mergeBoardPlayer,
+  renameBoardPlayer,
+} from '../../services/endpoints/board';
 
 vi.mock('../../services/endpoints/poker', () => ({
   fetchPokerLeague: vi.fn(),
@@ -19,6 +25,8 @@ vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn() }));
 vi.mock('../../services/endpoints/board', () => ({
   fetchBoardLeague: vi.fn(),
   deleteBoardPlayer: vi.fn(),
+  renameBoardPlayer: vi.fn(),
+  mergeBoardPlayer: vi.fn(),
 }));
 
 const player = (id: number, name: string, guest: boolean) => ({
@@ -114,6 +122,45 @@ it('juegos de mesa: los jugadores sin reclamar son invitados y se quitan igual',
   fireEvent.click(screen.getByRole('button', { name: 'Sí' }));
   await waitFor(() => expect(deleteBoardPlayer).toHaveBeenCalledWith(7, 3));
   await waitFor(() => expect(screen.queryByText('Abuelo')).not.toBeInTheDocument());
+});
+
+it('juegos de mesa: a un jugador sin cuenta se le cambia el nombre o se le junta con otro', async () => {
+  const people = [
+    { id: 1, name: 'Marta' },
+    { id: 3, name: 'Abuelo' },
+  ];
+  vi.mocked(fetchBoardLeague).mockResolvedValue(tracker(people, [1]) as never);
+  vi.mocked(renameBoardPlayer).mockResolvedValue(tracker(people, [1]) as never);
+  vi.mocked(mergeBoardPlayer).mockResolvedValue(tracker(people.slice(0, 1), [1]) as never);
+  renderSection('SCOREBOARD');
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar a Abuelo' }));
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Nuevo nombre de Abuelo'), {
+    target: { value: ' Antonio ' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(renameBoardPlayer).toHaveBeenCalledWith(7, 3, 'Antonio'));
+  await waitFor(() => expect(screen.queryByLabelText(/^Nuevo nombre/)).not.toBeInTheDocument());
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar a Abuelo' }));
+  chooseOption(getSelectMenu('Juntar con'), '1');
+  vi.mocked(confirmAction).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Juntar' }));
+  await waitFor(() =>
+    expect(confirmAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: '¿Juntar a Abuelo con Marta?' }),
+    ),
+  );
+  expect(mergeBoardPlayer).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Juntar' }));
+  await waitFor(() => expect(mergeBoardPlayer).toHaveBeenCalledWith(7, 3, 1));
+});
+
+it('juegos de mesa: quien no administra no ve el lápiz', async () => {
+  vi.mocked(fetchBoardLeague).mockResolvedValue(tracker([{ id: 3, name: 'Abuelo' }], []) as never);
+  renderSection('SCOREBOARD', false);
+  expect(await screen.findByText('Abuelo')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Editar a Abuelo' })).not.toBeInTheDocument();
 });
 
 it('las porras no tienen invitados: no pide nada ni pinta nada', () => {

@@ -5,7 +5,6 @@ import toast from 'react-hot-toast';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BoardTable from '../../pages/BoardTable';
 import BoardMatchPage from '../../pages/BoardMatchPage';
-import BoardLeaguePage from '../../pages/BoardLeaguePage';
 import { request } from '../../services/http';
 import { ApiError } from '../../services/apiError';
 import { queryKeys } from '../../services/queryKeys';
@@ -60,7 +59,6 @@ function show(path: string) {
         <Routes>
           <Route path="/" element={<BoardTable leagueId="9" />} />
           <Route path="/partida" element={<BoardMatchPage leagueId="9" />} />
-          <Route path="/liga-juegos" element={<BoardLeaguePage leagueId="9" />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -82,57 +80,9 @@ const doubleTap = async (element: HTMLElement) => {
 const reject = (status: number, message: string) =>
   act(async () => gate.reject(new ApiError(status, message)));
 
-describe('quitar un jugador sin partidas', () => {
-  const open = async () => {
-    show('/liga-juegos');
-    fireEvent.click(await screen.findByRole('button', { name: 'Dani' }));
-    return screen.getByRole('button', { name: 'Quitar a Dani' });
-  };
-
-  it('desaparece al momento, sin esperar al servidor', async () => {
-    await tap(await open());
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Dani' })).not.toBeInTheDocument(),
-    );
-    expect(screen.getByRole('heading', { name: 'Jugadores 3' })).toBeInTheDocument();
-    expect(deletes).toEqual(['/board/9/players/14']);
-    await accept(league());
-    expect(screen.queryByRole('button', { name: 'Dani' })).not.toBeInTheDocument();
-  });
-
-  it('si el servidor lo rechaza, vuelve con su ficha abierta y avisa', async () => {
-    await tap(await open());
-    await reject(409, 'Ese jugador ya ha jugado: júntalo con otro en vez de quitarlo');
-    expect(await screen.findByRole('button', { name: 'Dani' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Jugadores 4' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Quitar a Dani' })).toBeInTheDocument();
-    expect(toast.error).toHaveBeenCalledWith(
-      'Ese jugador ya ha jugado: júntalo con otro en vez de quitarlo',
-    );
-  });
-
-  it('un doble toque envía una sola petición', async () => {
-    await doubleTap(await open());
-    expect(deletes).toHaveLength(1);
-    await accept(league());
-  });
-
-  it('un aviso del servidor a mitad de camino no lo resucita', async () => {
-    await tap(await open());
-    // El WebSocket invalida la liga mientras el servidor aún no ha aplicado el borrado.
-    await act(async () => {
-      await client.invalidateQueries({ queryKey: queryKeys.tracker('9'), exact: true });
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
-    expect(screen.queryByRole('button', { name: 'Dani' })).not.toBeInTheDocument();
-    await accept(league());
-    expect(screen.queryByRole('button', { name: 'Dani' })).not.toBeInTheDocument();
-  });
-});
-
 describe('quitar una quedada', () => {
   const quit = async () => {
-    show('/liga-juegos');
+    show('/');
     return (await screen.findAllByRole('button', { name: 'Quitar' }))[0];
   };
 
@@ -172,23 +122,24 @@ describe('quitar una quedada', () => {
 
 describe('borrar un juego', () => {
   const open = async () => {
-    show('/liga-juegos');
-    fireEvent.click(await screen.findByRole('button', { name: 'Chinchón' }));
+    show('/partida');
+    fireEvent.click(await screen.findByRole('radio', { name: 'Chinchón' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar reglas' }));
     return screen.getByRole('button', { name: 'Borrar juego' });
   };
 
-  it('no finge el resultado: la fila se atenúa con «Eliminando…» hasta que contesta el servidor', async () => {
+  it('no finge el resultado: «Eliminando…» hasta que contesta el servidor', async () => {
     await tap(await open());
-    const row = (await screen.findByText('Eliminando…')).closest('li');
-    expect(row).toHaveClass('is-removing');
-    expect(row).toHaveTextContent('Chinchón');
-    expect(screen.getByRole('heading', { name: 'Juegos 2' })).toBeInTheDocument();
-    await accept({ ...league(), games: league().games.slice(1) });
-    await waitFor(() => expect(screen.queryByText('Chinchón')).not.toBeInTheDocument());
-    expect(screen.queryByText('Eliminando…')).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Eliminando…' })).toBeDisabled();
+    served = { ...served, games: served.games.slice(1) };
+    await accept(served);
+    await waitFor(() => expect(screen.queryByText('Eliminando…')).not.toBeInTheDocument());
+    expect(screen.queryByRole('radio', { name: 'Chinchón' })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Mus' })).toBeInTheDocument();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it('si el servidor lo rechaza, la fila vuelve con su editor abierto y avisa', async () => {
+  it('si el servidor lo rechaza, el editor sigue abierto y avisa', async () => {
     await tap(await open());
     await screen.findByText('Eliminando…');
     await reject(500, 'Error del servidor');
@@ -197,7 +148,7 @@ describe('borrar un juego', () => {
     expect(toast.error).toHaveBeenCalledWith('Error del servidor');
   });
 
-  it('no se envía dos veces: con el borrado en vuelo no queda botón que pulsar', async () => {
+  it('no se envía dos veces: con el borrado en vuelo el botón no hace nada', async () => {
     await doubleTap(await open());
     await screen.findByText('Eliminando…');
     expect(deletes).toHaveLength(1);

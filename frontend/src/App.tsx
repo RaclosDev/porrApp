@@ -57,7 +57,6 @@ const CreateTournament = lazyPage(() => import('./pages/CreateTournament'));
 const OrganizedTournament = lazyPage(() => import('./pages/OrganizedTournament'));
 const BoardMatchPage = lazyPage(() => import('./pages/BoardMatchPage'));
 const BoardHistory = lazyPage(() => import('./pages/BoardHistory'));
-const BoardLeaguePage = lazyPage(() => import('./pages/BoardLeaguePage'));
 const BoardTournament = lazyPage(() => import('./pages/BoardTournament'));
 const BoardWatch = lazyPage(() => import('./pages/BoardWatch'));
 const JoinRedirect = lazyPage(() => import('./components/JoinRedirect'));
@@ -389,7 +388,6 @@ function AppShell() {
                 [
                   ['/partida', 'Partida', 'la partida', BoardMatchPage],
                   ['/historico', 'Historial', 'el historial', BoardHistory],
-                  ['/liga-juegos', 'Liga', 'la liga', BoardLeaguePage],
                   ['/torneo', 'Torneo', 'el torneo', BoardTournament],
                 ] as const
               ).map(([path, title, what, Page]) => (
@@ -407,6 +405,8 @@ function AppShell() {
                   }
                 />
               ))}
+              {/* La antigua pestaña «Liga»: lo suyo está en Inicio, Nueva partida y Administrar. */}
+              <Route path="/liga-juegos" element={<Navigate to="/" replace />} />
               {/* Una partida en directo, sin cuenta, con su enlace de solo lectura. */}
               <Route path="/ver/:token" element={<BoardWatch />} />
               {/* Enlaces y QR antiguos de los marcadores: la invitación es la de cualquier liga. */}

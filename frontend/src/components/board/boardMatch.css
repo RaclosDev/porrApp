@@ -187,26 +187,6 @@
     justify-self: start;
   }
 
-  /* La Liga: cada juego con su dibujo a la izquierda. */
-  .board-settings [aria-labelledby='board-games-title'] .board-player-list > li {
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 0.75rem;
-    align-items: center;
-  }
-
-  .board-settings .board-player-list > li > .board-art {
-    grid-row: span 2;
-  }
-
-  .board-settings .board-player-list > li > .board-art + .create-league-link {
-    min-height: 0;
-    align-self: end;
-  }
-
-  .board-settings .board-player-list > li > .board-art ~ .board-chip-sub {
-    align-self: start;
-  }
-
   .board-points-name .board-score-sub {
     gap: 0 0.4rem;
     font-weight: 500;
@@ -562,16 +542,6 @@
     line-height: 1.35;
   }
 
-  .board-night-label {
-    display: grid;
-    flex: 1;
-  }
-
-  .board-night-label > span {
-    color: var(--text-muted);
-    font-size: 0.875rem;
-  }
-
   /* En juego: dibujo a la izquierda y el marcador al lado. */
   .board-live {
     grid-template-columns: auto minmax(0, 1fr);
@@ -783,86 +753,6 @@
     border-radius: 4px;
   }
 
-  /* Liga: filas iguales para jugadores, juegos y quedadas. */
-  .board-settings .board-player-list {
-    gap: 0;
-    margin: 0;
-  }
-
-  .board-settings .board-player-list > li,
-  .board-settings [aria-labelledby='board-games-title'] .board-player-list > li {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 0 0.75rem;
-    align-items: center;
-    justify-items: stretch;
-    min-height: 60px;
-    padding: 0.55rem 0;
-  }
-
-  .board-settings .board-player-list > li + li {
-    border-top: 1px solid var(--border-color);
-  }
-
-  .board-settings .board-player-list > li > :first-child {
-    grid-row: 1 / span 2;
-  }
-
-  .board-settings .board-player-list > li > :is(.create-league-link, strong) {
-    display: flex;
-    grid-column: 2 / -1;
-    align-items: center;
-    align-self: end;
-    justify-content: space-between;
-    min-height: 0;
-    font-size: 1rem;
-    font-weight: 700;
-    text-decoration: none;
-  }
-
-  /* Toda la fila abre el editor, no solo el nombre. */
-  .board-settings .board-player-list > li {
-    position: relative;
-  }
-
-  .board-settings .board-player-list > li > .create-league-link::after {
-    position: absolute;
-    inset: 0;
-    height: 60px;
-    content: '';
-  }
-
-  .board-settings .board-player-list > li > :is(.sheet-person-photo, .glass-btn, .board-edit) {
-    z-index: 1;
-  }
-
-  .board-settings .board-player-list > li > .create-league-link svg {
-    color: var(--text-muted);
-    transform: translateY(0.6rem);
-  }
-
-  .board-settings .board-player-list > li > .board-chip-sub {
-    grid-column: 2;
-    align-self: start;
-    font-size: 0.8125rem;
-    font-weight: 500;
-  }
-
-  .board-settings .board-player-list > li > .glass-btn {
-    grid-column: 3;
-    grid-row: 1 / span 2;
-  }
-
-  .board-settings .board-player-list > li > .board-night-label {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-
-  .board-settings .board-player-list > li > .board-edit {
-    grid-column: 1 / -1;
-    margin-top: 0.6rem;
-  }
-
   .board-add-row {
     display: flex;
     align-items: center;
@@ -894,32 +784,6 @@
     background: none;
     border: 0;
     cursor: pointer;
-  }
-
-  .board-settings form.board-grid-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: end;
-  }
-
-  .board-settings form.board-grid-2 .glass-input {
-    height: 46px;
-    padding-inline: 10px;
-  }
-
-  .board-settings form.board-grid-2 > button {
-    grid-column: 1 / -1;
-    justify-content: center;
-    min-height: 48px;
-  }
-
-  .board-settings .poker-panel > button.glass-btn {
-    justify-content: center;
-    width: 100%;
-    min-height: 48px;
-  }
-
-  .board-settings form.board-grid-2 .field-label {
-    line-height: 1.4;
   }
 
   /* Hoja */
@@ -1010,22 +874,6 @@
 
   /* Escritorio: dos columnas en vez de filas de lado a lado. */
   @media (min-width: 960px) {
-    .board-settings {
-      grid-template-rows: auto auto 1fr;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: start;
-    }
-
-    /* Los juegos, a la derecha de arriba abajo: con un editor abierto, lo demás no se va al fondo. */
-    .board-settings > .poker-panel {
-      grid-column: 1;
-    }
-
-    .board-settings > [aria-labelledby='board-games-title'] {
-      grid-row: 1 / span 3;
-      grid-column: 2;
-    }
-
     .board-play:has(> .board-sheet-panel) {
       display: grid;
       grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -1159,10 +1007,6 @@
     min-height: 42px;
   }
 
-  .board-settings .board-player-list > li > .create-league-link:hover {
-    background: none;
-  }
-
   .player-card.sticker:has(.board-card-face) {
     padding-top: 1.125rem;
   }
@@ -1271,7 +1115,55 @@
     margin-left: -6px;
   }
 
-  .board-tournament-form > :is(.field-label, .poker-note, .board-face-grid) {
-    margin-block: 0;
+  .board-play-kind {
+    margin-bottom: 0.85rem;
+  }
+
+  /* Las reglas del juego elegido y cómo cambiarlas, en la misma línea. */
+  .board-rules-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .board-rules-line > button,
+  .board-night-remove {
+    flex: none;
+    min-height: 44px;
+    color: var(--text-main);
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .board-night-remove {
+    margin-left: auto;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+
+  /* Programar quedada */
+  .board-plan .board-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+
+  .board-plan .glass-input {
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    padding-inline: 10px;
+  }
+
+  .board-plan .board-editor-actions {
+    grid-column: 1 / -1;
+    margin-top: 0.4rem;
+    padding-top: 0;
+    border-top: 0;
   }
 }

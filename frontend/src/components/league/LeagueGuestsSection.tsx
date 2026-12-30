@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Loader2, UserMinus, UserRound } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { Loader2, Pencil, UserMinus, UserRound } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { UserAvatar } from '../Avatar';
@@ -9,6 +9,7 @@ import { deleteBoardPlayer, fetchBoardLeague } from '../../services/endpoints/bo
 import { queryKeys } from '../../services/queryKeys';
 import { applyOptimistic, type OptimisticChange } from '../../services/optimistic';
 import { withoutPlayer } from '../board/boardOptimistic';
+import BoardGuestEditor from '../board/BoardGuestEditor';
 import { errorMessage } from '../../utils/errors';
 
 interface Guest {
@@ -25,6 +26,8 @@ interface GuestSource<T> {
   /** Cómo queda la lista al instante tras quitar a uno, si se puede anticipar; si no, espera al servidor. */
   without?: (data: T, playerId: number) => T;
   hint: string;
+  /** Lo que se puede cambiar de un invitado, bajo su fila; sin ello, no hay lápiz. */
+  editor?: (guest: Guest, data: T, onDone: () => void) => ReactNode;
 }
 
 const pokerSource = (
@@ -45,7 +48,10 @@ const trackerSource = (
   guests: (league) => league.players.filter((player) => !player.linked),
   remove: (playerId) => deleteBoardPlayer(leagueId, playerId),
   without: withoutPlayer,
-  hint: 'Jugadores añadidos sin cuenta. Solo se puede quitar a quien aún no ha jugado; si ya jugó, júntalo con otro desde Liga.',
+  hint: 'Jugadores sin cuenta. Si uno ya se ha creado la suya, júntalos. Solo se quita a quien no ha jugado.',
+  editor: (guest, league, onDone) => (
+    <BoardGuestEditor key={guest.id} league={league} guest={guest} onDone={onDone} />
+  ),
 });
 
 /**
@@ -123,6 +129,7 @@ function FormerPlayers({ leagueId, memberIds }: { leagueId: number; memberIds: n
 function GuestList<T>({ source, isAdmin }: { source: GuestSource<T>; isAdmin: boolean }) {
   const client = useQueryClient();
   const [confirming, setConfirming] = useState<number | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
   const { data, isPending } = useQuery({ queryKey: source.key, queryFn: source.fetch });
   // Quitar dos veces seguidas el mismo invitado no envía dos peticiones, aunque el segundo toque
   // llegue antes de que la pantalla se haya repintado.
@@ -219,18 +226,36 @@ function GuestList<T>({ source, isAdmin }: { source: GuestSource<T>; isAdmin: bo
                       </button>
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      className="league-admin-icon-btn is-danger"
-                      onClick={() => setConfirming(guest.id)}
-                      title={`Quitar a ${guest.name}`}
-                      aria-label={`Quitar a ${guest.name}`}
-                    >
-                      <UserMinus size={16} aria-hidden="true" />
-                    </button>
+                    <>
+                      {source.editor && (
+                        <button
+                          type="button"
+                          className="league-admin-icon-btn"
+                          aria-expanded={editing === guest.id}
+                          onClick={() => setEditing(editing === guest.id ? null : guest.id)}
+                          title={`Editar a ${guest.name}`}
+                          aria-label={`Editar a ${guest.name}`}
+                        >
+                          <Pencil size={16} aria-hidden="true" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="league-admin-icon-btn is-danger"
+                        onClick={() => setConfirming(guest.id)}
+                        title={`Quitar a ${guest.name}`}
+                        aria-label={`Quitar a ${guest.name}`}
+                      >
+                        <UserMinus size={16} aria-hidden="true" />
+                      </button>
+                    </>
                   )}
                 </div>
               )}
+              {isAdmin &&
+                editing === guest.id &&
+                data &&
+                source.editor?.(guest, data, () => setEditing(null))}
             </article>
           );
         })}

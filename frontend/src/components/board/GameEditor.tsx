@@ -50,7 +50,7 @@ const TYPES: { value: FieldType; label: string }[] = [
   { value: 'BOOL', label: 'Sí/no' },
 ];
 
-export const UNSAVED_GAME = 'El juego tiene cambios sin guardar.';
+const UNSAVED_GAME = 'El juego tiene cambios sin guardar.';
 
 /** Tope del servidor para apartados y datos extra juntos. */
 const MAX_FIELDS = 12;
