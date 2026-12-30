@@ -39,6 +39,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -327,15 +328,17 @@ public class MatchSelectionService {
     /** Calendario de una competición oficial para elegir partidos al crear una liga: entran todos. */
     @Transactional(readOnly = true)
     public MatchSelectionDTO competitionCalendar(Long competitionId) {
-        return competitionCalendar(List.of(competitionId));
+        return competitionCalendar(List.of(competitionId), AppTime.ZONE);
     }
 
     /**
      * Calendario de una o varias competiciones oficiales (la principal primero) para elegir partidos al
      * crear una liga. Con varias, las jornadas son semanas, como en la liga que se creará.
+     *
+     * @param zone la de quien la crea, que será la de la liga
      */
     @Transactional(readOnly = true)
-    public MatchSelectionDTO competitionCalendar(List<Long> competitionIds) {
+    public MatchSelectionDTO competitionCalendar(List<Long> competitionIds, ZoneId zone) {
         List<Long> ids = competitionIds == null ? List.of()
                 : competitionIds.stream().filter(Objects::nonNull).distinct().toList();
         if (ids.isEmpty()) throw BusinessException.badRequest("Elige una competición");
@@ -346,7 +349,7 @@ public class MatchSelectionService {
         Instant now = Instant.now();
         List<MatchSelectionDTO.Item> items = sorted(calendar).stream()
                 .map(match -> MatchSelectionDTO.Item.of(match,
-                        multi ? MatchRound.multiCompetitionLabel(match) : MatchRound.label(match), true,
+                        multi ? MatchRound.multiCompetitionLabel(match, zone) : MatchRound.label(match), true,
                         startedOrClosed(match, null, now), 0))
                 .toList();
         return new MatchSelectionDTO(MatchSelectionMode.ALL.name(), List.of(), List.of(), List.of(),

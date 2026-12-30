@@ -68,7 +68,7 @@ class LeagueSetupIntegrationTest {
                 PredictionLockMode.PER_DAY, 60, null);
 
         League created = leagueSetupService.create(NewLeague.custom("Liga configurada", admin.getGoogleEmail(),
-                "Torneo del barrio", PoolFormat.MATCH_DAY), setup);
+                "Torneo del barrio", PoolFormat.MATCH_DAY).withTimeZone("America/Mexico_City"), setup);
 
         League league = leagues.findById(created.getId()).orElseThrow();
         assertThat(league.getRules()).isEqualTo("Bizum a Ana antes de empezar");
@@ -78,6 +78,20 @@ class LeagueSetupIntegrationTest {
         assertThat(ScoringRuleSet.forEdition(edition).getCorrectSignPoints()).isEqualTo(4);
         assertThat(edition.getLockMode()).isEqualTo(PredictionLockMode.PER_DAY);
         assertThat(edition.getLockOffsetMinutes()).isEqualTo(60);
+        assertThat(edition.getZone().getId()).isEqualTo("America/Mexico_City");
+    }
+
+    @Test
+    @DisplayName("Sin zona horaria, o con una que no existe, la liga va en la hora de Madrid")
+    void withoutAKnownTimeZoneTheLeagueGoesByMadrid() {
+        UserAccount admin = user("setup-zone@test.invalid");
+        for (String zone : new String[]{null, "", "Marte/Olympus"}) {
+            League created = leagueSetupService.create(NewLeague.custom("Liga " + zone, admin.getGoogleEmail(),
+                    "Torneo", PoolFormat.MATCH_DAY).withTimeZone(zone), null);
+            Edition edition = editions.findByLeagueIdAndStatus(created.getId(), "ACTIVE").orElseThrow();
+            assertThat(edition.getTimeZone()).isNull();
+            assertThat(edition.getZone().getId()).isEqualTo("Europe/Madrid");
+        }
     }
 
     @Test

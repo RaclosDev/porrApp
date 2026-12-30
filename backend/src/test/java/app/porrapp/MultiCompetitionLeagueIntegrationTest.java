@@ -352,7 +352,8 @@ class MultiCompetitionLeagueIntegrationTest {
     @Test
     @DisplayName("El calendario para crear la liga junta las competiciones elegidas por semanas")
     void wizardCalendar() {
-        MatchSelectionDTO calendar = selectionService.competitionCalendar(List.of(laliga.getId(), champions.getId()));
+        MatchSelectionDTO calendar = selectionService.competitionCalendar(List.of(laliga.getId(), champions.getId()),
+                app.porrapp.util.AppTime.ZONE);
 
         assertThat(calendar.competitionIds()).containsExactly(laliga.getId(), champions.getId());
         assertThat(calendar.matches()).extracting(MatchSelectionDTO.Item::id)

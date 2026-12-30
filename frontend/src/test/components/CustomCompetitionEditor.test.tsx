@@ -344,7 +344,7 @@ describe('CustomCompetitionEditor', () => {
       expect(api.setCustomLockConfig).toHaveBeenCalledWith(7, {
         mode: 'FIXED_DATE',
         offsetMinutes: 0,
-        lockDate: '2026-12-01T12:00',
+        lockDate: '2026-12-01T11:00:00.000Z',
       }),
     );
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['group', '7'] }));
@@ -454,7 +454,7 @@ describe('CustomCompetitionEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Añadir partido' }));
 
     await waitFor(() =>
-      expect(api.addCustomMatch).toHaveBeenCalledWith(7, 1, 2, '2026-12-01T18:00', 'group'),
+      expect(api.addCustomMatch).toHaveBeenCalledWith(7, 1, 2, '2026-12-01T17:00:00.000Z', 'group'),
     );
   });
 
@@ -561,7 +561,7 @@ describe('CustomCompetitionEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
     await waitFor(() =>
-      expect(api.setCustomMatchDate).toHaveBeenCalledWith(7, 20, '2026-12-02T20:00'),
+      expect(api.setCustomMatchDate).toHaveBeenCalledWith(7, 20, '2026-12-02T19:00:00.000Z'),
     );
   });
 
@@ -594,7 +594,7 @@ describe('CustomCompetitionEditor', () => {
     vi.mocked(confirmAction).mockResolvedValue(true);
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() =>
-      expect(api.setCustomMatchDate).toHaveBeenCalledWith(7, 20, '2026-01-02T20:00'),
+      expect(api.setCustomMatchDate).toHaveBeenCalledWith(7, 20, '2026-01-02T19:00:00.000Z'),
     );
   });
 
@@ -621,7 +621,7 @@ describe('CustomCompetitionEditor', () => {
     expect(api.fetchMatchChangeEffect).toHaveBeenCalledExactlyOnceWith(7, null, {
       homeTeamId: 1,
       awayTeamId: 2,
-      matchDate: '2026-01-02T20:00',
+      matchDate: '2026-01-02T19:00:00.000Z',
       round: undefined,
     });
     expect(api.addCustomMatch).not.toHaveBeenCalled();
@@ -630,7 +630,13 @@ describe('CustomCompetitionEditor', () => {
     vi.mocked(confirmAction).mockResolvedValue(true);
     fireEvent.click(add);
     await waitFor(() =>
-      expect(api.addCustomMatch).toHaveBeenCalledWith(7, 1, 2, '2026-01-02T20:00', undefined),
+      expect(api.addCustomMatch).toHaveBeenCalledWith(
+        7,
+        1,
+        2,
+        '2026-01-02T19:00:00.000Z',
+        undefined,
+      ),
     );
   });
 

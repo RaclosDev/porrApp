@@ -15,14 +15,15 @@ import app.porrapp.model.Team;
 import app.porrapp.service.prediction.CustomCompetitionService;
 import app.porrapp.service.tournament.OfficialCompetitionLinkService;
 import app.porrapp.sports.EspnNbaDataProvider;
-import app.porrapp.util.AppTime;
+import app.porrapp.dto.MadridDateTimeDeserializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @RestController
@@ -102,7 +103,7 @@ public class CustomCompetitionController {
         webSocketService.notifyLeagueChanged(leagueId);
     }
 
-    public record LockConfigRequest(PredictionLockMode mode, Integer offsetMinutes, LocalDateTime lockDate) {}
+    public record LockConfigRequest(PredictionLockMode mode, Integer offsetMinutes, @JsonDeserialize(using = MadridDateTimeDeserializer.class) Instant lockDate) {}
 
     /** Estado del cierre; las fechas en hora de Madrid con su desfase, como el resto de la API. */
     public record LockStateResponse(String mode, int offsetMinutes, String lockDate, List<String> lockedGroups,
@@ -172,7 +173,7 @@ public class CustomCompetitionController {
     public LockStateResponse setLockConfig(@PathVariable Long leagueId, @RequestBody LockConfigRequest request,
                                            Principal principal) {
         service.setLockConfig(leagueId, principal.getName(), request.mode(), request.offsetMinutes(),
-                AppTime.fromLocal(request.lockDate()));
+                request.lockDate());
         return notified(leagueId, LockStateResponse.of(service.lockState(leagueId, principal.getName())));
     }
 
@@ -181,7 +182,7 @@ public class CustomCompetitionController {
     public LockClosing lockClosing(@PathVariable Long leagueId, @RequestBody LockConfigRequest request,
                                    Principal principal) {
         return service.lockClosing(leagueId, principal.getName(), request.mode(), request.offsetMinutes(),
-                AppTime.fromLocal(request.lockDate()));
+                request.lockDate());
     }
 
     /** Temporada completa: tablas y zonas de la predicción de la clasificación, con su cierre. */
@@ -218,13 +219,13 @@ public class CustomCompetitionController {
         return notified(leagueId, service.clearResult(leagueId, matchId, principal.getName()));
     }
 
-    public record MatchDateRequest(LocalDateTime matchDate) {}
+    public record MatchDateRequest(@JsonDeserialize(using = MadridDateTimeDeserializer.class) Instant matchDate) {}
 
     @PutMapping("/matches/{matchId}/date")
     public MatchResponseDTO setMatchDate(@PathVariable Long leagueId, @PathVariable Long matchId,
                                          @RequestBody MatchDateRequest request, Principal principal) {
         return notified(leagueId, service.setMatchDate(leagueId, matchId, principal.getName(),
-                AppTime.fromLocal(request.matchDate())));
+                request.matchDate()));
     }
 
     /** Lo que añadir ese partido haría con las predicciones, sin guardarlo: para confirmarlo antes. */
@@ -234,7 +235,7 @@ public class CustomCompetitionController {
         return service.newMatchEffect(leagueId, principal.getName(), request);
     }
 
-    public record MatchChangeRequest(LocalDateTime matchDate, Boolean clearResult, Boolean setResult) {}
+    public record MatchChangeRequest(@JsonDeserialize(using = MadridDateTimeDeserializer.class) Instant matchDate, Boolean clearResult, Boolean setResult) {}
 
     /** Lo que esa fecha, o poner o quitar el resultado, haría con las predicciones, sin guardarlo: para confirmarlo antes. */
     @PostMapping("/matches/{matchId}/effect")
@@ -242,7 +243,7 @@ public class CustomCompetitionController {
                                                @RequestBody MatchChangeRequest request, Principal principal) {
         if (Boolean.TRUE.equals(request.setResult())) return service.resultEffect(leagueId, matchId, principal.getName());
         return service.matchChangeEffect(leagueId, matchId, principal.getName(),
-                Boolean.TRUE.equals(request.clearResult()), AppTime.fromLocal(request.matchDate()));
+                Boolean.TRUE.equals(request.clearResult()), request.matchDate());
     }
 
     @DeleteMapping("/matches/{matchId}")

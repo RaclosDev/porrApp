@@ -40,6 +40,37 @@ class MatchdayLockTest {
         assertEquals(PredictionLockMode.PER_MATCH, MatchdayLock.mode(edition(PredictionLockMode.FIXED_DATE, 0)));
     }
 
+    /** Sábado a las 16:30 y a las 21:00 y domingo a las 12:00, en Ciudad de México. */
+    private final List<Match> mexico = List.of(match(20, "Jornada 1", Instant.parse("2027-01-09T22:30:00Z")),
+            match(21, "Jornada 1", Instant.parse("2027-01-10T03:00:00Z")),
+            match(22, "Jornada 1", Instant.parse("2027-01-10T18:00:00Z")));
+
+    @Test
+    void theDayIsTheOneOfTheLeague() {
+        Edition madrid = edition(PredictionLockMode.PER_DAY, 0);
+        Edition league = madrid.toBuilder().timeZone("America/Mexico_City").build();
+
+        Map<Long, Instant> locks = MatchdayLock.lockTimes(league, mexico, mexico);
+        assertEquals(mexico.get(0).getMatchDate(), locks.get(21L));
+        assertEquals(mexico.get(2).getMatchDate(), locks.get(22L));
+
+        // Una liga de las de siempre: en Madrid el segundo ya es domingo, y cierra con él el tercero.
+        Map<Long, Instant> before = MatchdayLock.lockTimes(madrid, mexico, mexico);
+        assertEquals(mexico.get(1).getMatchDate(), before.get(21L));
+        assertEquals(mexico.get(1).getMatchDate(), before.get(22L));
+    }
+
+    @Test
+    void theWeekIsTheOneOfTheLeague() {
+        // Domingo a las 20:00 en Ciudad de México, lunes de madrugada en Madrid.
+        Match sundayNight = match(23, "Jornada 1", Instant.parse("2027-01-11T02:00:00Z"));
+        Edition madrid = edition(PredictionLockMode.PER_ROUND, 0).toBuilder().multiCompetition(true).build();
+        Edition league = madrid.toBuilder().timeZone("America/Mexico_City").build();
+
+        assertEquals("Semana 2027-01-04", app.porrapp.util.MatchRound.label(league, sundayNight));
+        assertEquals("Semana 2027-01-11", app.porrapp.util.MatchRound.label(madrid, sundayNight));
+    }
+
     @Test
     void perMatchSubtractsTheMargin() {
         Map<Long, Instant> locks = MatchdayLock.lockTimes(edition(PredictionLockMode.PER_MATCH, 60), calendar, calendar);

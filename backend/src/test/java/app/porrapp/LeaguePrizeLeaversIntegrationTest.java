@@ -253,7 +253,7 @@ class LeaguePrizeLeaversIntegrationTest {
         String email = admin.getGoogleEmail();
         return custom.addMatch(league.getId(), email, new CustomMatchRequest(
                 custom.addTeam(league.getId(), email, home).getId(), custom.addTeam(league.getId(), email, away).getId(),
-                LocalDateTime.ofInstant(tomorrow, AppTime.ZONE), round)).id();
+                app.porrapp.util.AppTime.fromLocal(LocalDateTime.ofInstant(tomorrow, AppTime.ZONE)), round)).id();
     }
 
     private void predict(UserAccount user, String sign) {

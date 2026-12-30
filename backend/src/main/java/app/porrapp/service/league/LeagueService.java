@@ -22,6 +22,7 @@ import app.porrapp.model.PoolFormat;
 import app.porrapp.model.SeasonPhase;
 import app.porrapp.model.Sport;
 import app.porrapp.scoring.ScoringRuleSet;
+import app.porrapp.util.AppTime;
 import app.porrapp.util.JoinCodeGenerator;
 import app.porrapp.util.TextSanitizer;
 import lombok.RequiredArgsConstructor;
@@ -123,6 +124,7 @@ public class LeagueService {
                 .poolFormat(poolFormat)
                 .lockDate(defaultLockDate)
                 .seasonPhases(seasonPhases)
+                .timeZone(AppTime.isZone(request.timeZone()) ? request.timeZone() : null)
                 .lockMode(NewLeagueRules.lockMode(comp, poolFormat, defaultLockDate))
                 // Si no se dice nada, pichichi solo en el cuadro de un torneo con grupos, como siempre; pedido
                 // expresamente, en cualquier competición de fútbol que lo admita.

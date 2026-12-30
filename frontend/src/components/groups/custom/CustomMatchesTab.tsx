@@ -11,6 +11,7 @@ import type { Group, Match } from '../../../types/api';
 import Flag from '../../Flag';
 import { getTotalRounds } from '../../../utils/customBracket';
 import { confirmAction } from '../../../utils/confirmAction';
+import { localToIso, toLocalInput } from '../../../utils/deviceTime';
 import {
   changeEffectText,
   focusSoon,
@@ -65,7 +66,7 @@ export default function CustomMatchesTab({
     'matches',
     Boolean(homeId || awayId) ||
       date !== addedDate ||
-      (editedMatch !== undefined && editDate !== (editedMatch.date?.slice(0, 16) ?? '')),
+      (editedMatch !== undefined && editDate !== toLocalInput(editedMatch.date)),
   );
 
   const knockout = !matchDay && phase === 'bracket';
@@ -114,7 +115,7 @@ export default function CustomMatchesTab({
     const match = {
       homeTeamId: Number(homeId),
       awayTeamId,
-      matchDate: date || null,
+      matchDate: localToIso(date),
       round: matchDay ? undefined : knockout ? `bracket-${round}` : 'group',
     };
     if (
@@ -133,7 +134,7 @@ export default function CustomMatchesTab({
   };
 
   const saveDate = async (matchId: number) => {
-    const matchDate = editDate || null;
+    const matchDate = localToIso(editDate);
     if (
       !(await save(
         () => setCustomMatchDate(group.id, matchId, matchDate),
@@ -388,7 +389,7 @@ export default function CustomMatchesTab({
                             title="Cambiar fecha"
                             onClick={() => {
                               setEditDateTarget(match.id);
-                              setEditDate(match.date?.slice(0, 16) ?? '');
+                              setEditDate(toLocalInput(match.date));
                             }}
                           >
                             <CalendarClock size={16} aria-hidden="true" />

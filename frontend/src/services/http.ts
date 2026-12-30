@@ -19,7 +19,7 @@ import {
   SESSION_HINT_KEY,
   SESSION_REVISION_KEY,
 } from './sessionHint';
-import { deviceTimeZone } from '../utils/deviceTimeZone';
+import { deviceTimeZone } from '../utils/deviceTime';
 import { safeLocal } from './safeStorage';
 import { noteServerDate } from './serverClock';
 

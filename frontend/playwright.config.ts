@@ -6,7 +6,12 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  use: { baseURL: ORIGIN, trace: 'retain-on-failure' },
+  use: {
+    // Las horas se ven en la zona del dispositivo; la máquina de la CI está en UTC.
+    timezoneId: 'Europe/Madrid',
+    baseURL: ORIGIN,
+    trace: 'retain-on-failure',
+  },
   projects: [
     {
       name: 'chromium',

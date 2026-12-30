@@ -5,6 +5,7 @@ import app.porrapp.dto.MatchSelectionRequest;
 import app.porrapp.service.notification.WebSocketService;
 import app.porrapp.service.prediction.MatchSelectionService;
 import app.porrapp.service.sync.OnDemandCompetitionImport;
+import app.porrapp.util.AppTime;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,8 +47,9 @@ public class MatchSelectionController {
      * con {@code importing} hasta que llegan, o con {@code importError}.
      */
     @GetMapping("/api/competitions/selectable-matches")
-    public MatchSelectionDTO selectableFrom(@RequestParam("ids") List<Long> competitionIds) {
-        return onDemandImport.withImports(service.competitionCalendar(competitionIds));
+    public MatchSelectionDTO selectableFrom(@RequestParam("ids") List<Long> competitionIds,
+                                            @RequestParam(required = false) String timeZone) {
+        return onDemandImport.withImports(service.competitionCalendar(competitionIds, AppTime.zone(timeZone)));
     }
 
     /** Calendario de una competición oficial para elegir partidos al crear una liga (igual que el anterior). */

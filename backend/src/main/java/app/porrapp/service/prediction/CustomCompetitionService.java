@@ -25,7 +25,6 @@ import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
 import app.porrapp.repository.TeamRepository;
 import app.porrapp.repository.UserAccountRepository;
-import app.porrapp.util.AppTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
@@ -55,8 +54,7 @@ public class CustomCompetitionService {
     private final ReopeningGuard reopeningGuard;
 
     private static final java.time.format.DateTimeFormatter FIRST_MATCH_FORMAT =
-            java.time.format.DateTimeFormatter.ofPattern("d/M/yyyy HH:mm")
-                    .withZone(java.time.ZoneId.of("Europe/Madrid"));
+            java.time.format.DateTimeFormatter.ofPattern("d/M/yyyy HH:mm");
 
     /** Margen máximo antes del partido: 30 días. */
     static final int MAX_LOCK_OFFSET_MINUTES = 30 * 24 * 60;
@@ -142,7 +140,7 @@ public class CustomCompetitionService {
             Instant firstMatch = lockService.bracketClosesAt(edition);
             if (firstMatch != null && lockDate.isAfter(firstMatch)) {
                 throw BusinessException.badRequest("La fecha de cierre debe ser anterior al primer cruce ("
-                        + FIRST_MATCH_FORMAT.format(firstMatch) + "): después ya se sabrían resultados");
+                        + FIRST_MATCH_FORMAT.format(firstMatch.atZone(edition.getZone())) + "): después ya se sabrían resultados");
             }
             edition.setLockOffsetMinutes(0);
             edition.setLockDate(lockDate);
@@ -411,7 +409,7 @@ public class CustomCompetitionService {
         }
         boolean toComplete = "bracket-1".equals(round) && bracketPredicted(edition, leagueId);
         if ("bracket-1".equals(round)) {
-            if (toComplete) requireBracketOpen(edition, AppTime.fromLocal(request.matchDate()));
+            if (toComplete) requireBracketOpen(edition, request.matchDate());
         } else if (bracket) {
             int remaining = (int) configuredMatches.stream()
                     .filter(existing -> "bracket-1".equals(existing.getRound())).count();
@@ -435,18 +433,18 @@ public class CustomCompetitionService {
         if (request.matchDate() == null && !bracket) {
             throw BusinessException.badRequest("Indica la fecha del partido");
         }
-        if (request.matchDate() != null && AppTime.fromLocal(request.matchDate()).isBefore(Instant.now().minus(365, ChronoUnit.DAYS))) {
+        if (request.matchDate() != null && request.matchDate().isBefore(Instant.now().minus(365, ChronoUnit.DAYS))) {
             throw BusinessException.badRequest("La fecha del partido no es válida");
         }
         // Dos administradores a la vez: ida y vuelta sí, el mismo partido dos veces no.
-        Instant date = AppTime.fromLocal(request.matchDate());
+        Instant date = request.matchDate();
         if (!bracket && matchRepository.findByCompetitionId(competition.getId()).stream()
                 .anyMatch(existing -> date.equals(existing.getMatchDate()) && plays(existing, home) && plays(existing, away))) {
             throw BusinessException.conflict("Ese partido ya está creado");
         }
         Match match = matchRepository.save(Match.builder()
                 .competition(competition).homeTeam(home).awayTeam(away)
-                .matchDate(AppTime.fromLocal(request.matchDate())).round(round)
+                .matchDate(request.matchDate()).round(round)
                 .groupName(homeGroup).build());
         if (toComplete) {
             List<Match> first = firstRound(configuredMatches);

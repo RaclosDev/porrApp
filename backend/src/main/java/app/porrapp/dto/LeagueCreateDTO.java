@@ -4,13 +4,13 @@ import app.porrapp.model.League;
 import app.porrapp.model.PredictionLockMode;
 import app.porrapp.scoring.ScoringRuleSet;
 import app.porrapp.service.league.LeagueSetup;
-import app.porrapp.util.AppTime;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Data
 public class LeagueCreateDTO {
@@ -60,8 +60,13 @@ public class LeagueCreateDTO {
     /** Margen en minutos antes del partido en los cierres que dependen de los partidos. */
     private Integer lockOffsetMinutes;
 
-    /** Fecha de cierre en hora de Madrid, solo con {@code lockMode = FIXED_DATE}. */
-    private LocalDateTime lockDate;
+    /** Fecha de cierre (sin desfase, en hora de Madrid), solo con {@code lockMode = FIXED_DATE}. */
+    @JsonDeserialize(using = MadridDateTimeDeserializer.class)
+    private Instant lockDate;
+
+    /** Zona horaria de quien la crea («America/Mexico_City»): en ella van los días y las semanas de la liga. */
+    @Size(max = 60)
+    private String timeZone;
 
     /** Partidos que entran en una liga por jornadas, como en {@code PUT .../competition/match-selection}. */
     @jakarta.validation.Valid
@@ -71,6 +76,6 @@ public class LeagueCreateDTO {
     public LeagueSetup toSetup() {
         return new LeagueSetup(rules, entryFee,
                 scoring == null || scoring.isNull() ? null : ScoringRuleSet.fromRequest(scoring),
-                lockMode, lockOffsetMinutes, AppTime.fromLocal(lockDate), matchSelection);
+                lockMode, lockOffsetMinutes, lockDate, matchSelection);
     }
 }

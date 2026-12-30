@@ -8,6 +8,7 @@ import app.porrapp.sports.TennisTournaments;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -59,15 +60,18 @@ public final class MatchRound {
      */
     public static String label(Edition edition, Match match) {
         if (edition != null && edition.getTennisScope() != null) return tennisTournamentLabel(match);
-        return edition != null && edition.isMultiCompetition() && !sharedRounds(match) ? weekLabel(match) : label(match);
+        return edition != null && edition.isMultiCompetition() && !sharedRounds(match)
+                ? weekLabel(match, edition.getZone()) : label(match);
     }
 
     /**
      * Jornada de un partido en el calendario de varias competiciones: la semana, salvo en el tenis, donde
      * los dos cuadros de un torneo comparten rondas (los octavos masculinos y femeninos van juntos).
+     *
+     * @param zone la de la liga
      */
-    public static String multiCompetitionLabel(Match match) {
-        return sharedRounds(match) ? label(match) : weekLabel(match);
+    public static String multiCompetitionLabel(Match match, ZoneId zone) {
+        return sharedRounds(match) ? label(match) : weekLabel(match, zone);
     }
 
     /**
@@ -88,11 +92,11 @@ public final class MatchRound {
     }
 
     /**
-     * Semana de lunes a domingo (hora peninsular) de un partido: «Semana 2026-11-02», con la fecha de su
+     * Semana de lunes a domingo (en la hora de la liga) de un partido: «Semana 2026-11-02», con la fecha de su
      * lunes. No depende de qué otros partidos haya en la liga, así que no cambia al elegir partidos.
      */
-    public static String weekLabel(Match match) {
-        LocalDate day = AppTime.day(match.getMatchDate());
+    public static String weekLabel(Match match, ZoneId zone) {
+        LocalDate day = AppTime.day(match.getMatchDate(), zone);
         return day == null ? "Sin jornada" : WEEK_PREFIX_LABEL + day.with(DayOfWeek.MONDAY);
     }
 

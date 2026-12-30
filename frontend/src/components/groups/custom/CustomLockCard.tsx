@@ -3,6 +3,7 @@ import { CalendarClock } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchLockClosing, setCustomLockConfig, type CustomLockMode } from '../../../services/api';
 import { confirmAction } from '../../../utils/confirmAction';
+import { localToIso, toLocalInput } from '../../../utils/deviceTime';
 import { queryKeys } from '../../../services/queryKeys';
 import { useCustomLock } from '../../../hooks/useCustomLock';
 import type { Group } from '../../../types/api';
@@ -109,7 +110,7 @@ export default function CustomLockCard({
   const differsFrom = (state: NonNullable<typeof current>) =>
     mode !== state.mode ||
     (mode === 'FIXED_DATE'
-      ? date !== (state.lockDate?.slice(0, 16) ?? '')
+      ? date !== toLocalInput(state.lockDate)
       : offsetMinutes !== state.offsetMinutes);
 
   // El estado se vuelve a pedir cada minuto y puede haberlo cambiado otro administrador: el formulario lo
@@ -120,7 +121,7 @@ export default function CustomLockCard({
     if (!current || current === filled || editing) return;
     setFilled(current);
     setMode(current.mode);
-    setDate(current.mode === 'FIXED_DATE' ? (current.lockDate?.slice(0, 16) ?? '') : '');
+    setDate(current.mode === 'FIXED_DATE' ? toLocalInput(current.lockDate) : '');
     const offset = splitLockOffset(current.offsetMinutes);
     setAmount(offset.amount);
     setUnit(offset.amount ? offset.unit : 'hours');
@@ -205,7 +206,7 @@ export default function CustomLockCard({
             const config = {
               mode,
               offsetMinutes: mode === 'FIXED_DATE' ? 0 : offsetMinutes,
-              lockDate: mode === 'FIXED_DATE' ? date : null,
+              lockDate: mode === 'FIXED_DATE' ? localToIso(date) : null,
             };
             let message: string;
             try {

@@ -50,6 +50,11 @@ public final class AppTime {
         return HOUR.format(instant.atZone(zone));
     }
 
+    /** Día del instante en esa zona. */
+    public static LocalDate day(Instant instant, ZoneId zone) {
+        return instant == null ? null : LocalDate.ofInstant(instant, zone);
+    }
+
     /** Día peninsular del instante. */
     public static LocalDate day(Instant instant) {
         return instant == null ? null : LocalDate.ofInstant(instant, ZONE);
