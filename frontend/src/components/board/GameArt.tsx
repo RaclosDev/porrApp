@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, SVGProps } from 'react';
 import './boardMatch.css';
 import { gameLook, type GameDrawing } from './gameLook';
 
@@ -313,6 +313,21 @@ const DRAWINGS: Record<GameDrawing, ReactNode> = {
     </>
   ),
 };
+
+/** Solo el dibujo, para meterlo en otra ilustración con su sitio y su tamaño. */
+export const GameDrawingIn = ({ name, ...box }: { name: string } & SVGProps<SVGSVGElement>) => (
+  <svg
+    viewBox="0 0 48 48"
+    fill="none"
+    stroke={INK}
+    strokeWidth="1.6"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    {...box}
+  >
+    {DRAWINGS[gameLook(name).drawing]}
+  </svg>
+);
 
 /** La ficha de un juego: su dibujo sobre su color. El nombre va siempre escrito al lado. */
 export default function GameArt({ name, size = 44 }: { name: string; size?: number }) {

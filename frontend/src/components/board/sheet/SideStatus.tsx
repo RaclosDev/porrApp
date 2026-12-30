@@ -1,6 +1,5 @@
 import type { BoardMatch, BoardSide } from '../../../services/endpoints/board';
 import ShownTotal from '../ShownTotal';
-import { signed } from '../boardFormat';
 
 interface Props {
   match: BoardMatch;
@@ -32,19 +31,10 @@ export function SideTotal({ match, side, label }: Props & { label: string }) {
   );
 }
 
-/** Lo que le falta a un lado, a cuánto está del primero o en qué puesto ha caído. */
+/** Lo que le falta a un lado o en qué puesto ha caído. */
 export default function SideStatus({ match, side }: Props) {
   const mode = match.rules.mode ?? null;
   const own = stateOf({ match, side });
-  const leading = match.state.sides.find((item) => match.state.leaderSideIds.includes(item.sideId));
-  const diff =
-    (!mode || mode === 'BIDS') &&
-    match.sheet === 'ROUND_POINTS' &&
-    leading &&
-    own &&
-    !match.state.leaderSideIds.includes(side.id)
-      ? own.total - leading.total
-      : 0;
   return (
     <span className="board-score-sub">
       {match.sheet === 'SETS' && own && (
@@ -70,7 +60,6 @@ export default function SideStatus({ match, side }: Props) {
         match.rules.target &&
         own &&
         `de ${match.rules.target}`}
-      {diff !== 0 && <span className="board-diff">{signed(diff)}</span>}
     </span>
   );
 }

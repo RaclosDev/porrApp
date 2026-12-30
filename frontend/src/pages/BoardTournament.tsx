@@ -8,6 +8,9 @@ import { BoardPeople } from '../components/board/BoardPlayerCard';
 import { leadersText, nameMap, pointsLabel, sideName } from '../components/board/boardFormat';
 import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import { PlaceBadge } from '../components/PlaceBadge';
+import BackToTable from '../components/board/BackToTable';
+import DuelRow from '../components/board/DuelRow';
+import GameArt from '../components/board/GameArt';
 import RosterPodium from '../components/RosterPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
@@ -149,20 +152,54 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
       .map((row) => row.name);
   };
 
+  const left = data.matches.filter((match) => match.status === 'PLAYING').length;
+  const roundPanel = (round: number) => (
+    <section
+      key={round}
+      // La ronda recién emparejada entra con un fundido.
+      className={`paper-panel album-sheet poker-panel${round === rounds[0] ? ' panel-in' : ''}`}
+    >
+      <header className="home-list-header">
+        <h2>Ronda {round}</h2>
+      </header>
+      <ul className="board-results">
+        {data.matches
+          .filter((match) => match.tournamentRound === round)
+          .map((match) => (
+            <li key={match.id}>
+              <DuelRow match={match} names={names} />
+            </li>
+          ))}
+      </ul>
+      {restingIn(round).length > 0 && (
+        <p className="poker-note">
+          {restingIn(round).length > 1 ? 'Descansan' : 'Descansa'} {restingIn(round).join(' y ')}
+        </p>
+      )}
+    </section>
+  );
+
   return (
     <BoardPeople league={board.league}>
-      <section className="poker board board-ranking">
+      <section className="poker board board-ranking board-cup">
+        <header className="board-game-head">
+          <BackToTable />
+          <GameArt name={data.gameName} size={60} />
+          <div>
+            <h1 className="m-0 poster-title">Torneo de {data.gameName}</h1>
+            <p>
+              {FORMATS[data.format]} ·{' '}
+              {data.finished ? 'terminado' : data.round ? `ronda ${data.round}` : 'sin empezar'}
+            </p>
+          </div>
+        </header>
+        {!data.finished && rounds.slice(0, 1).map(roundPanel)}
         <section className="paper-panel album-sheet poker-panel">
-          <header className="home-list-header">
-            <h2>Torneo de {data.gameName}</h2>
-            <Link className="home-link-btn" to="/">
-              Mesa
-            </Link>
-          </header>
-          <p className="poker-note">
-            {FORMATS[data.format]} ·{' '}
-            {data.finished ? 'terminado' : data.round ? `ronda ${data.round}` : 'sin empezar'}
-          </p>
+          {!data.finished && (
+            <header className="home-list-header">
+              <h2>Clasificación</h2>
+            </header>
+          )}
           {data.finished && data.table.length > 0 && (
             <>
               <p className="marker-ink board-result-headline">
@@ -248,10 +285,11 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
               </tbody>
             </table>
           </div>
-          {!knockout && (
-            <p className="poker-note">
-              Ganar da 3 puntos y empatar, 1. A igualdad, primero cuentan los rivales más fuertes y
-              después la diferencia de puntos.
+          {!knockout && <p className="poker-note">Ganar, 3 puntos; empatar, 1.</p>}
+          {data.roundOpen && left > 0 && (
+            <p className="poker-note" role="status">
+              {left === 1 ? 'Falta 1 partida' : `Faltan ${left} partidas`} para la ronda{' '}
+              {data.round + 1}
             </p>
           )}
           {!data.finished && !data.roundOpen && tied && (
@@ -277,67 +315,13 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
               Emparejar la ronda {data.round + 1}
             </button>
           )}
-          {data.roundOpen && (
-            <p className="poker-note">
-              Cuando terminen todas las partidas de la ronda, se empareja la siguiente.
-            </p>
-          )}
         </section>
 
-        {rounds.map((round, position) => (
-          <section
-            key={round}
-            // La ronda recién emparejada (la primera de la lista) entra con un fundido.
-            className={`paper-panel album-sheet poker-panel${position === 0 ? ' panel-in' : ''}`}
-          >
-            <header className="home-list-header">
-              <h2>Ronda {round}</h2>
-            </header>
-            <ul className="board-results">
-              {data.matches
-                .filter((match) => match.tournamentRound === round)
-                .map((match) => (
-                  <li key={match.id}>
-                    <Link to={`/partida?m=${match.id}`} className="board-duel">
-                      {match.sides.map((side, index) => (
-                        <span
-                          key={side.id}
-                          className={`board-duel-side${side.placement === 1 && match.status === 'FINISHED' ? ' is-winner' : ''}${index === 1 ? ' is-right' : ''}`}
-                        >
-                          <span className="board-score-faces">
-                            {side.playerIds.map((id) => (
-                              <RosterAvatar
-                                key={id}
-                                playerId={id}
-                                name={names.get(id) ?? '?'}
-                                size={36}
-                              />
-                            ))}
-                          </span>
-                          <span className="board-duel-name">{sideName(side, names)}</span>
-                        </span>
-                      ))}
-                      <strong className="board-duel-score">
-                        {match.status === 'PLAYING'
-                          ? 'En juego'
-                          : match.sides.map((side) => side.total).join(' - ')}
-                      </strong>
-                    </Link>
-                  </li>
-                ))}
-            </ul>
-            {restingIn(round).length > 0 && (
-              <p className="poker-note">
-                {restingIn(round).length > 1 ? 'Descansan' : 'Descansa'}{' '}
-                {restingIn(round).join(' y ')}
-              </p>
-            )}
-          </section>
-        ))}
+        {(data.finished ? rounds : rounds.slice(1)).map(roundPanel)}
         {board.league.admin && (
           <button
             type="button"
-            className="glass-btn danger-btn"
+            className="board-quiet-danger"
             disabled={board.busy}
             onClick={() => void cancel()}
           >

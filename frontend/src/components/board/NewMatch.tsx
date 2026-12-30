@@ -309,7 +309,7 @@ export default function NewMatch({ board, league }: Props) {
             busy={board.busy}
             taken={league.games.map((item) => item.name)}
             onPick={(draft) => void addGame(draft)}
-            onCancel={() => setPicking(false)}
+            onCancel={league.games.length > 0 ? () => setPicking(false) : undefined}
           />
         ) : (
           <>
@@ -411,7 +411,7 @@ export default function NewMatch({ board, league }: Props) {
               className="glass-btn create-league-small-btn"
               disabled={(board.busy && !newcomer.pending) || !newcomer.name.trim()}
             >
-              + Añadir
+              Añadir
             </button>
           </form>
 

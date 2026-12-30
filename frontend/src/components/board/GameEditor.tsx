@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import SelectMenu from '../SelectMenu';
 import { useRef, useState, type ChangeEvent } from 'react';
 import type {
@@ -35,10 +36,10 @@ interface Props {
   onCancel: () => void;
 }
 
-const SCOPES: { value: FieldScope; label: string }[] = [
-  { value: 'PLAYER', label: 'De cada jugador' },
-  { value: 'MATCH', label: 'De la partida' },
-  { value: 'ROUND', label: 'Contador por ronda' },
+const SCOPES: { value: FieldScope; label: string; short: string }[] = [
+  { value: 'PLAYER', label: 'De cada jugador', short: 'Jugador' },
+  { value: 'MATCH', label: 'De la partida', short: 'Partida' },
+  { value: 'ROUND', label: 'Contador por ronda', short: 'Ronda' },
 ];
 
 const TYPES: { value: FieldType; label: string }[] = [
@@ -126,6 +127,9 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
           .join(', ')
       : '',
   );
+  const [extraOpen] = useState(
+    () => initial.rules?.fields?.some((field) => field.scope !== 'ROUND') ?? false,
+  );
   const [fieldLabel, setFieldLabel] = useState('');
   const [fieldScope, setFieldScope] = useState<FieldScope>('PLAYER');
   const [fieldType, setFieldType] = useState<FieldType>('TEXT');
@@ -150,6 +154,8 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
   useBackToClose(() => {
     if (!busy) void leave();
   });
+  // Las trece maneras de apuntar, plegadas: se ve la elegida.
+  const [choosing, setChoosing] = useState(false);
   const form = FORMS.find((item) => item.id === formId) ?? FORMS[0];
   const { sheet, mode } = form;
   const ownsRounds = ownsRoundsIn(mode);
@@ -290,24 +296,39 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
 
       <fieldset className="board-fieldset">
         <legend className="field-label">Cómo se apunta</legend>
-        <div className="board-sheet-options">
-          {FORMS.map((option) => (
-            <label
-              key={option.id}
-              className={`board-sheet-option${formId === option.id ? ' is-on' : ''}`}
-            >
-              <input
-                type="radio"
-                name="sheet"
-                value={option.id}
-                checked={formId === option.id}
-                onChange={() => setFormId(option.id)}
-              />
-              <span className="board-sheet-name">{option.label}</span>
-              <span className="board-sheet-hint">{option.hint}</span>
-            </label>
-          ))}
-        </div>
+        <details className="board-form-choice" open={choosing}>
+          <summary
+            onClick={(event) => {
+              event.preventDefault();
+              setChoosing((open) => !open);
+            }}
+          >
+            <span>
+              <span className="board-sheet-name">{form.label}</span>
+              <span className="board-sheet-hint">{form.hint}</span>
+            </span>
+            <span className="board-form-change">{choosing ? 'Cerrar' : 'Cambiar'}</span>
+          </summary>
+          <div className="board-sheet-options">
+            {FORMS.map((option) => (
+              <label
+                key={option.id}
+                className={`board-sheet-option${formId === option.id ? ' is-on' : ''}`}
+              >
+                <input
+                  type="radio"
+                  name="sheet"
+                  value={option.id}
+                  checked={formId === option.id}
+                  onChange={() => setFormId(option.id)}
+                  onClick={(event) => event.detail > 0 && setChoosing(false)}
+                />
+                <span className="board-sheet-name">{option.label}</span>
+                <span className="board-sheet-hint">{option.hint}</span>
+              </label>
+            ))}
+          </div>
+        </details>
       </fieldset>
 
       <div className="board-grid-2">
@@ -424,7 +445,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
       )}
 
       <fieldset className="board-fieldset">
-        <legend className="field-label">Puntos de liga</legend>
+        <legend className="board-editor-title">Puntos de liga</legend>
         <div className="board-grid-2">
           <Field label="Cómo se reparten">
             <SelectMenu
@@ -476,19 +497,15 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
         )}
       </fieldset>
 
-      <fieldset className="board-fieldset">
-        <legend className="field-label">Datos extra (opcional)</legend>
-        <p className="poker-note">
-          Cosas que no deciden quién gana pero queréis guardar: color, facción, mazo, quién empezó,
-          órdagos…
-        </p>
+      <details className="board-fieldset board-extra-data" open={extraOpen}>
+        <summary>Datos extra: color, facción, mazo…</summary>
         {fields.length > 0 && (
           <ul className="board-chip-list">
             {fields.map((field) => (
               <li key={field.key} className="board-chip is-static">
                 {field.label}
                 <span className="board-chip-sub">
-                  {SCOPES.find((item) => item.value === field.scope)?.label}
+                  {SCOPES.find((item) => item.value === field.scope)?.short}
                 </span>
                 <button
                   type="button"
@@ -548,12 +565,12 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
             </Field>
           )}
         </div>
-        <button type="button" className="glass-btn create-league-small-btn" onClick={addField}>
-          Añadir dato
+        <button type="button" className="board-add-row" onClick={addField}>
+          <Plus size={18} aria-hidden="true" /> Añadir dato
         </button>
-      </fieldset>
+      </details>
 
-      <div className="tracker-actions">
+      <div className="tracker-actions board-editor-actions">
         <button
           type="button"
           className="glass-btn primary-btn"

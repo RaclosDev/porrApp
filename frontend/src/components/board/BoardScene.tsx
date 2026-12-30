@@ -1,11 +1,12 @@
 import './boardScene.css';
+import { GameDrawingIn } from './GameArt';
 
 /**
  * La mesa de la liga de juegos: un dado, un meeple, cartas y la libreta de apuntar, con la misma tinta
  * del resto de dibujos de la app. La pared, el canto de madera y el tapete van en CSS, para seguir de lado
- * a lado de la tarjeta.
+ * a lado de la tarjeta. Con una partida en marcha, en medio está ese juego en vez del dado.
  */
-export default function BoardScene({ className }: { className?: string }) {
+export default function BoardScene({ className, game }: { className?: string; game?: string }) {
   return (
     <div className={['board-scene', className].filter(Boolean).join(' ')} aria-hidden="true">
       <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
@@ -42,20 +43,26 @@ export default function BoardScene({ className }: { className?: string }) {
           strokeLinecap="round"
         />
 
-        {/* Dado grande */}
-        <g stroke="#111" strokeWidth="3" strokeLinejoin="round">
-          <path d="M100 96 L132 110 L100 126 L68 110Z" fill="#fff" />
-          <path d="M68 110 L100 126 V166 L68 150Z" fill="#e9dcb8" />
-          <path d="M132 110 L100 126 V166 L132 150Z" fill="#fff" />
-        </g>
-        <g fill="#111">
-          <ellipse cx="100" cy="111" rx="5" ry="3" />
-          <ellipse cx="78" cy="128" rx="2.8" ry="3.6" />
-          <ellipse cx="90" cy="150" rx="2.8" ry="3.6" />
-          <ellipse cx="108" cy="134" rx="2.8" ry="3.6" />
-          <ellipse cx="116" cy="142" rx="2.8" ry="3.6" />
-          <ellipse cx="124" cy="150" rx="2.8" ry="3.6" />
-        </g>
+        {/* Dado grande, o el juego que se está jugando */}
+        {game ? (
+          <GameDrawingIn name={game} x="52" y="70" width="100" height="100" />
+        ) : (
+          <>
+            <g stroke="#111" strokeWidth="3" strokeLinejoin="round">
+              <path d="M100 96 L132 110 L100 126 L68 110Z" fill="#fff" />
+              <path d="M68 110 L100 126 V166 L68 150Z" fill="#e9dcb8" />
+              <path d="M132 110 L100 126 V166 L132 150Z" fill="#fff" />
+            </g>
+            <g fill="#111">
+              <ellipse cx="100" cy="111" rx="5" ry="3" />
+              <ellipse cx="78" cy="128" rx="2.8" ry="3.6" />
+              <ellipse cx="90" cy="150" rx="2.8" ry="3.6" />
+              <ellipse cx="108" cy="134" rx="2.8" ry="3.6" />
+              <ellipse cx="116" cy="142" rx="2.8" ry="3.6" />
+              <ellipse cx="124" cy="150" rx="2.8" ry="3.6" />
+            </g>
+          </>
+        )}
 
         {/* Destellos */}
         <g fill="#fff" stroke="#111" strokeWidth="1.4" strokeLinejoin="round">

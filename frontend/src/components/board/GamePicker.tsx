@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchCatalog, type BoardTemplate, type GameDraft } from '../../services/endpoints/board';
 import { queryKeys } from '../../services/queryKeys';
 import GameArt from './GameArt';
 import GameEditor from './GameEditor';
-import { focusOnMount } from './radioKeys';
+import { chooseWithArrows, focusOnMount } from './radioKeys';
 import { rulesSummary } from './boardFormat';
 import Field from '../Field';
 
@@ -13,8 +14,29 @@ interface Props {
   /** Nombres de los juegos que ya tiene la liga, para no ofrecerlos otra vez. */
   taken: string[];
   onPick: (draft: GameDraft) => void;
-  onCancel: () => void;
+  /** Sin él no hay a dónde volver: la liga aún no tiene juegos. */
+  onCancel?: () => void;
 }
+
+/** Lo que más se juega en casa, para no empezar por una lista de categorías. */
+const POPULAR = [
+  'catan',
+  'mus',
+  'uno',
+  'parchis',
+  'virus',
+  'chinchon',
+  'monopoly',
+  'trivial-pursuit',
+  'domino',
+  'codigo-secreto',
+  'dixit',
+  'carcassonne',
+  'ajedrez',
+  'exploding-kittens',
+  'aventureros-al-tren',
+];
+const POPULAR_NAME = 'Populares';
 
 const normalize = (text: string) =>
   text
@@ -37,13 +59,14 @@ function score(template: BoardTemplate, wanted: string): number {
 }
 
 /**
- * Elegir un juego para la liga: buscar en el catálogo (por nombre o alias, sin acentos), ver las
+ * Elegir un juego para la liga: buscar en el catálogo (por nombre o alias, sin acentos), mirar por
  * categorías, o crear uno propio. Una plantilla se añade tal cual o retocada.
  */
 export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
   const [search, setSearch] = useState('');
   const [chosen, setChosen] = useState<BoardTemplate | null>(null);
   const [custom, setCustom] = useState(false);
+  const [category, setCategory] = useState(POPULAR_NAME);
   const catalog = useQuery({
     queryKey: queryKeys.boardCatalog(''),
     queryFn: () => fetchCatalog(),
@@ -71,13 +94,17 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
     return byName ?? found?.name;
   }, [catalog.data, taken, takenSet, wanted]);
   const categories = useMemo(() => {
-    const groups = new Map<string, BoardTemplate[]>();
-    for (const template of catalog.data ?? []) {
-      if (takenSet.has(normalize(template.name))) continue;
+    const free = (catalog.data ?? []).filter((item) => !takenSet.has(normalize(item.name)));
+    const groups = new Map<string, BoardTemplate[]>([
+      [POPULAR_NAME, POPULAR.flatMap((key) => free.filter((item) => item.key === key))],
+    ]);
+    for (const template of free) {
       groups.set(template.category, [...(groups.get(template.category) ?? []), template]);
     }
-    return [...groups.entries()];
+    return [...groups.entries()].filter(([, templates]) => templates.length > 0);
   }, [catalog.data, takenSet]);
+
+  const shown = categories.some(([name]) => name === category) ? category : POPULAR_NAME;
 
   if (custom || chosen) {
     return (
@@ -130,14 +157,14 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
         aria-label={`Ajustar ${template.name} antes de añadirlo`}
         onClick={() => setChosen(template)}
       >
-        Ajustar
+        <SlidersHorizontal size={18} aria-hidden="true" />
       </button>
     </li>
   );
 
   return (
     <div className="board-picker">
-      <Field label="Buscar juego">
+      <Field label="Buscar juego" className="board-search">
         <input
           className="glass-input"
           type="search"
@@ -162,25 +189,59 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
             <p className="poker-note">No está en el catálogo. Créalo en un momento:</p>
           )
         ))}
-      <div className="tracker-actions">
+      {!results && categories.length > 0 && (
+        <>
+          <div className="board-category-tabs" role="radiogroup" aria-label="Categoría">
+            {categories.map(([name]) => (
+              <button
+                key={name}
+                type="button"
+                role="radio"
+                aria-checked={shown === name}
+                tabIndex={shown === name ? 0 : -1}
+                onKeyDown={chooseWithArrows}
+                className={`board-chip${shown === name ? ' is-on' : ''}`}
+                onClick={(event) => {
+                  setCategory(name);
+                  // Al centro: en el borde se quedaría medio difuminada.
+                  event.currentTarget.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <ul className="board-game-tiles" aria-label={shown}>
+            {categories
+              .find(([name]) => name === shown)?.[1]
+              .map((template) => (
+                <li key={template.key}>
+                  <button
+                    type="button"
+                    className="board-game-tile"
+                    disabled={busy}
+                    onClick={() => onPick({ templateKey: template.key })}
+                  >
+                    <GameArt name={template.name} size={56} />
+                    <strong>{template.name}</strong>
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </>
+      )}
+      <div className="tracker-actions board-picker-actions">
         {!(wanted && takenSet.has(wanted)) && (
           <button type="button" className="glass-btn" onClick={() => setCustom(true)}>
             {search.trim() ? `Crear «${search.trim()}»` : 'Crear juego propio'}
           </button>
         )}
-        <button type="button" className="glass-btn" onClick={onCancel}>
-          Cancelar
-        </button>
+        {onCancel && (
+          <button type="button" className="glass-btn" onClick={onCancel}>
+            Cancelar
+          </button>
+        )}
       </div>
-      {!results &&
-        categories.map(([category, templates]) => (
-          <details key={category} className="board-category">
-            <summary>
-              {category} <span className="board-chip-sub">{templates.length}</span>
-            </summary>
-            <ul className="board-template-list">{templates.map(card)}</ul>
-          </details>
-        ))}
     </div>
   );
 }

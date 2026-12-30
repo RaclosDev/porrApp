@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import LeagueHero from '../components/league/LeagueHero';
@@ -7,6 +8,8 @@ import PaperLoading from '../components/PaperLoading';
 import ParticipantsPill from '../components/league/ParticipantsPill';
 import WhoAmI from '../components/league/WhoAmI';
 import LeagueUnavailable from '../components/LeagueUnavailable';
+import DateTile from '../components/board/DateTile';
+import DuelRow from '../components/board/DuelRow';
 import GameArt from '../components/board/GameArt';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import BoardScene from '../components/board/BoardScene';
@@ -72,13 +75,9 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
   );
   const playing = league.playing;
   const nights = [...(league.tonight?.scheduled ? [league.tonight] : []), ...league.upcoming];
-  const tournaments = [
-    ...(league.tonight?.format ? [{ nightId: league.tonight.id, title: 'Torneo de hoy' }] : []),
-    ...(league.openTournaments ?? []).map((open) => ({
-      nightId: open.nightId,
-      title: `Torneo de ${open.gameName}`,
-    })),
-  ];
+  // El de hoy manda en la mesa; los de otros días sin acabar, en su tarjeta.
+  const tonightCup = league.tonight?.format ? league.tonight : null;
+  const tournaments = league.openTournaments ?? [];
   // El resumen de una partida no trae sus reglas: se miran en su juego.
   const rulesOf = (match: BoardMatchSummary): BoardRules =>
     league.games.find((game) => game.id === match.gameId)?.rules ?? {};
@@ -109,27 +108,40 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
           <div className="poker-next-column">
             <PokerFreeTable
               className="poker-next-card board-table-card"
-              scene={<BoardScene className="poker-empty-crupier" />}
+              scene={
+                <BoardScene
+                  className="poker-empty-crupier"
+                  game={playing.length === 1 ? playing[0].gameName : undefined}
+                />
+              }
               heading={formatDay(league.tonight?.playedOn ?? boardToday())}
               title={null}
-              sides={[
-                <dl key="played" className="poker-wall-metric">
-                  <dt>Partidas hoy</dt>
-                  <dd>
-                    <AnimatedNumber value={league.tonight?.matches.length ?? 0} />
-                  </dd>
-                </dl>,
-                <dl key="leader" className="poker-wall-metric">
-                  <dt>Lidera la liga</dt>
-                  <dd className={`board-wall-leader${leaders.length > 1 ? ' is-tied' : ''}`}>
-                    {leadersText(leaders.map((row) => row.name)) ?? league.leader?.name ?? '–'}
-                  </dd>
-                </dl>,
-              ]}
+              sides={
+                started
+                  ? [
+                      <dl key="played" className="poker-wall-metric">
+                        <dt>Hoy</dt>
+                        <dd>
+                          <AnimatedNumber value={league.tonight?.matches.length ?? 0} />
+                        </dd>
+                      </dl>,
+                      <dl key="leader" className="poker-wall-metric">
+                        <dt>Líder</dt>
+                        <dd className={`board-wall-leader${leaders.length > 1 ? ' is-tied' : ''}`}>
+                          {leadersText(leaders.map((row) => row.name)) ??
+                            league.leader?.name ??
+                            '–'}
+                        </dd>
+                      </dl>,
+                    ]
+                  : undefined
+              }
             >
               <p className="marker-ink poker-state">
                 {playing.length === 0
-                  ? 'La mesa está libre'
+                  ? tonightCup
+                    ? 'Torneo en marcha'
+                    : 'La mesa está libre'
                   : playing.length === 1
                     ? `${playing[0].gameName} en juego`
                     : `${playing.length} partidas en juego`}
@@ -137,20 +149,22 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
               {playing.length === 1 && (
                 <Scoreline match={playing[0]} names={names} rules={rulesOf(playing[0])} />
               )}
-              {!started && (
-                <p className="poker-empty-text">
-                  Elige juego y quién juega, y a apuntar. No hace falta preparar nada antes.
-                </p>
-              )}
               <div className="poker-next-actions">
-                {playing.length === 1 && (
+                {tonightCup && (
+                  <Link className="glass-btn primary-btn" to={`/torneo?n=${tonightCup.id}`}>
+                    Ver el torneo
+                  </Link>
+                )}
+                {playing.length === 1 && !tonightCup && (
                   <Link className="glass-btn primary-btn" to={`/partida?m=${playing[0].id}`}>
                     Seguir apuntando
                   </Link>
                 )}
                 <button
                   type="button"
-                  className={playing.length === 1 ? 'glass-btn' : 'glass-btn primary-btn'}
+                  className={
+                    playing.length === 1 || tonightCup ? 'glass-btn' : 'glass-btn primary-btn'
+                  }
                   onClick={() => navigate('/partida')}
                 >
                   Nueva partida
@@ -181,13 +195,16 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
 
             {tournaments.map((tournament) => (
               <section key={tournament.nightId} className="paper-panel album-sheet poker-panel">
-                <header className="home-list-header">
-                  <h2>{tournament.title}</h2>
-                  <Link className="home-link-btn" to={`/torneo?n=${tournament.nightId}`}>
-                    Ver el torneo
-                  </Link>
-                </header>
-                <p className="poker-note">Emparejamientos de cada ronda y clasificación.</p>
+                <Link className="board-tournament-row" to={`/torneo?n=${tournament.nightId}`}>
+                  <GameArt name={tournament.gameName} size={56} />
+                  <span>
+                    <strong>Torneo de {tournament.gameName}</strong>
+                    <small className="first-letter:uppercase">
+                      Sin acabar · {formatDay(tournament.playedOn)}
+                    </small>
+                  </span>
+                  <ChevronRight size={20} aria-hidden="true" />
+                </Link>
               </section>
             ))}
 
@@ -199,12 +216,15 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                 <ul className="board-live-list">
                   {playing.map((match) => (
                     <li key={match.id}>
-                      <Link to={`/partida?m=${match.id}`} className="board-live">
-                        <strong>
-                          <GameArt name={match.gameName} size={32} /> {match.gameName}
-                        </strong>
-                        <Scoreline match={match} names={names} rules={rulesOf(match)} />
-                      </Link>
+                      {match.sides.length === 2 && match.sheet === 'VERSUS' ? (
+                        <DuelRow match={match} names={names} live="vs" />
+                      ) : (
+                        <Link to={`/partida?m=${match.id}`} className="board-live">
+                          <GameArt name={match.gameName} />
+                          <strong>{match.gameName}</strong>
+                          <Scoreline match={match} names={names} rules={rulesOf(match)} />
+                        </Link>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -294,7 +314,9 @@ function Scoreline({
   );
 }
 
-/** Lo terminado hoy: quién ganó cada partida y quién ha sumado más puntos esta noche. */
+const TONIGHT_SHOWN = 3;
+
+/** Lo terminado hoy (las demás, en el historial): quién ganó cada partida y quién ha sumado más puntos esta noche. */
 function Tonight({
   league,
   matches,
@@ -324,7 +346,7 @@ function Tonight({
         </Link>
       </header>
       <ul className="board-results">
-        {matches.map((match) => {
+        {matches.slice(0, TONIGHT_SHOWN).map((match) => {
           const winners =
             match.sheet === 'COOP'
               ? []
@@ -413,12 +435,16 @@ function NightCard({
       className="paper-panel album-sheet poker-panel"
       aria-label={`Quedada del ${formatDay(night.playedOn)}`}
     >
-      <header className="home-list-header">
-        <h2>
-          {night.title ?? (night.id === league.tonight?.id ? 'Quedada de hoy' : 'Próxima quedada')}
-        </h2>
+      <header className="board-night-head">
+        <DateTile day={night.playedOn} />
+        <div>
+          <h2>
+            {night.title ??
+              (night.id === league.tonight?.id ? 'Quedada de hoy' : 'Próxima quedada')}
+          </h2>
+          <p className="poker-note first-letter:uppercase">{formatDay(night.playedOn)}</p>
+        </div>
       </header>
-      <p className="poker-note first-letter:uppercase">{formatDay(night.playedOn)}</p>
       {going.length === 0 ? (
         <p className="poker-note">Nadie ha dicho que va todavía.</p>
       ) : (
@@ -465,7 +491,7 @@ function FirstSteps({ league }: { league: BoardLeague }) {
     {
       done: league.players.length > 1,
       title: 'Apunta a la gente',
-      text: 'Con el enlace o el QR, o añádelos tú por su nombre: no hace falta cuenta.',
+      text: 'Por enlace, QR o por su nombre.',
       action: (
         <Link className="glass-btn" to="/liga-juegos">
           Invitar
@@ -475,7 +501,7 @@ function FirstSteps({ league }: { league: BoardLeague }) {
     {
       done: league.games.length > 0,
       title: 'Elige a qué jugáis',
-      text: 'Hay más de 160 juegos preparados; si falta el vuestro, se crea en un momento.',
+      text: 'Más de 160 preparados, o el vuestro.',
       action: (
         <Link className="glass-btn" to="/partida">
           Elegir
@@ -485,7 +511,7 @@ function FirstSteps({ league }: { league: BoardLeague }) {
     {
       done: false,
       title: 'Jugad la primera partida',
-      text: 'El ranking, el historial y los cromos se llenan solos.',
+      text: 'El ranking se llena solo.',
       action: null,
     },
   ];
@@ -505,7 +531,7 @@ function FirstSteps({ league }: { league: BoardLeague }) {
                 {step.title}
                 {step.done && <span className="sr-only"> (hecho)</span>}
               </p>
-              <p className="poker-note">{step.text}</p>
+              {!step.done && <p className="poker-note">{step.text}</p>}
             </div>
             {!step.done && step.action}
           </li>

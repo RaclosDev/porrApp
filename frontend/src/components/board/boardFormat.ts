@@ -340,7 +340,10 @@ export function podiumSteps(rows: BoardStandings['rows'], mode: BoardStandings['
   return [1, 2, 3]
     .map((place) => ({
       place,
-      tied: rows.filter((row, index) => row.qualified && ranks[index] === place),
+      // Con cero puntos no se sube al podio.
+      tied: rows.filter(
+        (row, index) => row.qualified && ranks[index] === place && row.leaguePoints > 0,
+      ),
     }))
     .filter(({ tied }) => tied.length > 0);
 }
