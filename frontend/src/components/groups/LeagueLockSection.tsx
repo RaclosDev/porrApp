@@ -50,11 +50,7 @@ export default function LeagueLockSection({ group }: { group: Group }) {
     setError('');
     try {
       await action();
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.customLockState(groupKey) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.group(groupKey) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() }),
-      ]);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.customLockState(groupKey) });
       toast.success(success);
       return true;
     } catch (reason) {

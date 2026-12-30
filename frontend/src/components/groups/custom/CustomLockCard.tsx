@@ -227,10 +227,11 @@ export default function CustomLockCard({
               const state = await setCustomLockConfig(group.id, config);
               queryClient.setQueryData(queryKeys.customLockState(group.id.toString()), state);
               setFilled(state);
-              await queryClient.invalidateQueries({
+              // Ya está guardado y a la vista: lo demás se pone al día por detrás.
+              void queryClient.invalidateQueries({
                 queryKey: queryKeys.group(group.id.toString()),
               });
-              await queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });
+              void queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });
             }, 'Cierre de predicciones guardado');
           }}
         >

@@ -120,14 +120,15 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
         toRequest(value, matches ?? current.matches),
       );
       queryClient.setQueryData(queryKey, result);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.group(group.id) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.leaderboardMatchdays(group.id) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(group.id) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(group.id) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.matchdayStats(group.id) }),
-      ]);
+      // Ya está guardado: lo que depende de los partidos se pone al día por detrás.
+      [
+        queryKeys.group(group.id),
+        queryKeys.myGroups(),
+        queryKeys.leaderboardMatchdays(group.id),
+        queryKeys.matchdayFixtures(group.id),
+        queryKeys.leaderboard(group.id),
+        queryKeys.matchdayStats(group.id),
+      ].forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
       setEditing(null);
       toast.success(
         result.keptMatches > 0

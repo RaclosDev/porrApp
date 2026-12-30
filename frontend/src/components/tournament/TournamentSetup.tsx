@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { GripVertical } from 'lucide-react';
 import type { OrganizedTournament } from '../../services/endpoints/organizedTournaments';
 import type { TournamentUpdate } from './MatchEditor';
@@ -27,8 +27,6 @@ export default function TournamentSetup({
   const [localOrder, setLocalOrder] = useState<string[] | null>(null);
   const orderRef = useRef<string[] | null>(null);
   const inFlight = useRef(false);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
   const participants = (() => {
     if (!localOrder || localOrder.length !== t.participants.length) return t.participants;
     const byId = new Map(t.participants.map((p) => [p.id, p]));
@@ -51,38 +49,30 @@ export default function TournamentSetup({
   const scheduled = t.matches.length > 0;
   const played = t.matches.some((m) => m.outcome && !m.bye);
   async function commitOrder() {
-    const ids = orderRef.current;
-    if (!ids) return;
-    if (inFlight.current) {
-      // Ya hay un guardado en curso: el siguiente espera a que el torneo se actualice.
-      timer.current = window.setTimeout(() => void commitOrder(), 350);
-      return;
-    }
+    // Con un guardado en curso, el orden nuevo sale en cuanto acabe.
+    if (inFlight.current) return;
     inFlight.current = true;
-    await update('order', 'PUT', { participantIds: ids });
-    inFlight.current = false;
-    if (orderRef.current !== ids) {
-      // Se movió algo mientras se guardaba: se envía el orden nuevo.
-      timer.current = window.setTimeout(() => void commitOrder(), 350);
-      return;
+    let sent: string[] | null = null;
+    while (orderRef.current && orderRef.current !== sent) {
+      sent = orderRef.current;
+      await update('order', 'PUT', { participantIds: sent });
     }
+    inFlight.current = false;
     // Guardado, o fallido y entonces se vuelve al orden del servidor: en ambos casos manda él.
     orderRef.current = null;
     setLocalOrder(null);
   }
-  function reorder(from: number, to: number, delay: number) {
+  function reorder(from: number, to: number) {
     const ids = participants.map((p) => p.id);
     if (to < 0 || to >= ids.length || from === to) return;
     const [moved] = ids.splice(from, 1);
     ids.splice(to, 0, moved as string);
     orderRef.current = ids;
     setLocalOrder(ids);
-    window.clearTimeout(timer.current);
-    if (delay === 0) void commitOrder();
-    else timer.current = window.setTimeout(() => void commitOrder(), delay);
+    void commitOrder();
   }
   // Arrastrar desde el asa (T11): atajo de los botones ↑/↓, que se quedan.
-  const dragProps = useDragReorder((from, to) => reorder(from, to, 450));
+  const dragProps = useDragReorder(reorder);
   async function remove(index: number) {
     const removed = participants[index];
     if (!removed) return;
@@ -180,7 +170,7 @@ export default function TournamentSetup({
                     className="glass-btn"
                     disabled={i === 0}
                     aria-label={`Subir a ${p.name}`}
-                    onClick={() => reorder(i, i - 1, 0)}
+                    onClick={() => reorder(i, i - 1)}
                   >
                     ↑
                   </button>
@@ -188,7 +178,7 @@ export default function TournamentSetup({
                     className="glass-btn"
                     disabled={i === participants.length - 1}
                     aria-label={`Bajar a ${p.name}`}
-                    onClick={() => reorder(i, i + 1, 0)}
+                    onClick={() => reorder(i, i + 1)}
                   >
                     ↓
                   </button>

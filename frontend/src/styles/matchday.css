@@ -333,7 +333,7 @@
     font-size: 0.8125rem;
     font-weight: 900;
     box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
-    animation: md-sign-check 1.2s ease-out forwards;
+    animation: md-sign-check 0.9s ease-out forwards;
   }
 
   @keyframes md-sign-pop {
@@ -353,8 +353,8 @@
       opacity: 0;
       transform: translateY(3px);
     }
-    25%,
-    70% {
+    10%,
+    60% {
       opacity: 1;
       transform: translateY(0);
     }

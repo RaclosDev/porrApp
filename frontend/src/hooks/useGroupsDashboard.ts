@@ -257,16 +257,16 @@ export function useGroupsDashboard() {
       rememberKnownGroup(group.id);
 
       const groupId = group.id.toString();
-      const fullGroup = await fetchGroup(groupId).catch(() => group);
-      queryClient.setQueryData(queryKeys.group(groupId), fullGroup);
-      // El alta afecta a la tarjeta, al listado de miembros y al ranking de esta liga.
-      await Promise.all([
+      // El alta afecta al listado de miembros y al ranking de esta liga: se ponen al día por detrás.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.groupMembers(groupId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
+      // Para entrar hacen falta la liga y su sitio en «Mis ligas»: se piden a la vez.
+      const [fullGroup] = await Promise.all([
+        fetchGroup(groupId).catch(() => group),
         queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.trackers() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.group(groupId) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.groupMembers(groupId) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) }),
       ]);
+      queryClient.setQueryData(queryKeys.group(groupId), fullGroup);
       setJoinCode('');
       if (fullGroup.kind !== 'TOURNAMENT') changeGroup(groupId);
       setError('');

@@ -24,6 +24,7 @@ import { errorMessage } from '../utils/errors';
 import { useSlow } from './useSlow';
 import { undoToast } from '../utils/undoToast';
 import { draftKey, readDraft } from '../utils/drafts';
+import { savePace, type SavePace } from '../utils/savePace';
 import {
   EMPTY_PREDICTION,
   survivorUsedTeams,
@@ -78,7 +79,11 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 /** El servidor no admite lo enviado tal cual: repetirlo no sirve. */
 const REJECTED = new Set([400, 404, 409]);
 
-/** Los toques seguidos se envían juntos: al parar esto… */
+/** Envíos por minuto que salen al momento, sin esperar; a partir de ahí los toques se agrupan. */
+const FREE_SAVES = 60;
+/** El marcador se afina a toques: se envía al parar un instante, no gol a gol. */
+const SCORE_PAUSE_MS = 300;
+/** Agrupando, los toques seguidos se envían juntos: al parar esto… */
 const SAVE_PAUSE_MS = 700;
 /** …y, si no se para, cada tanto. Es también lo que se espera sin toques para volver a pedir la jornada y el ranking. */
 const SAVE_EVERY_MS = 3_000;
@@ -99,13 +104,18 @@ interface Pause {
   sentAt: number;
   /** El servidor ha contestado «demasiadas peticiones». */
   limited: boolean;
+  pace: SavePace;
 }
 
-/** Cuánto espera un toque: a que se pare un momento, sin enviar más de una vez cada {@link SAVE_EVERY_MS}. */
-function nextWait(pause: Pause): number {
+/**
+ * Cuánto espera un toque: nada (o `settle`) mientras se envía poco; con muchos seguidos, a que se pare un
+ * momento, sin enviar más de una vez cada {@link SAVE_EVERY_MS}.
+ */
+function nextWait(pause: Pause, settle: number): number {
   const now = Date.now();
   pause.since ||= now;
   if (pause.limited) return pause.sentAt + LIMITED_MS - now;
+  if (pause.pace.calm()) return Math.min(settle, pause.since + SAVE_EVERY_MS - now);
   return Math.min(
     Math.max(SAVE_PAUSE_MS, pause.sentAt + SAVE_EVERY_MS - now),
     pause.since + SAVE_EVERY_MS - now,
@@ -200,8 +210,11 @@ export function useMatchdayPredictor() {
   const draftUser = userId || userName;
   const storageKey = draftKey('matchday', activeGroupId, draftUser);
 
-  const pause = useRef<Pause>({ timer: undefined, since: 0, sentAt: 0, limited: false });
+  const [pace] = useState(() => savePace(FREE_SAVES));
+  const pause = useRef<Pause>({ timer: undefined, since: 0, sentAt: 0, limited: false, pace });
   const [paused, setPaused] = useState(false);
+  /** Envíos confirmados: mientras avancen, tocar seguido no es que tarde. */
+  const [confirmed, setConfirmed] = useState(0);
   /** Lo guardado cambia la jornada, el ranking y los resúmenes, que aún no se han vuelto a pedir. */
   const reload = useRef({
     timer: undefined as ReturnType<typeof setTimeout> | undefined,
@@ -388,6 +401,7 @@ export function useMatchdayPredictor() {
       // Superviviente: los huecos que dejó cambiar de partido ya están en el servidor.
       persistDraft(survivor && unsentCount(rest) === 0 ? {} : rest);
       pause.current.limited = false;
+      setConfirmed((count) => count + 1);
       setSaveErrorMsg('');
       setSaveStatus(unsentCount(rest) === 0 ? 'saved' : 'idle');
       // Más de las que caben en un envío: el resto sale al acabar este.
@@ -464,10 +478,10 @@ export function useMatchdayPredictor() {
     else saveDraft();
   }
 
-  /** Guarda lo que se acaba de tocar, junto con los toques que le sigan. */
-  function queueSave() {
+  /** Guarda lo que se acaba de tocar; con muchos toques seguidos, junto con los que le sigan. */
+  function queueSave(settle = 0) {
     clearTimeout(reload.current.timer);
-    const ms = Math.min(nextWait(pause.current), untilClosing());
+    const ms = Math.min(nextWait(pause.current, settle), untilClosing());
     if (ms <= 0 || !onlineManager.isOnline()) {
       latest.current.sendNow();
       return;
@@ -555,7 +569,7 @@ export function useMatchdayPredictor() {
     else saveDraft();
   }
 
-  const slow = useSlow(unsent.length > 0 && !paused);
+  const slow = useSlow(unsent.length > 0 && !paused, confirmed);
 
   // «Guardado» se queda 3 s y vuelve a desaparecer.
   useEffect(() => {
@@ -621,6 +635,7 @@ export function useMatchdayPredictor() {
     }
     inFlightRef.current = true;
     pause.current.sentAt = Date.now();
+    pace.sent();
     setSaveStatus('saving');
     saveMutation.mutate({ groupId: activeGroupId, items, survivor: isSurvivor });
   }
@@ -654,7 +669,7 @@ export function useMatchdayPredictor() {
       return;
     }
     updatePrediction(matchId, prediction);
-    queueSave();
+    queueSave(SCORE_PAUSE_MS);
   };
 
   /** Elegir un signo lo guarda: no hay botón de guardar. */
@@ -881,8 +896,8 @@ export function useMatchdayPredictor() {
     saveErrorMsg,
     unsent: unsent.length,
     weeks,
-    /** Lo elegido espera a que se deje de tocar para enviarse. */
-    paused,
+    /** Lo elegido tarda demasiado en confirmarse. */
+    slow,
     /** Lo elegido aún no lo ha confirmado el servidor. */
     pending: (matchId: number) => unsent.includes(String(matchId)),
     /** Y no por ir de camino: no hay red, el guardado ha fallado o tarda demasiado. */

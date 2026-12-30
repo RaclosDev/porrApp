@@ -19,9 +19,14 @@ import type { PredictionData } from '../types/api';
 import { chosenNow } from '../utils/chosenAt';
 import { draftKey, readJsonDraft, removeDraft, writeDraft } from '../utils/drafts';
 import { errorMessage } from '../utils/errors';
+import { savePace } from '../utils/savePace';
 import { pickTimes, type KnockoutDraft } from '../utils/knockoutDraw';
 
-const SAVE_DELAY_MS = 600;
+/** Lo justo para juntar un doble toque: se nota como al momento. */
+const SAVE_DELAY_MS = 100;
+/** Con muchos cambios en un minuto, los seguidos se envían juntos. */
+const BUSY_DELAY_MS = 600;
+const FREE_SAVES = 12;
 
 /** Lo elegido sin red se cerró antes de enviarse. */
 export const CLOSED_TEXT = 'Tus últimos cambios no se guardaron: ya estaba cerrado.';
@@ -126,6 +131,7 @@ export function useBracketAutosave({
   failText = 'No se pudo guardar la predicción',
 }: AutosaveInput) {
   const online = useOnline();
+  const [pace] = useState(() => savePace(FREE_SAVES));
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<{ sent: string; text: string } | null>(null);
@@ -188,24 +194,41 @@ export function useBracketAutosave({
   });
   useEffect(() => {
     if (!dirty || !fingerprint || busy || failed || !online) return;
-    const timer = window.setTimeout(() => {
-      const sending = latest.current;
-      if (!sending) return;
-      setBusy(true);
-      // Guardado en cuanto se confirma: al releerlo ya puede traer lo de otro dispositivo, y seguir dándolo por
-      // pendiente lo tomaría por algo que se ha cambiado aquí.
-      submitBracket(kind, groupId, user, sending, () => {
-        setLastSaved(sending);
-        setError(null);
-      })
-        .catch((reason: unknown) => {
-          if (!wentOffline(reason))
-            setError({ sent: attempted, text: errorMessage(reason, failText) });
+    const timer = window.setTimeout(
+      () => {
+        const sending = latest.current;
+        if (!sending) return;
+        pace.sent();
+        setBusy(true);
+        // Guardado en cuanto se confirma: al releerlo ya puede traer lo de otro dispositivo, y seguir dándolo por
+        // pendiente lo tomaría por algo que se ha cambiado aquí.
+        submitBracket(kind, groupId, user, sending, () => {
+          setLastSaved(sending);
+          setError(null);
         })
-        .finally(() => setBusy(false));
-    }, SAVE_DELAY_MS);
+          .catch((reason: unknown) => {
+            if (!wentOffline(reason))
+              setError({ sent: attempted, text: errorMessage(reason, failText) });
+          })
+          .finally(() => setBusy(false));
+      },
+      pace.calm() ? SAVE_DELAY_MS : BUSY_DELAY_MS,
+    );
     return () => window.clearTimeout(timer);
-  }, [kind, groupId, user, attempted, attempt, dirty, fingerprint, busy, failed, online, failText]);
+  }, [
+    kind,
+    groupId,
+    user,
+    attempted,
+    attempt,
+    dirty,
+    fingerprint,
+    busy,
+    failed,
+    online,
+    failText,
+    pace,
+  ]);
 
   // Un fallo de antes del corte se vuelve a intentar al recuperar la red.
   const [wasOnline, setWasOnline] = useState(online);
