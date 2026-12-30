@@ -7,9 +7,11 @@ import io.sentry.SentryEvent;
 import io.sentry.SentryLevel;
 import io.sentry.protocol.Message;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -40,21 +42,36 @@ public class ClientErrorController {
     private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+");
     private static final Pattern CONTROL = Pattern.compile("[\\p{Cntrl}&&[^\\n]]");
 
+    /**
+     * Rastreadores que ejecutan la página (Google, Meta, Bing…). Sus navegadores fallan por su cuenta y no hay ningún
+     * usuario detrás: quedan en el log, pero no abren incidencia ni mandan correo. Casi todos dejan en su agente la
+     * dirección de su documentación, «(+https://…)».
+     */
+    private static final Pattern CRAWLER =
+            Pattern.compile("\\+https?://|bot/|crawler|spider|HeadlessChrome", Pattern.CASE_INSENSITIVE);
+
     private final KeyedLimiter reports = new KeyedLimiter(MAX_PER_HOUR, Duration.ofHours(1), Clock.systemUTC());
 
     public record ClientErrorReport(String kind, String message, String stack, String path) {}
 
     @PostMapping
-    public ResponseEntity<Void> report(@RequestBody ClientErrorReport report) {
+    public ResponseEntity<Void> report(
+            @RequestBody ClientErrorReport report,
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
         if (!reports.tryRecord(EVERYONE)) return ResponseEntity.noContent().build();
         String path = report.path() == null ? "" : report.path().split("[?#]", 2)[0];
+        boolean crawler = isCrawler(userAgent);
         // En warn: el envío a Sentry desde los log.error agruparía todos los fallos del navegador en uno solo.
-        log.warn("Error en el cliente [{}] en {}: {} | {}",
-                clean(report.kind(), 20, false), clean(path, MAX_PATH, false),
+        log.warn("Error en {} [{}] en {}: {} | {}",
+                crawler ? "un rastreador" : "el cliente", clean(report.kind(), 20, false), clean(path, MAX_PATH, false),
                 clean(report.message(), MAX_MESSAGE, false), clean(report.stack(), MAX_STACK, true));
         // Sin SENTRY_DSN, Sentry está apagado y esto no hace nada.
-        Sentry.captureEvent(toSentryEvent(report, path));
+        if (!crawler) Sentry.captureEvent(toSentryEvent(report, path));
         return ResponseEntity.noContent().build();
+    }
+
+    static boolean isCrawler(String userAgent) {
+        return userAgent != null && CRAWLER.matcher(userAgent).find();
     }
 
     /** Un issue de Sentry por tipo y mensaje, con la ruta como transacción y la traza legible. */

@@ -5,10 +5,17 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import io.sentry.SentryEvent;
 import io.sentry.SentryLevel;
+import io.sentry.Sentry;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.MockedStatic;
 import org.slf4j.LoggerFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 
 class ClientErrorControllerTest {
 
@@ -17,7 +24,7 @@ class ClientErrorControllerTest {
     @Test
     void answersNoContent() {
         var response = controller.report(new ClientErrorController.ClientErrorReport(
-                "error", "boom", "at x", "/ligas/3?code=SECRET"));
+                "error", "boom", "at x", "/ligas/3?code=SECRET"), null);
 
         assertThat(response.getStatusCode().value()).isEqualTo(204);
     }
@@ -67,13 +74,42 @@ class ClientErrorControllerTest {
         logger.addAppender(lines);
         try {
             for (int i = 0; i < ClientErrorController.MAX_PER_HOUR + 20; i++) {
-                assertThat(controller.report(new ClientErrorController.ClientErrorReport("error", "fallo " + i, "", "/"))
+                assertThat(controller.report(new ClientErrorController.ClientErrorReport("error", "fallo " + i, "", "/"), null)
                         .getStatusCode().value()).isEqualTo(204);
             }
         } finally {
             logger.detachAppender(lines);
         }
         assertThat(lines.list).hasSize(ClientErrorController.MAX_PER_HOUR);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 "
+                    + "(compatible; meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))",
+            "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) "
+                    + "Chrome/159.0.0.0 Safari/537.36"})
+    void crawlerErrorsDoNotReachSentry(String userAgent) {
+        try (MockedStatic<Sentry> sentry = mockStatic(Sentry.class)) {
+            controller.report(new ClientErrorController.ClientErrorReport("error", "boom", "", "/login"), userAgent);
+
+            sentry.verify(() -> Sentry.captureEvent(any(SentryEvent.class)), never());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Mozilla/5.0 (Linux; Android 7.1.2; Aquaris E5 HD) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/101.0.0.0 "
+                    + "Mobile Safari/537.36",
+            "Mozilla/5.0 (Linux; Android 13; CUBOT NOTE 50) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 "
+                    + "Mobile Safari/537.36",
+            ""})
+    void userErrorsReachSentry(String userAgent) {
+        try (MockedStatic<Sentry> sentry = mockStatic(Sentry.class)) {
+            controller.report(new ClientErrorController.ClientErrorReport("error", "boom", "", "/login"), userAgent);
+
+            sentry.verify(() -> Sentry.captureEvent(any(SentryEvent.class)));
+        }
     }
 
     @Test
