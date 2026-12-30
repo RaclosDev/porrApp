@@ -81,6 +81,8 @@ public class SeasonStandingsFreezer {
             if (playing) continue;
             List<LeagueStandingDTO> unknown = table.getValue().stream().filter(row -> row.getTeamId() == null).toList();
             if (!unknown.isEmpty()) {
+                // Recién dada de alta: su tabla llega antes que sus equipos, que se importan en la barrida diaria.
+                if (matchRepository.countByCompetitionId(competition.getId()) == 0) return count;
                 log.error("{}: la tabla «{}» ha terminado pero {} equipos no casan con el catálogo ({}); no se congela",
                         competition.getName(), table.getKey(), unknown.size(),
                         unknown.stream().map(LeagueStandingDTO::getTeamName).collect(Collectors.joining(", ")));
