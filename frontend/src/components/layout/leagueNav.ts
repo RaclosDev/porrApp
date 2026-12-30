@@ -2,6 +2,7 @@ import {
   Award,
   ChartNoAxesColumn,
   Calendar,
+  Dices,
   Flag,
   History,
   Home,
@@ -57,7 +58,8 @@ const RACE_PICKS: LeagueNavItem = {
   icon: Flag,
 };
 
-const SCOREBOARD_HISTORY: LeagueNavItem = { to: '/historico', label: 'Historial', icon: History };
+const SCOREBOARD_TABLE: LeagueNavItem = { to: '/partida', label: 'Mesa', icon: Dices };
+const SCOREBOARD_HISTORY: LeagueNavItem = { to: '/historico', label: 'Histórico', icon: History };
 
 const BRACKET_NAV = [HOME, MY_BRACKET, RESULTS, RANKING, MY_LEAGUES];
 const MATCHDAY_NAV = [HOME, MATCHDAYS, RANKING, TABLE, MY_LEAGUES];
@@ -81,9 +83,8 @@ const LEAGUE_NAV: Record<LeagueKind, readonly LeagueNavItem[] | null> = {
   fightCard: [HOME, MATCHDAYS, RANKING, FIGHT_CARD, MY_LEAGUES],
   tennisDraw: [HOME, MATCHDAYS, RANKING, TENNIS_DRAW, MY_LEAGUES],
   grandPrix: [HOME, RACE_PICKS, RANKING, F1_STANDINGS, MY_LEAGUES],
-  // Juegos de mesa: la Mesa (partidas en curso y nueva partida), lo ya jugado y el ranking. La gente se
-  // gestiona en «Administrar», como en todas; las reglas de un juego, al elegirlo en Nueva partida.
-  scoreboard: [HOME, SCOREBOARD_HISTORY, RANKING, MY_LEAGUES],
+  // Juegos de mesa: el orden y los nombres del póker. La gente se gestiona en «Administrar».
+  scoreboard: [HOME, SCOREBOARD_TABLE, SCOREBOARD_HISTORY, RANKING, MY_LEAGUES],
   tournament: [HOME, MY_LEAGUES],
   poker: [
     HOME,

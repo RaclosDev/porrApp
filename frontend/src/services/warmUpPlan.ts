@@ -17,7 +17,6 @@ type WarmUpScreen =
   | 'pokerHallOfFame'
   | 'boardMatch'
   | 'boardHistory'
-  | 'boardTournament'
   | 'boardRanking'
   | 'home'
   /** Una liga de predicciones: inicio, ranking o jornadas. */
@@ -36,7 +35,6 @@ const SCREEN_OF_PATH: Record<string, WarmUpPage> = {
   [pokerRoutes.hallOfFame.to]: 'pokerHallOfFame',
   '/partida': 'boardMatch',
   '/historico': 'boardHistory',
-  '/torneo': 'boardTournament',
 };
 
 /** La clase de liga para la que existe cada pantalla. */
@@ -47,7 +45,6 @@ const KIND_OF_SCREEN: Record<WarmUpPage, Exclude<LeagueHint, 'other'>> = {
   pokerHallOfFame: 'poker',
   boardMatch: 'scoreboard',
   boardHistory: 'scoreboard',
-  boardTournament: 'scoreboard',
   boardRanking: 'scoreboard',
 };
 

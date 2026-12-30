@@ -4,12 +4,6 @@
     margin-bottom: 14px;
   }
 
-  .board-center {
-    display: block;
-    margin-inline: auto;
-    text-align: center;
-  }
-
   /* Titulares de cada hoja en Anton, como los paneles del póker. */
   .board .tracker-heading {
     margin: 0 0 10px;
@@ -671,10 +665,6 @@
     min-width: 0;
   }
 
-  .board-ranking .board-ranking-filters > :last-child {
-    flex: 0 0 auto;
-  }
-
   .board-ranking .board-ranking-table {
     width: 100%;
     min-width: 18.5rem;
@@ -706,14 +696,9 @@
     min-width: 0;
   }
 
-  /* Sin sitio para todo, manda el nombre: las partidas jugadas se quedan fuera. */
   @media (max-width: 25.6rem) {
     .board-ranking .board-ranking-table {
       min-width: 0;
-    }
-
-    .board-ranking .board-ranking-table .is-extra {
-      display: none;
     }
   }
 
@@ -721,22 +706,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  /* ---- Mesa ---- */
-  .board-home .board-wall-leader {
-    max-width: 6.5rem;
-    margin-inline: auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* Empatados en cabeza: «Ana y Jokin» no cabe en una línea al tamaño de un solo nombre. */
-  .board-home .board-wall-leader.is-tied {
-    font-size: 1rem;
-    line-height: 1.15;
-    white-space: normal;
-    text-wrap: balance;
   }
 
   /* Marcador en directo: una cara por lado con su nombre y lo que lleva. */
@@ -785,40 +754,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .board-live-list,
-  .board-results,
-  .board-night-points {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .board-live-list > li + li,
-  .board-results > li + li {
-    border-top: 1px solid var(--border-color);
-  }
-
-  .board-live {
-    display: grid;
-    gap: 0.2rem;
-    padding: 0.75rem 0;
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .board-live > strong {
-    font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: 1.125rem;
-    font-weight: 400;
-    text-transform: uppercase;
-  }
-
-  .board-live .board-scoreline {
-    justify-content: flex-start;
-    margin-top: 0.3rem;
-  }
-
   /* Esta noche: la cara de quien ganó cada partida. */
   .board-result-row {
     display: flex;
@@ -843,26 +778,6 @@
   .board-result-row small {
     color: var(--text-muted);
     font-size: 0.875rem;
-  }
-
-  .board-night-points {
-    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-    gap: 0.4rem 0.75rem;
-    margin-top: 0.75rem;
-    padding-top: 0.75rem;
-    border-top: 2px solid var(--border-color);
-  }
-
-  .board-night-points li {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    min-width: 0;
-  }
-
-  .board-night-points strong {
-    margin-left: auto;
-    font-variant-numeric: tabular-nums;
   }
 
   /* Caras de quien viene, sin el hueco que la lista del póker deja para la mesa del dibujo. */
@@ -1076,21 +991,6 @@
 
   /* ---- Historial ---- */
 
-  .board-history-matches {
-    margin-top: 0.75rem;
-    border-top: 2px solid var(--border-color);
-  }
-
-  .board-history .home-link-btn {
-    background: none;
-    border: 0;
-    cursor: pointer;
-  }
-
-  .board-history .poker-champion {
-    margin-top: 1.4rem;
-  }
-
   .board-watch {
     max-width: 34rem;
     margin-inline: auto;
@@ -1145,15 +1045,6 @@
   .board-ranking tr.is-out th,
   .board-ranking tr.is-out td {
     opacity: 0.55;
-  }
-
-  /* ---- Maneras de apuntar y orden del ranking ---- */
-  .board-ranking-order {
-    margin: 0.6rem 0 0.2rem;
-  }
-
-  .board-ranking-order > * {
-    width: 100%;
   }
 
   .board-no-place {

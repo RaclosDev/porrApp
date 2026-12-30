@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PaperLoading from '../components/PaperLoading';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
-import BackToTable from '../components/board/BackToTable';
-import GameHeader from '../components/board/GameHeader';
+import BoardFelt from '../components/board/BoardFelt';
+import BoardMesaTabs from '../components/board/BoardMesaTabs';
+import { boardMatchLink, boardNew, boardTournamentLink } from '../components/board/boardRoutes';
+import { openOnTable } from '../components/board/openOnTable';
+import NewTournament from '../components/board/NewTournament';
+import TournamentView from '../components/board/TournamentView';
 import LeagueAfter from '../components/board/LeagueAfter';
 import MatchSheet from '../components/board/MatchSheet';
 import { keptForms } from '../components/board/sheet/keptForms';
@@ -15,7 +19,7 @@ import { chooseWithArrows } from '../components/board/radioKeys';
 import NewMatch from '../components/board/NewMatch';
 import PlayKind from '../components/board/PlayKind';
 import { matchCard } from '../components/board/boardCards';
-import { nameMap } from '../components/board/boardFormat';
+import { formatDay, isSingleShot, nameMap, sideName } from '../components/board/boardFormat';
 import { withoutMatch } from '../components/board/boardOptimistic';
 import { shareResult } from '../components/board/shareCard';
 import { useBoardLeague } from '../hooks/useBoardLeague';
@@ -41,33 +45,64 @@ import { errorMessage } from '../utils/errors';
 import { copyWithToast } from '../utils/leagueInvite';
 import { newRequestId } from '../utils/requestId';
 
-/** Partida: con `?m=` la hoja de esa partida; sin nada, empezar una nueva. */
+/**
+ * La Mesa, como la del póker: abre lo que está en juego y, con varias cosas abiertas, una pestaña para
+ * cada una. Sin nada en juego, empezar una partida o un torneo.
+ */
 export default function BoardMatchPage({ leagueId }: { leagueId: string }) {
   const board = useBoardLeague(leagueId);
   const [params] = useSearchParams();
-  const matchId = params.get('m');
   const { league, query } = board;
 
   if (query.isPending) return <PaperLoading label="Cargando la liga" />;
   if (!league) return <LeagueUnavailable error={query.error} onRetry={() => query.refetch()} />;
 
+  const matchId = params.get('m');
+  const cup = params.get('torneo');
+  const open = openOnTable(league);
+  if (!matchId && !cup && !params.has('nueva') && open.length > 0) {
+    const [kind, id] = open[0].id.split('-');
+    return (
+      <Navigate
+        to={kind === 'm' ? boardMatchLink(Number(id)) : boardTournamentLink(Number(id))}
+        replace
+      />
+    );
+  }
+  // Una partida de un torneo está en la pestaña de su torneo.
+  const inCup = league.playing.find(
+    (match) => String(match.id) === matchId && match.tournamentRound !== null,
+  );
+  const tab = matchId
+    ? inCup
+      ? open.find(({ id }) => id.startsWith('t-'))?.id
+      : `m-${matchId}`
+    : cup && cup !== 'nuevo'
+      ? `t-${cup}`
+      : 'nueva';
+
   return (
     <BoardPeople league={league}>
       <section className="poker board board-play">
+        <h1 className="sr-only">Mesa</h1>
+        {/* Lo ya terminado se mira solo: las pestañas son de lo que está en la mesa. */}
+        {(tab === 'nueva' || open.some(({ id }) => id === tab)) && (
+          <BoardMesaTabs league={league} current={tab} />
+        )}
         {matchId ? (
           <SheetView key={matchId} board={board} matchId={matchId} />
+        ) : cup && cup !== 'nuevo' ? (
+          <TournamentView key={cup} board={board} league={league} nightId={cup} />
         ) : (
-          <>
-            <header className="board-game-head">
-              <BackToTable />
-              <div>
-                <h1 className="m-0 poster-title">Nueva partida</h1>
-                <p>{league.name}</p>
-              </div>
-            </header>
-            <PlayKind current="/partida" />
-            <NewMatch key={league.id} board={board} league={league} />
-          </>
+          <section className="paper-panel album-sheet poker-panel board-setup">
+            <h2>{cup ? 'Nuevo torneo' : 'Nueva partida'}</h2>
+            <PlayKind current={cup ? 'tournament' : 'match'} />
+            {cup ? (
+              <NewTournament key={league.id} board={board} league={league} />
+            ) : (
+              <NewMatch key={league.id} board={board} league={league} />
+            )}
+          </section>
         )}
       </section>
     </BoardPeople>
@@ -149,6 +184,9 @@ function SheetView({
   if (!match.data) return <LeagueUnavailable error={match.error} onRetry={() => match.refetch()} />;
   const current: BoardMatch = match.data;
   const id = current.id;
+  const ahead = current.sides.filter((side) => current.state.leaderSideIds.includes(side.id));
+  const leader =
+    current.entries.length > 0 && ahead.length === 1 ? sideName(ahead[0], names) : undefined;
 
   // La hoja tal como está ahora, no como estaba al pintar: toda escritura lleva su versión.
   const latestSheet = () => {
@@ -302,9 +340,9 @@ function SheetView({
         () => rematch(league.id, id, clientRequestId),
         'No se pudo empezar la revancha',
       );
-      if (next) navigate(`/partida?m=${next.id}`);
+      if (next) navigate(boardMatchLink(next.id));
     },
-    newGame: () => navigate('/partida'),
+    newGame: () => navigate(boardNew),
     share: () => void shareResult(matchCard(current, names)),
     watchLink: () =>
       copyWithToast(
@@ -327,7 +365,7 @@ function SheetView({
       );
       navigate('/', { replace: true });
       if ((await deleting) === null) {
-        navigate(`/partida?m=${id}`, { replace: true });
+        navigate(boardMatchLink(id), { replace: true });
         return;
       }
       queryClient.removeQueries({ queryKey: queryKeys.boardMatch(board.id, id) });
@@ -353,13 +391,27 @@ function SheetView({
 
   return (
     <>
-      <GameHeader match={current} back>
-        {current.tournamentRound && (
-          <Link to={`/torneo?n=${current.nightId}`} className="glass-btn create-league-small-btn">
-            Torneo
-          </Link>
-        )}
-      </GameHeader>
+      {current.status === 'PLAYING' && (
+        <BoardFelt
+          game={current.gameName}
+          heading={current.gameName}
+          facts={[
+            isSingleShot(current.sheet, current.rules)
+              ? { label: 'Partida', value: current.number }
+              : { label: 'Apuntes', value: current.entries.length },
+            leader
+              ? { label: 'Líder', value: leader, small: leader.length > 8 }
+              : {
+                  label: 'Jugadores',
+                  value: current.sides.reduce((sum, side) => sum + side.playerIds.length, 0),
+                },
+          ]}
+        >
+          <p className="marker-ink poker-state">
+            {current.tournamentRound ? `Ronda ${current.tournamentRound} del torneo` : 'En juego'}
+          </p>
+        </BoardFelt>
+      )}
       {regrouping && (
         <Regroup
           match={current}
@@ -380,6 +432,27 @@ function SheetView({
         className="paper-panel album-sheet poker-panel board-sheet-panel"
         hidden={regrouping}
       >
+        {current.status === 'FINISHED' && (
+          <>
+            <header className="home-list-header">
+              <h2>{current.gameName}</h2>
+              {current.tournamentRound ? (
+                <Link className="home-link-btn" to={boardTournamentLink(current.nightId)}>
+                  Ver el torneo
+                </Link>
+              ) : (
+                <Link className="home-link-btn" to="/historico">
+                  Ver histórico
+                </Link>
+              )}
+            </header>
+            <p className="poker-note board-match-when">
+              Partida {current.number}
+              {current.playedOn && ` · ${formatDay(current.playedOn)}`}
+              {current.tournamentRound ? ` · ronda ${current.tournamentRound}` : ''}
+            </p>
+          </>
+        )}
         <MatchSheet
           key={sidesKey}
           match={current}

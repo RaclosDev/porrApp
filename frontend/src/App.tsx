@@ -11,6 +11,7 @@ import {
 } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import { useLeagueRanking, useSession } from './context/leagueData';
+import OldTournamentLink from './components/board/OldTournamentLink';
 import { PlayerCards } from './components/PlayerCard';
 import { useLeaguePredictions } from './hooks/useLeaguePredictions';
 import { leaderPredictionId } from './utils/demoPrediction';
@@ -57,7 +58,6 @@ const CreateTournament = lazyPage(() => import('./pages/CreateTournament'));
 const OrganizedTournament = lazyPage(() => import('./pages/OrganizedTournament'));
 const BoardMatchPage = lazyPage(() => import('./pages/BoardMatchPage'));
 const BoardHistory = lazyPage(() => import('./pages/BoardHistory'));
-const BoardTournament = lazyPage(() => import('./pages/BoardTournament'));
 const BoardWatch = lazyPage(() => import('./pages/BoardWatch'));
 const JoinRedirect = lazyPage(() => import('./components/JoinRedirect'));
 const OfficialBracket = lazyPage(() => import('./pages/OfficialBracket'));
@@ -383,12 +383,11 @@ function AppShell() {
                   />
                 );
               })}
-              {/* Liga de juegos de mesa: partida (nueva u hoja), historial, liga, ficha y torneo. */}
+              {/* Liga de juegos de mesa: la Mesa (partidas y torneos) y el histórico. */}
               {(
                 [
-                  ['/partida', 'Partida', 'la partida', BoardMatchPage],
-                  ['/historico', 'Historial', 'el historial', BoardHistory],
-                  ['/torneo', 'Torneo', 'el torneo', BoardTournament],
+                  ['/partida', 'Mesa', 'la mesa', BoardMatchPage],
+                  ['/historico', 'Histórico', 'el histórico', BoardHistory],
                 ] as const
               ).map(([path, title, what, Page]) => (
                 <Route
@@ -406,6 +405,7 @@ function AppShell() {
                 />
               ))}
               {/* La antigua pestaña «Liga»: lo suyo está en Inicio, Nueva partida y Administrar. */}
+              <Route path="/torneo" element={<OldTournamentLink />} />
               <Route path="/liga-juegos" element={<Navigate to="/" replace />} />
               {/* Una partida en directo, sin cuenta, con su enlace de solo lectura. */}
               <Route path="/ver/:token" element={<BoardWatch />} />
