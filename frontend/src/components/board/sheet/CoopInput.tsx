@@ -2,7 +2,6 @@ import { useState } from 'react';
 import Field from '../../Field';
 import { correctionTitle } from '../boardFormat';
 import KeptDraft from './KeptDraft';
-import SideFaces from './SideFaces';
 import { keptEntry, useEntryDraft } from './draft';
 import { notWhole, parseWhole, savedValue, sendEntry } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
@@ -36,7 +35,6 @@ export default function CoopInput(props: EntryInputProps) {
       <p className="board-round-title">
         {editing && (!closed || onDone) ? correctionTitle(match, editing) : '¿Cómo ha ido?'}
       </p>
-      <SideFaces side={side} size={44} />
       <div className="board-winner-grid">
         <button
           type="button"

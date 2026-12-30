@@ -242,7 +242,7 @@ describe('hoja con la red a medias o con otro móvil', () => {
       fields: [{ key: 'color', label: 'Color', scope: 'PLAYER', type: 'TEXT' }],
     });
     show('/partida?m=501');
-    fireEvent.change((await screen.findAllByLabelText('Color'))[0], { target: { value: 'Rojo' } });
+    fireEvent.change(await screen.findByLabelText('Ana'), { target: { value: 'Rojo' } });
     answers = [fail(409, 'Alguien ha cambiado la partida a la vez')];
     sheet = {
       ...sheet,
@@ -278,7 +278,7 @@ describe('hoja con la red a medias o con otro móvil', () => {
       fields: [{ key: 'color', label: 'Color', scope: 'PLAYER', type: 'TEXT' }],
     });
     show('/partida?m=501');
-    const color = (await screen.findAllByLabelText('Color'))[0];
+    const color = await screen.findByLabelText('Ana');
     fireEvent.change(color, { target: { value: 'Rojo' } });
     answers = [fail(409, 'Alguien ha cambiado la partida a la vez')];
     sheet = {

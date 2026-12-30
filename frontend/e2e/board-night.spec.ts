@@ -312,6 +312,8 @@ test('una noche de chinchón: elegir juego, apuntar, terminar y verlo en el rank
   // Cabecera, dos rondas y la fila de totales.
   await expect(page.getByRole('row')).toHaveCount(4);
 
+  // «Terminar» cae donde estaba «Apuntar»: tan seguido, la app lo toma por un doble toque.
+  await page.waitForTimeout(450);
   await page.getByRole('button', { name: 'Terminar partida' }).click();
   await expect(page.getByText('Gana Ana')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Revancha' })).toBeVisible();

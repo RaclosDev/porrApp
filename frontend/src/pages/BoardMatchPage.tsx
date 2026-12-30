@@ -5,7 +5,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PaperLoading from '../components/PaperLoading';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
-import BoardFelt from '../components/board/BoardFelt';
 import BoardMesaTabs from '../components/board/BoardMesaTabs';
 import { boardMatchLink, boardNew, boardTournamentLink } from '../components/board/boardRoutes';
 import { openOnTable } from '../components/board/openOnTable';
@@ -19,7 +18,7 @@ import { chooseWithArrows } from '../components/board/radioKeys';
 import NewMatch from '../components/board/NewMatch';
 import PlayKind from '../components/board/PlayKind';
 import { matchCard } from '../components/board/boardCards';
-import { formatDay, isSingleShot, nameMap, sideName } from '../components/board/boardFormat';
+import { nameMap } from '../components/board/boardFormat';
 import { withoutMatch } from '../components/board/boardOptimistic';
 import { shareResult } from '../components/board/shareCard';
 import { useBoardLeague } from '../hooks/useBoardLeague';
@@ -184,9 +183,6 @@ function SheetView({
   if (!match.data) return <LeagueUnavailable error={match.error} onRetry={() => match.refetch()} />;
   const current: BoardMatch = match.data;
   const id = current.id;
-  const ahead = current.sides.filter((side) => current.state.leaderSideIds.includes(side.id));
-  const leader =
-    current.entries.length > 0 && ahead.length === 1 ? sideName(ahead[0], names) : undefined;
 
   // La hoja tal como está ahora, no como estaba al pintar: toda escritura lleva su versión.
   const latestSheet = () => {
@@ -391,27 +387,6 @@ function SheetView({
 
   return (
     <>
-      {current.status === 'PLAYING' && (
-        <BoardFelt
-          game={current.gameName}
-          heading={current.gameName}
-          facts={[
-            isSingleShot(current.sheet, current.rules)
-              ? { label: 'Partida', value: current.number }
-              : { label: 'Apuntes', value: current.entries.length },
-            leader
-              ? { label: 'Líder', value: leader, small: leader.length > 8 }
-              : {
-                  label: 'Jugadores',
-                  value: current.sides.reduce((sum, side) => sum + side.playerIds.length, 0),
-                },
-          ]}
-        >
-          <p className="marker-ink poker-state">
-            {current.tournamentRound ? `Ronda ${current.tournamentRound} del torneo` : 'En juego'}
-          </p>
-        </BoardFelt>
-      )}
       {regrouping && (
         <Regroup
           match={current}
@@ -428,39 +403,25 @@ function SheetView({
         />
       )}
       {/* Detrás de «Cambiar equipos» sigue montada: cancelar no pierde lo escrito. Con lados nuevos, empieza otra. */}
-      <section
-        className="paper-panel album-sheet poker-panel board-sheet-panel"
+      <MatchSheet
+        key={sidesKey}
+        match={current}
+        names={names}
+        actions={actions}
+        onUnsaved={onUnsaved}
         hidden={regrouping}
-      >
-        {current.status === 'FINISHED' && (
-          <>
-            <header className="home-list-header">
-              <h2>{current.gameName}</h2>
-              {current.tournamentRound ? (
-                <Link className="home-link-btn" to={boardTournamentLink(current.nightId)}>
-                  Ver el torneo
-                </Link>
-              ) : (
-                <Link className="home-link-btn" to="/historico">
-                  Ver histórico
-                </Link>
-              )}
-            </header>
-            <p className="poker-note board-match-when">
-              Partida {current.number}
-              {current.playedOn && ` · ${formatDay(current.playedOn)}`}
-              {current.tournamentRound ? ` · ronda ${current.tournamentRound}` : ''}
-            </p>
-          </>
-        )}
-        <MatchSheet
-          key={sidesKey}
-          match={current}
-          names={names}
-          actions={actions}
-          onUnsaved={onUnsaved}
-        />
-      </section>
+        link={
+          current.tournamentRound ? (
+            <Link className="home-link-btn" to={boardTournamentLink(current.nightId)}>
+              Ver el torneo
+            </Link>
+          ) : (
+            <Link className="home-link-btn" to="/historico">
+              Ver histórico
+            </Link>
+          )
+        }
+      />
       {current.status === 'FINISHED' && <LeagueAfter leagueId={board.id} match={current} />}
     </>
   );

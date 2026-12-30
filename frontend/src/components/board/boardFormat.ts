@@ -392,6 +392,16 @@ export const isSingleShot = (sheet: BoardSheet, rules: BoardRules) =>
   sheet === 'COOP' ||
   (sheet === 'VERSUS' && !rules.target);
 
+/** Si hay cifra que enseñar: donde solo cuenta quién gana o quién cae, no la hay. */
+export function hasScore({ sheet, rules, entries, status }: BoardMatch) {
+  if (sheet === 'WINNER' || sheet === 'COOP' || rules.mode === 'ELIMINATION') return false;
+  if (!isSingleShot(sheet, rules)) return true;
+  if (sheet === 'VERSUS') {
+    return entries.some((entry) => entry.values.some((value) => value.points));
+  }
+  return entries.length > 0 || status === 'FINISHED';
+}
+
 /** «3 puntos», «1 punto». */
 export const pointsLabel = (points: number) => `${points} ${points === 1 ? 'punto' : 'puntos'}`;
 

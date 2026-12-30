@@ -37,7 +37,7 @@ describe('hoja de una partida', () => {
       />,
     );
     expect(screen.getByLabelText('Ana: 0')).toBeInTheDocument();
-    expect(screen.getByText(/Le quedan 100/)).toBeInTheDocument();
+    expect(screen.getByText(/Quedan 100/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Puntos de Ana'), { target: { value: '7' } });
     fireEvent.keyDown(screen.getByLabelText('Puntos de Ana'), { key: 'Enter' });
@@ -159,14 +159,14 @@ describe('hoja de una partida', () => {
       fields: [{ key: 'color', label: 'Color', scope: 'PLAYER', type: 'TEXT' }],
     });
     const { rerender } = render(<MatchSheet match={base} names={names} actions={sheet} />);
-    fireEvent.change(screen.getAllByLabelText('Color')[0], { target: { value: 'Rojo' } });
+    fireEvent.change(screen.getByLabelText('Ana'), { target: { value: 'Rojo' } });
     expect(sheet.draftFields).toHaveBeenLastCalledWith({}, { 701: { color: 'Rojo' } });
     const sides = base.sides.map((side, index) =>
       index === 1 ? { ...side, fields: { color: 'Azul' } } : side,
     );
     rerender(<MatchSheet match={{ ...base, version: 2, sides }} names={names} actions={sheet} />);
-    expect(screen.getAllByLabelText('Color')[0]).toHaveValue('Rojo');
-    expect(screen.getAllByLabelText('Color')[1]).toHaveValue('Azul');
+    expect(screen.getByLabelText('Ana')).toHaveValue('Rojo');
+    expect(screen.getByLabelText('Bea')).toHaveValue('Azul');
   });
 
   it('tocar un apunte lo corrige o lo borra', async () => {
@@ -217,6 +217,44 @@ describe('hoja de una partida', () => {
     expect(screen.getByText('¿Quién gana esta partida?')).toBeInTheDocument();
   });
 
+  const duel = (gameName: string) => {
+    const base = match('VERSUS', {}, { entries: [], gameName });
+    return { ...base, sides: base.sides.slice(0, 2) };
+  };
+
+  it('un duelo se apunta de un toque: quien gana o empate', async () => {
+    const sheet = actions();
+    render(<MatchSheet match={duel('Ajedrez')} names={names} actions={sheet} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ana' }));
+    await waitFor(() => expect(sheet.add).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(sheet.add).mock.calls[0][0]).toMatchObject([{ won: true }, { won: false }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Empate' }));
+    await waitFor(() => expect(sheet.add).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(sheet.add).mock.calls[1][0]).toMatchObject([
+      { won: false, points: 0 },
+      { won: false, points: 0 },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Poner marcador' }));
+    expect(screen.getByLabelText('Puntos de Ana')).toBeInTheDocument();
+  });
+
+  it('donde hay marcador se pide el marcador, sin signo', () => {
+    render(<MatchSheet match={duel('EA Sports FC')} names={names} actions={actions()} />);
+    expect(screen.getByLabelText('Puntos de Ana')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Cambiar el signo/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Solo quién gana' }));
+    expect(screen.getByText('¿Quién ha ganado?')).toBeInTheDocument();
+  });
+
+  it('en juego, la partida se quita desde la esquina de la mesa', () => {
+    const sheet = actions();
+    render(
+      <MatchSheet match={{ ...duel('Ajedrez'), canDelete: true }} names={names} actions={sheet} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar partida' }));
+    expect(sheet.deleteMatch).toHaveBeenCalledOnce();
+  });
+
   it('cooperativo: se gana o se pierde todos juntos', async () => {
     const sheet = actions();
     render(<MatchSheet match={match('COOP', {}, { entries: [] })} names={names} actions={sheet} />);
@@ -257,12 +295,14 @@ describe('hoja de una partida', () => {
           actions={sheet}
         />,
       );
-    // En la fila de cada uno, los juegos y lo que lleva cada uno en este.
-    const rows = within(screen.getByRole('region', { name: 'Apuntar' })).getAllByRole('listitem');
-    ['Ana0', 'Bea1', 'Carlos2'].forEach((text, index) =>
-      expect(rows[index]).toHaveTextContent(`${text} / 40 en este juego`),
+    // En la mesa, los juegos y lo que lleva cada uno en este; en la hoja, solo lo que se apunta.
+    const seats = within(screen.getByRole('list', { name: 'Marcador' })).getAllByRole('listitem');
+    ['Ana', 'Bea', 'Carlos'].forEach((name, index) =>
+      expect(seats[index]).toHaveTextContent(new RegExp(`${name}.*${index} / 40`)),
     );
-    expect(screen.queryByRole('list', { name: 'Marcador' })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Apuntar' })).queryByLabelText('Bea: 1'),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Gana el juego' })[0]);
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     // Si otro apunta detrás, deshacer borraría lo suyo: no se ofrece.

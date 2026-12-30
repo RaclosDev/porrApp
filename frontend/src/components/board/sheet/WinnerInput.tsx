@@ -28,15 +28,26 @@ export default function WinnerInput(props: EntryInputProps) {
   const sending = useSendingSides();
   // Las rondas van en fila: con una de camino ya se puede apuntar la de otro.
   const inLine = !editing && !isSingleShot(match.sheet, match.rules);
-  const save = async (winner: number) => {
+  const duel = match.sheet === 'VERSUS' && !match.rules.target;
+  // Sin ganador es un empate: el cero de cada uno es lo que lo deja apuntado.
+  const save = async (winner: number | null) => {
     if (late.doubtful(true) && !(await late.confirm())) return;
-    const values = extras.map((own) => ({ ...own, won: own.sideId === winner }));
-    if (!inLine) return void (await late.track(() => sendEntry(props, values, clear)));
+    const values = extras.map((own) => ({
+      ...own,
+      ...(winner === null ? { points: 0 } : {}),
+      won: own.sideId === winner,
+    }));
+    if (winner === null || !inLine)
+      return void (await late.track(() => sendEntry(props, values, clear)));
     await sending.run(winner, () =>
       late.track(() => draft.send({ number: late.next, values }, clear)),
     );
   };
   const scored = !editing && !isSingleShot(match.sheet, match.rules);
+  const ahead =
+    scored && match.state.leaderSideIds.length < match.sides.length
+      ? match.state.leaderSideIds
+      : [];
   const notice = draft.notice ?? (late.late ? `${takenText(match)}.` : null);
   if (draft.hidden) return null;
   return (
@@ -44,7 +55,7 @@ export default function WinnerInput(props: EntryInputProps) {
       <p className="board-round-title">
         {editing && (!closed || onDone)
           ? correctionTitle(match, editing)
-          : match.sheet === 'WINNER'
+          : match.sheet === 'WINNER' || duel
             ? '¿Quién ha ganado?'
             : `¿Quién gana ${match.sheet === 'VERSUS' ? 'esta partida' : 'esta ronda'}?`}
       </p>
@@ -53,7 +64,7 @@ export default function WinnerInput(props: EntryInputProps) {
           <div key={side.id} className="board-winner-cell">
             <button
               type="button"
-              className={`glass-btn board-winner-btn${scored && match.state.leaderSideIds.includes(side.id) ? ' is-leader' : ''}`}
+              className={`glass-btn board-winner-btn${ahead.includes(side.id) ? ' is-leader' : ''}`}
               aria-label={label(side)}
               disabled={
                 (inLine ? othersBusy(actions) || sending.has(side.id) : actions.busy) || closed
@@ -85,6 +96,19 @@ export default function WinnerInput(props: EntryInputProps) {
           </div>
         ))}
       </div>
+      {duel && (
+        <button
+          type="button"
+          className="glass-btn board-draw-btn"
+          disabled={actions.busy || closed}
+          onClick={(event) => {
+            ignoreDoubleTap(event);
+            void save(null);
+          }}
+        >
+          Empate
+        </button>
+      )}
       <CountersToggle
         match={match}
         open={extrasOpen}
