@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { isFontRequest } from './fonts';
 import { withLeagueKind } from './leagueKind';
 import { DEFAULT_SCORING, leagueScoring } from '../src/test/fixtures';
 import { ORIGIN } from './origin';
@@ -15,7 +14,6 @@ for (const width of [390, 1440]) {
     });
     await page.route('**/*', (route) => {
       const url = new URL(route.request().url());
-      if (isFontRequest(url)) return route.continue();
       if (url.origin !== ORIGIN) return route.abort();
       if (!url.pathname.startsWith('/api/')) return route.continue();
       const responses: Record<string, unknown> = {

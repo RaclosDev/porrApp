@@ -31,8 +31,6 @@ async function signedIn(page: Page, extra: Record<string, unknown> = {}) {
   });
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
-    if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname))
-      return route.continue();
     if (url.origin !== ORIGIN) return route.abort();
     if (!url.pathname.startsWith('/api/')) return route.continue();
     const responses: Record<string, unknown> = {

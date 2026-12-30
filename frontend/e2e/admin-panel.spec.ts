@@ -68,9 +68,6 @@ async function openPanel(page: Page, width: number, section?: string) {
   });
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
-    if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
-      return route.continue();
-    }
     if (url.origin !== ORIGIN) return route.abort();
     if (!url.pathname.startsWith('/api/')) return route.continue();
     if (url.pathname === '/api/admin/announcements') {

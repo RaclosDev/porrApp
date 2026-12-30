@@ -187,8 +187,6 @@ function fakeBoard() {
     await page.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
-      if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname))
-        return route.continue();
       if (url.origin !== ORIGIN) return route.abort();
       if (!url.pathname.startsWith('/api/')) return route.continue();
       const path = url.pathname;
