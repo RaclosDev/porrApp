@@ -5,7 +5,6 @@ import Flag from '../Flag';
 import AnimatedNumber from '../AnimatedNumber';
 
 const timeFormat = new Intl.DateTimeFormat('es-ES', {
-  timeZone: 'Europe/Madrid',
   hour: '2-digit',
   minute: '2-digit',
 });

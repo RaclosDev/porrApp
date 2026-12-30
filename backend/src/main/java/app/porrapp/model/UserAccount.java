@@ -129,6 +129,15 @@ public class UserAccount {
     @Column(name = "android_seen_at")
     private Instant androidSeenAt;
 
+    /** Zona horaria de su dispositivo («America/Mexico_City»), para las horas de sus avisos; null es la de Madrid. */
+    @Column(name = "time_zone", length = 60)
+    private String timeZone;
+
+    @Transient
+    public java.time.ZoneId getZone() {
+        return app.porrapp.util.AppTime.zone(timeZone);
+    }
+
     /** URL no adivinable de la foto de perfil, o null si no tiene. */
     @Transient
     public String getAvatarUrl() {

@@ -76,7 +76,7 @@ public record UserDataExport(
                           java.time.Instant lastActiveAt, boolean hasAvatar, boolean matchRemindersEnabled, boolean memberJoinedAlertsEnabled,
                           boolean matchdayFinishedAlertsEnabled, boolean pokerAlertsEnabled,
                           boolean boardGameAlertsEnabled, Integer androidAppVersion, Instant androidAppSeenAt,
-                          Instant iphoneSeenAt, Instant androidSeenAt) {
+                          Instant iphoneSeenAt, Instant androidSeenAt, String timeZone) {
     }
 
     /** {@code kind} es la clase de liga: POOL (porra), SCOREBOARD (juegos de mesa), POKER o TOURNAMENT. */

@@ -31,6 +31,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -200,7 +201,7 @@ public class LeagueSummaryService {
                         && pick.getId().getRound().equals(dues.get(pick.getId().getLeagueId()).current()))
                 .map(pick -> pick.getId().getLeagueId()).collect(Collectors.toSet());
 
-        Map<Long, LeagueSummaryDTO.NextPoker> nextPoker = nextPoker(leagues, now);
+        Map<Long, LeagueSummaryDTO.NextPoker> nextPoker = nextPoker(email, leagues, now);
         return leagues.stream()
                 .map(league -> {
                     if (!pool(league)) return new LeagueSummaryDTO(league.getId(), null, null, 0, 0, false, false,
@@ -238,11 +239,13 @@ public class LeagueSummaryService {
     }
 
     /** De cada liga de póker, el torneo en juego o el próximo desde hoy. */
-    private Map<Long, LeagueSummaryDTO.NextPoker> nextPoker(List<League> leagues, Instant now) {
+    private Map<Long, LeagueSummaryDTO.NextPoker> nextPoker(String email, List<League> leagues, Instant now) {
         List<Long> ids = leagues.stream().filter(League::isPoker).map(League::getId).toList();
         Map<Long, LeagueSummaryDTO.NextPoker> next = new HashMap<>();
         if (ids.isEmpty()) return next;
-        for (Object[] row : pokerSessionRepository.findUpcoming(ids, AppTime.day(now))) {
+        // El día de cada torneo es el de donde se juega: por la tarde en América, en Madrid ya es mañana.
+        ZoneId zone = userAccountRepository.findByGoogleEmail(email).map(UserAccount::getZone).orElse(AppTime.ZONE);
+        for (Object[] row : pokerSessionRepository.findUpcoming(ids, LocalDate.ofInstant(now, zone))) {
             next.putIfAbsent((Long) row[0],
                     new LeagueSummaryDTO.NextPoker((LocalDate) row[1], (LocalTime) row[2], row[3] != null));
         }

@@ -42,6 +42,10 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long>,
     int recordAndroidAppVersion(@Param("email") String email, @Param("version") int version, @Param("seenAt") Instant seenAt);
 
     @Modifying
+    @Query("update UserAccount u set u.timeZone = :timeZone where u.id = :id")
+    void recordTimeZone(@Param("id") Long id, @Param("timeZone") String timeZone);
+
+    @Modifying
     @Query("update UserAccount u set u.iphoneSeenAt = :seenAt where u.id = :id")
     void recordIphone(@Param("id") Long id, @Param("seenAt") Instant seenAt);
 

@@ -13,7 +13,6 @@ import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.MatchReminderSentRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.service.prediction.DrawnKnockout;
-import app.porrapp.util.AppTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -22,6 +21,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -60,7 +60,7 @@ public class KnockoutDrawNotifier {
     static final Duration NEW_LEAGUE = Duration.ofHours(1);
 
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEEE d 'a las' HH:mm",
-            Locale.forLanguageTag("es-ES")).withZone(AppTime.ZONE);
+            Locale.forLanguageTag("es-ES"));
 
     private final EditionRepository editionRepository;
     private final MatchRepository matchRepository;
@@ -69,7 +69,8 @@ public class KnockoutDrawNotifier {
     private final ReminderDelivery delivery;
 
     /** Una ronda recién sorteada que el usuario aún no ha completado en una liga. */
-    record Pending(Long userId, League league, String round, boolean series, Long firstMatchId, Instant lockAt) {}
+    record Pending(Long userId, League league, String round, boolean series, Long firstMatchId, Instant lockAt,
+                   ZoneId zone) {}
 
     @Scheduled(initialDelay = 180_000, fixedDelay = 600_000)
     @SchedulerLock(name = "knockoutDrawNotices", lockAtMostFor = "PT10M", lockAtLeastFor = "PT1M")
@@ -142,7 +143,7 @@ public class KnockoutDrawNotifier {
                         }
                         if (complete(picks.get(user.getId()), round.index(), round.ties())) continue;
                         pending.add(new Pending(user.getId(), league, round.key(), series, round.firstMatchId(),
-                                round.lockAt()));
+                                round.lockAt(), user.getZone()));
                     }
                 }
             } catch (RuntimeException e) {
@@ -205,7 +206,7 @@ public class KnockoutDrawNotifier {
         String title = round + (!first.series() && "final".equals(first.round())
                 ? ": ya están los finalistas" : ": ya están los cruces");
         String where = leagues == 1 ? first.league().getName() : "En " + leagues + " ligas";
-        String body = where + " · elige quién pasa antes del " + WHEN.format(first.lockAt());
+        String body = where + " · elige quién pasa antes del " + WHEN.format(first.lockAt().atZone(first.zone()));
         return new PushMessage(title, body, "/prediction?group=" + first.league().getId(), "knockout-draw");
     }
 }

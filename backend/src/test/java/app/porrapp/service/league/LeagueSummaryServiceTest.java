@@ -77,6 +77,23 @@ class LeagueSummaryServiceTest {
                 new LeagueSummaryDTO.NextPoker(day, nine, false), null);
     }
 
+    @Test
+    @DisplayName("El torneo de póker de hoy se busca con el día de quien mira, no con el de Madrid")
+    void theDayOfThePokerTournamentIsTheOneOfTheViewer() {
+        String far = "Pacific/Pago_Pago";
+        when(leagueService.getUserLeagues(EMAIL)).thenReturn(List.of(League.builder().id(1L).kind(League.KIND_POKER).build()));
+        when(userAccountRepository.findByGoogleEmail(EMAIL)).thenReturn(java.util.Optional.of(
+                app.porrapp.model.UserAccount.builder().id(1L).timeZone(far).build()));
+        java.time.ZoneId zone = java.time.ZoneId.of(far);
+        java.time.LocalDate before = java.time.LocalDate.now(zone);
+
+        service.summaries(EMAIL);
+
+        var day = org.mockito.ArgumentCaptor.forClass(java.time.LocalDate.class);
+        org.mockito.Mockito.verify(pokerSessionRepository).findUpcoming(eq(List.of(1L)), day.capture());
+        assertThat(day.getValue()).isBetween(before, java.time.LocalDate.now(zone));
+    }
+
     private static ParticipantScoreDTO row(long predictionId, int total) {
         return ParticipantScoreDTO.builder().id(predictionId).total(total).build();
     }

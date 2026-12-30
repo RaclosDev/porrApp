@@ -10,6 +10,7 @@ import app.porrapp.repository.RefreshTokenFamilyRepository;
 import app.porrapp.repository.RefreshTokenRepository;
 import app.porrapp.repository.SessionHandoffRepository;
 import app.porrapp.repository.UserAccountRepository;
+import app.porrapp.util.AppTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -160,6 +161,13 @@ public class SessionService {
                 userAccountRepository.recordIphone(user.getId(), now);
             }
         }
+    }
+
+    /** Guarda la zona horaria del dispositivo si ha cambiado. Una que no se conoce no cambia nada. */
+    @Transactional
+    public void recordTimeZone(UserAccount user, String timeZone) {
+        if (!AppTime.isZone(timeZone) || AppTime.zone(timeZone).equals(user.getZone())) return;
+        userAccountRepository.recordTimeZone(user.getId(), timeZone);
     }
 
     /**

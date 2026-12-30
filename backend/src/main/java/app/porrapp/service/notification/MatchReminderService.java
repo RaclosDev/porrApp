@@ -28,7 +28,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.format.DateTimeFormatter;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -52,7 +52,6 @@ import java.util.stream.Collectors;
 public class MatchReminderService {
 
     static final Duration LEAD = Duration.ofHours(1);
-    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm").withZone(AppTime.ZONE);
 
     private final EditionRepository editionRepository;
     private final MatchRepository matchRepository;
@@ -67,10 +66,14 @@ public class MatchReminderService {
     private final MatchSelectionService matchSelectionService;
     private final ReminderEmailChannel emails;
 
-    /** Un partido que el usuario aún no ha predicho en una liga y que cierra pronto. */
-    record Pending(Long userId, League league, Match match, Instant lockAt, boolean grandPrix) {
+    /**
+     * Un partido que el usuario aún no ha predicho en una liga y que cierra pronto.
+     *
+     * @param zone la del usuario, para decirle la hora
+     */
+    record Pending(Long userId, League league, Match match, Instant lockAt, boolean grandPrix, ZoneId zone) {
         Pending(Long userId, League league, Match match, Instant lockAt) {
-            this(userId, league, match, lockAt, false);
+            this(userId, league, match, lockAt, false, AppTime.ZONE);
         }
     }
 
@@ -208,7 +211,7 @@ public class MatchReminderService {
                         if (predicted.contains(user.getId() + ":" + match.getId())) continue;
                         if (alreadySent.contains(new MatchReminderSent.Key(user.getId(), match.getId()))) continue;
                         pending.add(new Pending(user.getId(), league, match, locks.get(match.getId()),
-                                PoolFormat.isRaceBased(edition.getPoolFormat())));
+                                PoolFormat.isRaceBased(edition.getPoolFormat()), user.getZone()));
                     }
                 }
             } catch (RuntimeException e) {
@@ -234,6 +237,7 @@ public class MatchReminderService {
             matches.add(p.match().getId());
         }
         League first = pending.stream().min(Comparator.comparing(Pending::lockAt)).orElseThrow().league();
+        String hour = AppTime.hour(firstLock, pending.get(0).zone());
         String title;
         String body;
         if (pending.size() == 1) {
@@ -241,12 +245,11 @@ public class MatchReminderService {
             title = pending.get(0).grandPrix() && match.getRound() != null
                     ? "Te falta predecir el " + match.getRound()
                     : "Te falta predecir " + teamName(match.getHomeTeam()) + " – " + teamName(match.getAwayTeam());
-            body = first.getName() + " · cierra a las " + HOUR.format(firstLock);
+            body = first.getName() + " · cierra a las " + hour;
         } else {
             title = "Te faltan " + pending.size() + " predicciones";
             String where = leagues.size() == 1 ? first.getName() : "En " + leagues.size() + " ligas";
-            body = where + " · " + (matches.size() == 1 ? "cierra" : "la primera cierra") + " a las "
-                    + HOUR.format(firstLock);
+            body = where + " · " + (matches.size() == 1 ? "cierra" : "la primera cierra") + " a las " + hour;
         }
         return new PushMessage(title, body, "/jornadas?group=" + first.getId(), "prediction-reminder");
     }
