@@ -313,7 +313,7 @@ export const MARKS: [RegExp, keyof typeof COLORS, Stroke[]][] = [
     ],
   ],
   [
-    /flip 7/,
+    /flip ?7|7 ?flip/,
     'orange',
     [
       [C, q(13, 7, 22, 34, 4)],
