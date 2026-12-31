@@ -64,6 +64,16 @@ const catalog = [
     minPlayers: 3,
     maxPlayers: 4,
   },
+  {
+    key: 'flip-7',
+    name: 'Flip 7',
+    category: 'Familiares y fiesta',
+    aliases: ['flip seven'],
+    sheet: 'ROUND_POINTS',
+    rules: { target: 200, atTarget: 'ALONE' },
+    minPlayers: 3,
+    maxPlayers: 18,
+  },
 ];
 
 const standings: BoardStandings = {
@@ -487,6 +497,17 @@ describe('Nueva partida', () => {
       rules: { target: 10, atTarget: 'OUT', leaguePoints: [5, 2, 1] },
     });
   });
+
+  it.each(['7flip', '7 flip', 'flip7', 'filp 7', 'flap'])(
+    '«%s» encuentra Flip 7',
+    async (typed) => {
+      show('/partida?nueva=1');
+      fireEvent.click(await screen.findByRole('button', { name: /Otro juego/ }));
+      fireEvent.change(await screen.findByLabelText('Buscar juego'), { target: { value: typed } });
+      expect(await screen.findByRole('button', { name: /^Flip 7/ })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Catán/ })).not.toBeInTheDocument();
+    },
+  );
 
   it('sin resultados ofrece crearlo y se puede cancelar', async () => {
     show('/partida?nueva=1');

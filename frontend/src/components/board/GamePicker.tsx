@@ -3,6 +3,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchCatalog, type BoardTemplate, type GameDraft } from '../../services/endpoints/board';
 import { queryKeys } from '../../services/queryKeys';
+import { normalize, score, searchGames } from './gameSearch';
 import GameArt from './GameArt';
 import GameEditor from './GameEditor';
 import { chooseWithArrows, focusOnMount } from './radioKeys';
@@ -34,29 +35,10 @@ const POPULAR = [
   'carcassonne',
   'ajedrez',
   'exploding-kittens',
+  'flip-7',
   'aventureros-al-tren',
 ];
 const POPULAR_NAME = 'Populares';
-
-const normalize = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-
-/** Puntuación de una plantilla para lo buscado: nombre exacto, empieza por, contiene; los alias cuentan algo menos. */
-function score(template: BoardTemplate, wanted: string): number {
-  const one = (text: string) => {
-    const value = normalize(text);
-    if (value === wanted) return 4;
-    if (value.startsWith(wanted)) return 3;
-    if (value.includes(` ${wanted}`)) return 2;
-    return value.includes(wanted) ? 1 : 0;
-  };
-  return Math.max(one(template.name), ...template.aliases.map((alias) => one(alias) - 1));
-}
 
 /**
  * Elegir un juego para la liga: buscar en el catálogo (por nombre o alias, sin acentos), mirar por
@@ -77,22 +59,18 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
   const results = useMemo(() => {
     const all = (catalog.data ?? []).filter((template) => !takenSet.has(normalize(template.name)));
     if (!wanted) return null;
-    return all
-      .map((template) => ({ template, score: score(template, wanted) }))
-      .filter((item) => item.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 20)
-      .map((item) => item.template);
+    return searchGames(all, wanted);
   }, [catalog.data, takenSet, wanted]);
   // Lo buscado que la liga ya tiene, por su nombre o por un alias del catálogo.
   const owned = useMemo(() => {
     if (!wanted) return undefined;
     const byName = taken.find((name) => normalize(name) === wanted);
-    const found = (catalog.data ?? []).find(
-      (template) => takenSet.has(normalize(template.name)) && score(template, wanted) >= 2,
-    );
-    return byName ?? found?.name;
-  }, [catalog.data, taken, takenSet, wanted]);
+    const mine = (catalog.data ?? []).filter((template) => takenSet.has(normalize(template.name)));
+    const found = mine.find((template) => score(template, wanted) >= 2);
+    if (byName || found) return byName ?? found?.name;
+    // Con una errata solo se dice si no hay otro juego que se llame así.
+    return results?.length ? undefined : searchGames(mine, wanted)[0]?.name;
+  }, [catalog.data, results, taken, takenSet, wanted]);
   const categories = useMemo(() => {
     const free = (catalog.data ?? []).filter((item) => !takenSet.has(normalize(item.name)));
     const groups = new Map<string, BoardTemplate[]>([
