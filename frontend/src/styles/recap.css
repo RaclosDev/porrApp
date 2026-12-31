@@ -60,6 +60,15 @@
   justify-content: space-between;
   min-height: 48px;
 }
+.recap-league {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-right: 12px;
+  border: 2px solid var(--recap-accent);
+  border-radius: 50%;
+  object-fit: cover;
+}
 .recap-label {
   margin-right: auto;
   padding-block: 10px;
@@ -168,6 +177,58 @@
   border-radius: 4px;
   object-fit: cover;
 }
+.recap-pics {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.recap-crest {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+/* La foto del jugador llega hasta el pecho: ampliada, en el círculo queda la cara. */
+.recap-player {
+  flex: none;
+  width: 104px;
+  height: 104px;
+  border: 4px solid var(--recap-accent);
+  border-radius: 50%;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.recap-player img {
+  width: 170%;
+  max-width: none;
+  margin-left: -35%;
+}
+.recap-rows .recap-player {
+  width: 38px;
+  height: 38px;
+  border-width: 2px;
+}
+.recap-pics .recap-flag {
+  width: 84px;
+  height: 58px;
+  border-radius: 6px;
+}
+.recap-pics .recap-flag:nth-last-child(n + 3),
+.recap-pics .recap-flag:nth-last-child(n + 3) ~ .recap-flag {
+  width: 62px;
+  height: 43px;
+}
+.recap-pics .recap-flag:nth-last-child(n + 5),
+.recap-pics .recap-flag:nth-last-child(n + 5) ~ .recap-flag {
+  width: 52px;
+  height: 36px;
+  border-radius: 4px;
+}
+.recap-pics .recap-crest {
+  width: 92px;
+  height: 92px;
+}
 .has-flags .recap-flag {
   width: 76px;
   height: 52px;
@@ -192,6 +253,9 @@
   opacity: 0.72;
 }
 .recap-aside-big {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   font-size: 3.25rem;
 }
 .recap-faces {
@@ -224,6 +288,20 @@
 .recap-faces.is-pair .recap-face + .recap-face {
   margin-left: -22px;
 }
+.recap-aside .recap-crest {
+  width: 52px;
+  height: 52px;
+}
+.recap-faces.is-pair .recap-face:nth-last-child(n + 3),
+.recap-faces.is-pair .recap-face:nth-last-child(n + 3) ~ .recap-face {
+  width: 104px;
+  font-size: 2.5rem;
+}
+.recap-rows .recap-face {
+  width: 34px;
+  border-width: 2px;
+  font-size: 0.875rem;
+}
 .recap-rows {
   margin: 22px 0 0;
 }
@@ -247,11 +325,13 @@
 }
 .recap-rows dd {
   margin: 0;
+  white-space: nowrap;
   font-size: 1.5rem;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 .recap-rows dd.is-long {
+  white-space: normal;
   font-family: inherit;
   font-size: 1.0625rem;
   font-weight: 700;
@@ -339,6 +419,18 @@
   }
   .recap-rows {
     margin-top: 14px;
+  }
+  .recap-rows .recap-face {
+    width: 30px;
+    font-size: 0.75rem;
+  }
+  .recap-pics {
+    margin-bottom: 8px;
+  }
+  .recap-pics .recap-crest,
+  .recap-pics .recap-player {
+    width: 72px;
+    height: 72px;
   }
   .recap-rows > div {
     min-height: 44px;

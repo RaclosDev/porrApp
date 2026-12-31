@@ -42,9 +42,18 @@ beforeEach(() => {
     userId: 7,
     name: 'Marta',
     people: { 7: { name: 'Marta', avatarUrl: null } },
+    leagues: { 3: '/api/groups/3/image/clave' },
     cards: [
       { tone: 'paper', faces: [7], title: 'Tu 2026, Marta' },
-      { tone: 'blue', label: 'Liga de prueba', big: '7 de 7', title: 'con el Málaga' },
+      {
+        tone: 'blue',
+        label: 'Liga de prueba',
+        league: 3,
+        pics: ['https://a.espncdn.com/i/teamlogos/soccer/500/99.png'],
+        big: '7 de 7',
+        title: 'con el Málaga',
+        rows: [{ label: 'España', value: '1.º', icon: '/flags/es.svg', face: 7 }],
+      },
       {
         tone: 'ink',
         title: 'El que va a más',
@@ -54,6 +63,25 @@ beforeEach(() => {
       },
     ],
   });
+});
+
+it('enseña la foto de la liga y los escudos, y sigue igual si uno no carga', async () => {
+  const { container } = show(page);
+  await screen.findByRole('heading', { name: 'Tu 2026, Marta' });
+  expect(container.querySelector('.recap-league')).toBeNull();
+  next();
+  expect(container.querySelector('.recap-league')).toHaveAttribute(
+    'src',
+    '/api/groups/3/image/clave',
+  );
+  expect(container.querySelector('.recap-rows .recap-flag')).toHaveAttribute(
+    'src',
+    '/flags/es.svg',
+  );
+  expect(container.querySelector('.recap-rows .recap-face')).toHaveTextContent('Ma');
+  fireEvent.error(container.querySelector('.recap-crest')!);
+  expect(container.querySelector('.recap-crest')).toBeNull();
+  expect(screen.getByRole('heading', { name: 'con el Málaga' })).toBeInTheDocument();
 });
 
 it('pasa las tarjetas y apunta abrir, terminar y compartir una sola vez', async () => {
