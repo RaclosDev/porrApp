@@ -127,7 +127,7 @@ public final class BoardDTO {
     /** @param canDelete si quien mira puede quitarla: la programó o administra la liga */
     public record NightView(Long id, LocalDate playedOn, String title, boolean scheduled, String format,
                             Long formatGameId, List<Attendance> attendance, List<MatchSummary> matches,
-                            boolean canDelete) {
+                            boolean canDelete, boolean closed, boolean asked) {
     }
 
     public record Attendance(Long playerId, String answer) {

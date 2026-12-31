@@ -50,6 +50,7 @@ public class BoardTournamentService {
     private final BoardAccess access;
     private final BoardViews views;
     private final BoardMatchService matchService;
+    private final BoardNights boardNights;
     private final BoardGameRepository games;
     private final BoardNightRepository nights;
     private final BoardNightPlayerRepository nightPlayers;
@@ -73,7 +74,7 @@ public class BoardTournamentService {
             throw BusinessException.badRequest("Un torneo necesita entre " + MIN_PLAYERS + " y " + MAX_PLAYERS + " jugadores");
         }
         if (!views.players(leagueId).keySet().containsAll(players)) throw BusinessException.badRequest("Jugador no válido");
-        BoardNight night = locked(matchService.tonight(leagueId, userId));
+        BoardNight night = locked(boardNights.tonight(leagueId, userId));
         if (night.getFormat() != null) throw BusinessException.conflict("Hoy ya hay un torneo: solo cabe uno al día");
         night.setFormat(format);
         night.setFormatGameId(game.getId());

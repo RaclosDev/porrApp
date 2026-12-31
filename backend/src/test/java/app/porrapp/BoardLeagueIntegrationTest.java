@@ -48,6 +48,7 @@ class BoardLeagueIntegrationTest {
     @Autowired JwtUtil jwt;
     @Autowired app.porrapp.repository.BoardNightRepository nights;
     @Autowired app.porrapp.repository.BoardMatchRepository matches;
+    @Autowired app.porrapp.service.board.BoardNights boardNights;
     @LocalServerPort int port;
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http = HttpClient.newHttpClient();
@@ -842,11 +843,147 @@ class BoardLeagueIntegrationTest {
         JsonNode match = ok(send("POST", base + "/matches", owner, Map.of("gameId", chess, "sides", sides)), 201);
         var night = nights.findById(match.get("nightId").asLong()).orElseThrow();
         night.setPlayedOn(night.getPlayedOn().minusDays(1));
+        night.setClosedAt(java.time.Instant.now());
         nights.save(night);
 
         assertThat(atOnce(4, () -> send("GET", base, owner, null).statusCode())).containsOnly(200);
 
         assertThat(matches.existsById(match.get("id").asLong())).isFalse();
+    }
+
+    /** Una noche de ajedrez con una partida apuntada y otra sin apuntar nada. */
+    private record ChessNight(String base, long id, long scored, long empty, Map<String, Object> newMatch) {
+    }
+
+    private ChessNight chessNight(UserAccount owner) throws Exception {
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Noche larga", "players", List.of("Bruno"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        // A puntos por rondas, para que apuntar no termine la partida.
+        long game = ok(send("POST", base + "/games", owner, Map.of("name", "Cartas", "sheet", "ROUND_POINTS")), 201)
+                .get("id").asLong();
+        List<List<Long>> sides = List.of(List.of(league.get("players").get(0).get("id").asLong()),
+                List.of(league.get("players").get(1).get("id").asLong()));
+        Map<String, Object> newMatch = Map.of("gameId", game, "sides", sides);
+        JsonNode scored = ok(send("POST", base + "/matches", owner, newMatch), 201);
+        ok(send("POST", base + "/matches/" + scored.get("id").asLong() + "/entries", owner, Map.of("values", List.of(
+                Map.of("sideId", scored.get("sides").get(0).get("id").asLong(), "points", 9),
+                Map.of("sideId", scored.get("sides").get(1).get("id").asLong(), "points", 4)))), 201);
+        long empty = ok(send("POST", base + "/matches", owner, newMatch), 201).get("id").asLong();
+        return new ChessNight(base, scored.get("nightId").asLong(), scored.get("id").asLong(), empty, newMatch);
+    }
+
+    @Test
+    void endingTheNightLeavesTheTournamentForAnotherDay() throws Exception {
+        UserAccount owner = user("Torneo a medias");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "A medias", "players", List.of("Bruno", "Cris"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+        List<Long> players = new ArrayList<>();
+        league.get("players").forEach(player -> players.add(player.get("id").asLong()));
+        JsonNode cup = ok(send("POST", base + "/tournaments", owner, Map.of("format", "LEAGUE", "gameId", chess,
+                "playerIds", players)), 201);
+        long nightId = cup.get("nightId").asLong();
+
+        JsonNode closed = ok(send("POST", base + "/nights/" + nightId + "/close", owner, null), 200);
+        assertThat(closed.get("playing")).hasSize(1);
+        assertThat(closed.get("openTournaments")).hasSize(1);
+        assertThat(closed.get("openTournaments").get(0).get("nightId").asLong()).isEqualTo(nightId);
+        playRound(base, owner, nightId, true);
+        assertThat(ok(send("GET", base, owner, null), 200).get("tonight").get("closed").asBoolean()).isTrue();
+    }
+
+    /** Como si la noche hubiera empezado ayer y nadie apuntara desde hace esas horas. */
+    private void idleSinceYesterday(long nightId, int hours) {
+        var night = nights.findById(nightId).orElseThrow();
+        night.setPlayedOn(night.getPlayedOn().minusDays(1));
+        night.setActiveAt(java.time.Instant.now().minus(java.time.Duration.ofHours(hours)));
+        nights.save(night);
+    }
+
+    @Test
+    void theNightGoesOnAfterDawnUntilSomeoneEndsIt() throws Exception {
+        UserAccount owner = user("Trasnocha");
+        UserAccount outsider = user("De fuera");
+        ChessNight chess = chessNight(owner);
+        idleSinceYesterday(chess.id(), 5);
+
+        JsonNode dawn = ok(send("GET", chess.base(), owner, null), 200);
+        assertThat(dawn.get("tonight").get("id").asLong()).isEqualTo(chess.id());
+        assertThat(dawn.get("tonight").get("closed").asBoolean()).isFalse();
+        assertThat(dawn.get("playing")).hasSize(2);
+        assertThat(ok(send("POST", chess.base() + "/matches", owner, chess.newMatch()), 201).get("nightId").asLong())
+                .isEqualTo(chess.id());
+
+        String close = chess.base() + "/nights/" + chess.id() + "/close";
+        assertThat(send("POST", close, outsider, null).statusCode()).isEqualTo(404);
+        JsonNode closed = ok(send("POST", close, owner, null), 200);
+        assertThat(closed.get("playing")).isEmpty();
+        assertThat(closed.get("tonight").isNull()).isTrue();
+        assertThat(matches.findById(chess.scored()).orElseThrow().isPlaying()).isFalse();
+        assertThat(matches.existsById(chess.empty())).isFalse();
+        ok(send("POST", close, owner, null), 200);
+
+        // La siguiente partida ya es de otra noche.
+        assertThat(ok(send("POST", chess.base() + "/matches", owner, chess.newMatch()), 201).get("nightId").asLong())
+                .isNotEqualTo(chess.id());
+    }
+
+    @Test
+    void anotherMatchTheSameDayReopensTheNight() throws Exception {
+        UserAccount owner = user("Una más");
+        ChessNight chess = chessNight(owner);
+        JsonNode closed = ok(send("POST", chess.base() + "/nights/" + chess.id() + "/close", owner, null), 200);
+        assertThat(closed.get("tonight").get("closed").asBoolean()).isTrue();
+        assertThat(closed.get("tonight").get("matches")).hasSize(1);
+
+        // Corregir una partida no la vuelve a abrir; empezar otra, sí.
+        ok(send("POST", chess.base() + "/matches/" + chess.scored() + "/reopen", owner, null), 200);
+        assertThat(ok(send("GET", chess.base(), owner, null), 200).get("tonight").get("closed").asBoolean()).isTrue();
+        assertThat(ok(send("POST", chess.base() + "/matches", owner, chess.newMatch()), 201).get("nightId").asLong())
+                .isEqualTo(chess.id());
+        assertThat(ok(send("GET", chess.base(), owner, null), 200).get("tonight").get("closed").asBoolean()).isFalse();
+    }
+
+    @Test
+    void afterSixIdleHoursItAsksOnceAndANewMatchOpensAnotherNight() throws Exception {
+        UserAccount owner = user("Se durmió");
+        ChessNight chess = chessNight(owner);
+        java.time.Instant now = java.time.Instant.now();
+        assertThat(nights.findIdleToAsk(now.minusSeconds(12 * 3600), now.minusSeconds(6 * 3600))).doesNotContain(chess.id());
+        idleSinceYesterday(chess.id(), 7);
+        assertThat(nights.findIdleToAsk(now.minusSeconds(12 * 3600), now.minusSeconds(6 * 3600))).contains(chess.id());
+        assertThat(nights.findUserIdsWhoPlayed(chess.id())).containsExactly(owner.getId());
+
+        boardNights.ask(chess.id());
+        assertThat(ok(send("GET", chess.base(), owner, null), 200).get("tonight").get("asked").asBoolean()).isTrue();
+        assertThat(nights.findIdleToAsk(now.minusSeconds(12 * 3600), now.minusSeconds(6 * 3600))).doesNotContain(chess.id());
+
+        JsonNode goOn = ok(send("POST", chess.base() + "/nights/" + chess.id() + "/continue", owner, null), 200);
+        assertThat(goOn.get("tonight").get("asked").asBoolean()).isFalse();
+        assertThat(nights.findById(chess.id()).orElseThrow().getActiveAt()).isAfter(now.minusSeconds(60));
+
+        var night = nights.findById(chess.id()).orElseThrow();
+        night.setActiveAt(now.minusSeconds(7 * 3600));
+        nights.save(night);
+        assertThat(ok(send("POST", chess.base() + "/matches", owner, chess.newMatch()), 201).get("nightId").asLong())
+                .isNotEqualTo(chess.id());
+        assertThat(nights.findById(chess.id()).orElseThrow().getClosedAt()).isNotNull();
+        assertThat(matches.findById(chess.scored()).orElseThrow().isPlaying()).isFalse();
+    }
+
+    @Test
+    void anIdleNightNobodyAnswersEndsByItself() throws Exception {
+        UserAccount owner = user("No contesta");
+        ChessNight chess = chessNight(owner);
+        boardNights.closeIdle(chess.id());
+        assertThat(nights.findById(chess.id()).orElseThrow().getClosedAt()).isNull();
+
+        idleSinceYesterday(chess.id(), 13);
+        assertThat(nights.findIdleToClose(java.time.Instant.now().minusSeconds(12 * 3600))).contains(chess.id());
+        boardNights.closeIdle(chess.id());
+        assertThat(nights.findById(chess.id()).orElseThrow().getClosedAt()).isNotNull();
+        assertThat(matches.findById(chess.scored()).orElseThrow().isPlaying()).isFalse();
+        assertThat(ok(send("GET", chess.base(), owner, null), 200).get("tonight").isNull()).isTrue();
     }
 
     @Test
@@ -861,6 +998,7 @@ class BoardLeagueIntegrationTest {
                 "playerIds", players)), 201).get("nightId").asLong();
         var night = nights.findById(nightId).orElseThrow();
         night.setPlayedOn(night.getPlayedOn().minusDays(1));
+        night.setClosedAt(java.time.Instant.now());
         nights.save(night);
 
         ok(send("GET", base, owner, null), 200);
@@ -894,6 +1032,7 @@ class BoardLeagueIntegrationTest {
         // Abandonado más de una semana, se cierra solo como las demás partidas.
         night = nights.findById(nightId).orElseThrow();
         night.setPlayedOn(night.getPlayedOn().minusDays(8));
+        night.setClosedAt(java.time.Instant.now());
         nights.save(night);
         ok(send("GET", base, owner, null), 200);
         assertThat(matches.findByNightIdOrderByIdAsc(nightId)).isEmpty();
@@ -921,6 +1060,7 @@ class BoardLeagueIntegrationTest {
         playRound(base, owner, nightId, false);
         var night = nights.findById(nightId).orElseThrow();
         night.setPlayedOn(night.getPlayedOn().minusDays(1));
+        night.setClosedAt(java.time.Instant.now());
         nights.save(night);
 
         String match = base + "/matches/" + ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200)
@@ -1031,6 +1171,7 @@ class BoardLeagueIntegrationTest {
     private void moveNight(long nightId, int daysBack) {
         var night = nights.findById(nightId).orElseThrow();
         night.setPlayedOn(night.getPlayedOn().minusDays(daysBack));
+        night.setClosedAt(java.time.Instant.now());
         nights.save(night);
     }
 
@@ -1057,6 +1198,7 @@ class BoardLeagueIntegrationTest {
         }
         var night = nights.findById(nightId).orElseThrow();
         night.setPlayedOn(night.getPlayedOn().minusDays(9));
+        night.setClosedAt(java.time.Instant.now());
         nights.save(night);
 
         for (long id : ids) {

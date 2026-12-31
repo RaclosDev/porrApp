@@ -77,6 +77,15 @@ class BoardGameAlertsNotifierTest {
     }
 
     @Test
+    void anIdleNightAsksOnlyWhoPlayedAndIsStillInTheLeague() {
+        assertThat(notifier.notifyNightIdle(new BoardNightIdleEvent(5L, java.util.Set.of(1L, 4L, 99L)))).isEqualTo(2);
+        verify(sender, never()).send(eq("https://push.test/l"), anyString(), anyString(), anyString(), anyInt(), anyLong());
+
+        ana.setBoardGameAlertsEnabled(false);
+        assertThat(notifier.notifyNightIdle(new BoardNightIdleEvent(5L, java.util.Set.of(1L)))).isZero();
+    }
+
+    @Test
     void whoTurnedOffBoardGameAlertsIsNotNotified() {
         ana.setBoardGameAlertsEnabled(false);
 

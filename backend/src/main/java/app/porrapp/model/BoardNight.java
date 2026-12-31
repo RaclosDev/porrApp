@@ -2,6 +2,7 @@ package app.porrapp.model;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -9,6 +10,8 @@ import java.time.LocalDate;
 /** Una quedada: el día en que la liga juega. Se crea sola con la primera partida o antes, programada. */
 @Entity
 @Table(name = "board_nights")
+// Solo lo cambiado: apuntar toca la noche a la vez que otro la programa o monta un torneo.
+@DynamicUpdate
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class BoardNight {
 
@@ -46,4 +49,16 @@ public class BoardNight {
     @Builder.Default
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
+
+    /** La última vez que se empezó una partida o se apuntó algo; nada si aún no se ha jugado. */
+    @Column(name = "active_at")
+    private Instant activeAt;
+
+    /** Cuándo se preguntó si seguían jugando, si nadie ha apuntado desde entonces. */
+    @Column(name = "asked_at")
+    private Instant askedAt;
+
+    /** Cuándo se terminó la noche; nada mientras sigue abierta. */
+    @Column(name = "closed_at")
+    private Instant closedAt;
 }

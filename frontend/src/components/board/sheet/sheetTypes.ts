@@ -56,6 +56,8 @@ export interface SheetActions {
   /** Envía lo anotado, si hay algo; resuelve true cuando la partida ya lo tiene. */
   saveFields: () => Promise<boolean> | void;
   regroup?: () => void;
+  /** Terminar la noche en la que se ha jugado, si sigue abierta. */
+  endNight?: () => void;
 }
 
 /** Lo que añade la hoja para apuntar rondas en fila (`useUnsentRounds`). */

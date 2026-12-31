@@ -27,6 +27,7 @@ import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.ScoreTrackerPlayerRepository;
 import app.porrapp.service.league.LeagueFactory;
 import app.porrapp.service.league.LeagueMembershipService;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
@@ -71,7 +72,7 @@ public class BoardLeagueService {
     private final BoardAccess access;
     private final BoardCatalog catalog;
     private final BoardViews views;
-    private final BoardResults results;
+    private final BoardNights boardNights;
     private final BoardStatsService stats;
     private final BoardTournamentService tournaments;
     private final LeagueRepository leagues;
@@ -87,6 +88,7 @@ public class BoardLeagueService {
     private final BoardEntryRepository entries;
     private final BoardSidePlayerRepository sidePlayers;
     private final BoardMatchSideRepository sides;
+    private final EntityManager entityManager;
 
     // ---- Ligas ----
 
@@ -181,7 +183,7 @@ public class BoardLeagueService {
     }
 
     /**
-     * Las quedadas se cierran solas: una partida que sigue en curso de un día anterior se termina con lo
+     * Lo que quedó de noches ya cerradas: una partida que sigue en curso de una anterior se termina con lo
      * apuntado y, si no tiene nada apuntado, se quita. Un torneo puede seguir otro día: el suyo no se toca hasta
      * pasada una semana, porque sin un cruce los dos rivales pasarían de ronda. Una reabierta tiene unas horas para
      * corregirse.
@@ -189,22 +191,10 @@ public class BoardLeagueService {
      * @return si ha cambiado algo
      */
     boolean sweep(League league) {
-        List<BoardMatch> stale = matches.findStaleWithLock(league.getId(), access.today(),
-                access.today().minusDays(TOURNAMENT_DAYS), access.now().minus(REOPENED_MARGIN));
-        if (stale.isEmpty()) return false;
-        Map<Long, BoardViews.MatchData> data = views.loadAll(stale);
-        for (BoardMatch match : stale) {
-            BoardViews.MatchData one = data.get(match.getId());
-            if (one.entries().isEmpty()) matches.delete(match);
-            else results.finish(one, Map.of(), lastEntryAt(one));
-        }
-        matches.flush();
-        return true;
-    }
-
-    private static Instant lastEntryAt(BoardViews.MatchData data) {
-        return data.entries().stream().map(entry -> entry.getUpdatedAt()).max(Comparator.naturalOrder())
-                .orElse(data.match().getStartedAt());
+        LocalDate day = boardNights.day(league.getId());
+        List<BoardMatch> stale = matches.findStaleWithLock(league.getId(), day, day.minusDays(TOURNAMENT_DAYS), access.now().minus(REOPENED_MARGIN));
+        boardNights.finish(stale);
+        return !stale.isEmpty();
     }
 
     BoardDTO.League overview(League league, Long userId) {
@@ -237,7 +227,7 @@ public class BoardLeagueService {
                 .sorted(Comparator.comparing((BoardDTO.Game game) -> game.lastPlayedAt() == null ? Instant.EPOCH
                         : game.lastPlayedAt()).reversed().thenComparing(BoardDTO.Game::name))
                 .toList();
-        LocalDate today = access.today();
+        LocalDate today = boardNights.day(leagueId);
         BoardNight tonight = nights.findByLeagueIdAndPlayedOn(leagueId, today).orElse(null);
         List<BoardNight> upcoming = nights.findByLeagueIdAndPlayedOnGreaterThanOrderByPlayedOnAsc(leagueId, today);
         List<BoardMatch> playing = all.stream().filter(BoardMatch::isPlaying).toList();
@@ -263,8 +253,8 @@ public class BoardLeagueService {
                 .map(night -> nightView(night, attendance, List.of(), league, userId)).toList();
         return new BoardDTO.League(leagueId, league.getName(), league.getJoinCode(), league.isAdmin(userId), me,
                 playerViews, gameViews, playingViews, tonightView, upcomingViews, stats.leader(league),
-                BoardStatsService.season(today), tournaments.open(leagueId).stream()
-                .filter(night -> night.getPlayedOn().isBefore(today))
+                BoardStatsService.season(access.today()), tournaments.open(leagueId).stream()
+                .filter(night -> night.getPlayedOn().isBefore(today) || night.getClosedAt() != null)
                 .map(night -> new BoardDTO.OpenTournament(night.getId(), night.getPlayedOn(),
                         BoardStatsService.gameName(gameById, night.getFormatGameId()))).toList(),
                 canSayWho(league, userId, me == null ? null : roster.get(me), matchesByPlayer));
@@ -280,7 +270,8 @@ public class BoardLeagueService {
                                                 List<BoardDTO.MatchSummary> nightMatches, League league, Long userId) {
         return new BoardDTO.NightView(night.getId(), night.getPlayedOn(), night.getTitle(), night.isScheduled(),
                 night.getFormat(), night.getFormatGameId(), attendance.getOrDefault(night.getId(), List.of()),
-                nightMatches, mayDelete(league, night, userId));
+                nightMatches, mayDelete(league, night, userId),
+                night.getClosedAt() != null, night.getClosedAt() == null && night.getAskedAt() != null);
     }
 
     // ---- Jugadores ----
@@ -644,8 +635,7 @@ public class BoardLeagueService {
     public BoardDTO.League answerNight(String email, Long leagueId, Long nightId, BoardDTO.AnswerRequest request) {
         Long userId = access.userId(email);
         League league = access.visible(userId, leagueId);
-        BoardNight night = nights.findById(nightId).filter(found -> found.getLeagueId().equals(leagueId))
-                .orElseThrow(() -> BusinessException.notFound("Quedada no encontrada"));
+        BoardNight night = nightOf(leagueId, nightId);
         ScoreTrackerPlayer player = playerOf(leagueId, request.playerId());
         if (!league.isAdmin(userId) && !userId.equals(player.getUserId()) && player.getUserId() != null) {
             throw BusinessException.forbidden("Solo puedes contestar por ti o por quien no tiene cuenta");
@@ -663,14 +653,41 @@ public class BoardLeagueService {
     public BoardDTO.League deleteNight(String email, Long leagueId, Long nightId) {
         Long userId = access.userId(email);
         League league = access.visible(userId, leagueId);
-        BoardNight night = nights.findById(nightId).filter(found -> found.getLeagueId().equals(leagueId))
-                .orElseThrow(() -> BusinessException.notFound("Quedada no encontrada"));
+        BoardNight night = nightOf(leagueId, nightId);
         if (!mayDelete(league, night, userId)) {
             throw BusinessException.forbidden("Solo quien la programó o el administrador pueden quitarla");
         }
         if (matches.countByNightId(nightId) > 0) throw BusinessException.conflict("La quedada ya tiene partidas");
         nights.delete(night);
         return changed(league, userId);
+    }
+
+    /** Se acabó por hoy: cualquiera de la liga termina la noche, con sus partidas a medias como estén. */
+    @Transactional
+    public BoardDTO.League closeNight(String email, Long leagueId, Long nightId) {
+        Long userId = access.userId(email);
+        League league = access.visible(userId, leagueId);
+        BoardNight night = nightOf(leagueId, nightId);
+        if (night.getClosedAt() != null) return overview(league, userId);
+        if (matches.countByNightId(nightId) == 0) throw BusinessException.conflict("Aún no se ha jugado nada");
+        boardNights.close(night);
+        return changed(league, userId);
+    }
+
+    /** «Seguimos»: la noche sigue abierta aunque llevara horas sin apuntes. */
+    @Transactional
+    public BoardDTO.League continueNight(String email, Long leagueId, Long nightId) {
+        Long userId = access.userId(email);
+        League league = access.visible(userId, leagueId);
+        BoardNight night = nightOf(leagueId, nightId);
+        boardNights.touched(nightId);
+        entityManager.refresh(night);
+        return changed(league, userId);
+    }
+
+    private BoardNight nightOf(Long leagueId, Long nightId) {
+        return nights.findById(nightId).filter(found -> found.getLeagueId().equals(leagueId))
+                .orElseThrow(() -> BusinessException.notFound("Quedada no encontrada"));
     }
 
     private static boolean mayDelete(League league, BoardNight night, Long userId) {
