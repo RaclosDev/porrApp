@@ -86,6 +86,7 @@ describe('useWebSocket', () => {
       'competitions',
       'boardCatalog',
       'boardWatch',
+      'yearRecap',
       'featuredGroup',
       'recentPushNotifications',
       'copyTargets',

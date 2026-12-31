@@ -5,6 +5,7 @@ describe('lo que recibe Umami', () => {
   it.each([
     ['https://porrapp.app/join/ABC123', 'https://porrapp.app/join/codigo'],
     ['/join/ABC123?de=whatsapp', '/join/codigo?de=whatsapp'],
+    ['https://porrapp.app/resumen/abc-def?vista', 'https://porrapp.app/resumen/codigo?vista'],
     ['https://porrapp.app/ver/abc-def', 'https://porrapp.app/ver/codigo'],
     ['/t/3f0a', '/t/codigo'],
     ['/marcador/unirse/QWERTY', '/marcador/unirse/codigo'],

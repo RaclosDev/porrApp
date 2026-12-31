@@ -1217,3 +1217,47 @@ export interface SeasonStandingsZone {
   tone: 'top' | 'middle' | 'bottom';
   places: number;
 }
+
+/** Una tarjeta del resumen del año; se pinta lo que traiga. */
+export interface YearRecapCard {
+  tone: 'paper' | 'red' | 'blue' | 'green' | 'gold' | 'ink';
+  label?: string;
+  /** Ids de las personas cuya foto sale. */
+  faces?: number[];
+  /** Banderas a los lados de `big` (código de país). */
+  flags?: string[];
+  kicker?: string;
+  big?: string;
+  title?: string;
+  text?: string[];
+  rows?: { label: string; value: string; flag?: string; highlight?: boolean }[];
+  aside?: { big: string; title: string };
+  /** Títulos del Hall of Fame del póker. */
+  medals?: { id: string; name: string; text: string }[];
+  /** La que se comparte como imagen. */
+  shareable?: boolean;
+  action?: { label: string; path: string };
+}
+
+/** Resumen del año de una persona (`/resumen/<código>`). */
+export interface YearRecap {
+  year: number;
+  userId: number;
+  name: string;
+  people: Record<string, { name: string; avatarUrl: string | null }>;
+  cards: YearRecapCard[];
+}
+
+/** Quién ha visto su resumen, para el panel de gestión. */
+export interface YearRecapAdminRow {
+  userId: number;
+  name: string;
+  year: number;
+  token: string;
+  sentAt: string | null;
+  firstOpenedAt: string | null;
+  lastOpenedAt: string | null;
+  openCount: number;
+  finishedAt: string | null;
+  sharedAt: string | null;
+}

@@ -37,6 +37,7 @@ export const queryKeys = {
     key('trackers', asText(id), 'tournament', asText(nightId)),
   boardCatalog: (query: string) => key('boardCatalog', query),
   boardWatch: (token: string) => key('boardWatch', token),
+  yearRecap: (token: string) => key('yearRecap', token),
   myGroups: (isAuthenticated?: boolean) => key('myGroups', isAuthenticated),
   /** Cuelga de `myGroups`: invalidar las ligas también refresca el resumen. */
   myLeagueSummaries: () => key('myGroups', 'summary'),
@@ -104,6 +105,7 @@ export const queryKeys = {
   /** Vista previa de una liga por su código de invitación. */
   invitation: (code: string) => key('invitation', code),
   adminOverview: () => key('admin', 'overview'),
+  adminRecaps: () => key('admin', 'recaps'),
   matches: (competitionId?: Id) => key('matches', competitionId),
   radar: (competitionId?: Id) => key('radar', competitionId),
   competitionStandings: (competitionId?: Id) => key('competitionStandings', competitionId),

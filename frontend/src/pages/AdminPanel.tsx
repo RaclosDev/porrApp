@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   BarChart3,
   BellRing,
+  Sparkles,
   Building2,
   RefreshCw,
   ShieldAlert,
@@ -21,6 +22,7 @@ import AdminIncidents, {
 import AdminMisplacedMatches, {
   ADMIN_MISPLACED_MATCHES_KEY,
 } from '../components/admin/AdminMisplacedMatches';
+import AdminRecaps from '../components/admin/AdminRecaps';
 import AdminNotices from '../components/admin/AdminNotices';
 import AdminSummary from '../components/admin/AdminSummary';
 import { AdminAccounts, AdminLeagues } from '../components/admin/AdminTables';
@@ -32,8 +34,8 @@ import {
 } from '../services/endpoints/admin';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 
-type Section = 'resumen' | 'cuentas' | 'ligas' | 'avisos' | 'incidencias';
-const SECTIONS: Section[] = ['resumen', 'cuentas', 'ligas', 'avisos', 'incidencias'];
+type Section = 'resumen' | 'cuentas' | 'ligas' | 'avisos' | 'recaps' | 'incidencias';
+const SECTIONS: Section[] = ['resumen', 'cuentas', 'ligas', 'avisos', 'recaps', 'incidencias'];
 
 const isSection = (value: string | null): value is Section =>
   value !== null && (SECTIONS as string[]).includes(value);
@@ -116,6 +118,7 @@ export default function AdminPanel() {
       count: data.leagues.length,
     },
     { id: 'avisos', label: 'Avisos', icon: <BellRing size={15} aria-hidden="true" /> },
+    { id: 'recaps', label: 'Tu 2026', icon: <Sparkles size={15} aria-hidden="true" /> },
     {
       id: 'incidencias',
       label: 'Incidencias',
@@ -187,6 +190,7 @@ export default function AdminPanel() {
           )}
           {section === 'ligas' && <AdminLeagues leagues={data.leagues} />}
           {section === 'avisos' && <AdminNotices leagues={data.leagues} />}
+          {section === 'recaps' && <AdminRecaps />}
           {section === 'incidencias' && (
             <>
               <AdminIncidents incidents={incidents.data} isError={incidents.isError} />

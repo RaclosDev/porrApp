@@ -27,6 +27,7 @@ export const PARAM_ROUTES = [
   '/t/:publicId',
   '/torneos/:id',
   '/ver/:token',
+  '/resumen/:token',
   '/marcador/unirse/:code',
   '/marcador/:id',
 ] as const;

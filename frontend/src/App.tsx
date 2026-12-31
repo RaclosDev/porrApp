@@ -69,6 +69,7 @@ const ResetPassword = lazyPage(() => import('./pages/ResetPassword'));
 const AdminPanel = lazyPage(() => import('./pages/AdminPanel'));
 const ActivateNotifications = lazyPage(() => import('./pages/ActivateNotifications'));
 const Login = lazyPage(() => import('./pages/Login'));
+const YearRecap = lazyPage(() => import('./pages/YearRecap'));
 const ContentPage = lazyPage(() => import('./pages/ContentPage'));
 
 function PokerLeagueRoute({ view }: { view: PokerSection }) {
@@ -473,6 +474,18 @@ function AppShell() {
 // así `LeaveGuard` puede retener la navegación (`useBlocker`).
 // El aviso de error es el de la app: sin él, el enrutador pondría el suyo, en inglés y sin salida.
 const router = createBrowserRouter([
+  {
+    // El resumen del año ocupa toda la pantalla: sin cabecera, menú ni avisos de la app.
+    path: '/resumen/:token',
+    element: (
+      <ErrorBoundary>
+        <Suspense fallback={<RouteFallback />}>
+          <YearRecap />
+          <SplashDone />
+        </Suspense>
+      </ErrorBoundary>
+    ),
+  },
   {
     path: '*',
     element: (
