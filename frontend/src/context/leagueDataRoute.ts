@@ -21,7 +21,7 @@ const WITHOUT_LEAGUE_DATA = new Set([
 /** ¿La pantalla de esta dirección usa los partidos y el ranking de la liga activa? */
 export function routeUsesLeagueData(pathname: string): boolean {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  return !WITHOUT_LEAGUE_DATA.has(path) && !path.startsWith('/ver/');
+  return !WITHOUT_LEAGUE_DATA.has(path) && !/^\/(?:ver|resumen)\//.test(path);
 }
 
 /** Pantallas de la liga que no enseñan los partidos de la competición: pedirlos es bajar la temporada entera. */

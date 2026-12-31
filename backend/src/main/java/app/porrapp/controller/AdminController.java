@@ -6,6 +6,8 @@ import app.porrapp.dto.AdminIncidentDTO;
 import app.porrapp.dto.AdminLeaguePlanRequest;
 import app.porrapp.dto.AdminMisplacedMatchDTO;
 import app.porrapp.dto.AdminOverviewDTO;
+import app.porrapp.dto.YearRecapDTO;
+import app.porrapp.service.account.YearRecapService;
 import app.porrapp.service.admin.AdminAnnouncementService;
 import app.porrapp.service.admin.AdminAccess;
 import app.porrapp.service.admin.AdminIncidentService;
@@ -42,6 +44,7 @@ public class AdminController {
     private final AdminIncidentService incidents;
     private final AdminLeaguePlanService plans;
     private final AdminMisplacedMatchService misplacedMatches;
+    private final YearRecapService recaps;
 
     @GetMapping("/overview")
     public ResponseEntity<AdminOverviewDTO> overview(Principal principal) {
@@ -64,6 +67,13 @@ public class AdminController {
         access.requireAdmin(CurrentUser.email(principal));
         plans.set(id, request.plan(), request.pokerMusic());
         return ResponseEntity.noContent().build();
+    }
+
+    /** Quién ha abierto, terminado y compartido su resumen del año. */
+    @GetMapping("/recaps")
+    public ResponseEntity<List<YearRecapDTO.AdminRow>> recaps(Principal principal) {
+        access.requireAdmin(CurrentUser.email(principal));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(recaps.adminList());
     }
 
     /** Resultados que la sincronización ha retenido: las abiertas y las últimas resueltas. */

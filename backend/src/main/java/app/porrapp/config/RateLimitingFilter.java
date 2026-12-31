@@ -123,6 +123,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                path.startsWith("/api/client-errors") ||
                path.startsWith("/api/users/me") ||
                path.startsWith("/api/push/") ||
+               path.startsWith("/api/recaps/") ||
                // Invitaciones: sin límite se podrían probar códigos por fuerza bruta.
                path.startsWith("/api/groups/preview/") ||
                path.startsWith("/join/") ||

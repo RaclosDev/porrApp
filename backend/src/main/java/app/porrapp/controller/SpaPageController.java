@@ -59,7 +59,7 @@ public class SpaPageController {
             "/privacidad", "/aviso-legal",
             "/demo", "/login", "/registro", "/linkedin", "/activar-avisos", "/tester-android", "/radar", "/ranking", "/clasificacion", "/grupos", "/stats", "/search",
             "/mis-ligas", "/crear-liga", "/marcador/nuevo", "/poker/nueva", "/bracket", "/tabla", "/prediction", "/jornadas",
-            "/partida", "/historico", "/liga-juegos", "/torneo", "/ver/{token}",
+            "/partida", "/historico", "/liga-juegos", "/torneo", "/ver/{token}", "/resumen/{token}",
             "/torneos/nuevo", "/torneos/{id:[0-9]+}", "/t/{publicId}",
             "/poker/mesa", "/poker/historico", "/poker/estadisticas",
             "/restablecer-contrasena", "/gestion-7k2q"})

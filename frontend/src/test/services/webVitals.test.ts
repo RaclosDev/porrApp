@@ -76,7 +76,9 @@ describe('webVitals', () => {
     it('conoce todas las rutas declaradas en App.tsx', async () => {
       const { routeTemplate, PARAM_ROUTES } = await load();
       const app = readFileSync(resolve(__dirname, '../../App.tsx'), 'utf8');
-      const declared = [...app.matchAll(/\bpath="(\/[^"]*)"/g)].map((match) => match[1]);
+      const declared = [...app.matchAll(/\bpath(?:=|: )["'](\/[^"']*)["']/g)].map(
+        (match) => match[1],
+      );
       expect(declared.length).toBeGreaterThan(20);
       for (const path of declared) {
         if (path === '/gestion-7k2q') continue;

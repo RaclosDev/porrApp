@@ -1,8 +1,8 @@
 /**
  * Lo que Umami no debe recibir: el código de una invitación abre una liga privada, y el de una partida
- * en directo o el de un torneo, su página. Se cambia por una marca, que basta para contar la visita.
+ * en directo el de un torneo o el de un resumen del año, su página. Se cambia por una marca, que basta para contar la visita.
  */
-const PRIVATE_CODE = /(^|\/\/[^/]+)(\/(?:join|ver|t|marcador\/unirse)\/)[^/?#]+/;
+const PRIVATE_CODE = /(^|\/\/[^/]+)(\/(?:join|ver|t|resumen|marcador\/unirse)\/)[^/?#]+/;
 
 export function hidePrivateCodes(url: string): string {
   return url.replace(PRIVATE_CODE, '$1$2codigo');

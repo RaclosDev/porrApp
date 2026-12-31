@@ -4,12 +4,13 @@ import java.util.regex.Pattern;
 
 /**
  * Quita de un texto que se va a registrar los códigos que van en la ruta y abren algo a quien los tenga: la
- * invitación de una liga ({@code /join/}), una partida compartida ({@code /ver/}) y un torneo público ({@code /t/}).
+ * invitación de una liga ({@code /join/}), una partida compartida ({@code /ver/}), un torneo público ({@code /t/}) y un resumen del año
+ * ({@code /resumen/}).
  */
 public final class SharedCodes {
 
     private static final Pattern CODE = Pattern.compile(
-            "(/(?:join|ver|t|marcador/unirse|groups/preview|board/watch|tournaments/public)/)[^/\\s?#\"'<>)]+");
+            "(/(?:join|ver|t|resumen|recaps|marcador/unirse|groups/preview|board/watch|tournaments/public)/)[^/\\s?#\"'<>)]+");
 
     private SharedCodes() {
     }

@@ -64,6 +64,9 @@ class AdminControllerTest {
     private AdminMisplacedMatchService misplacedMatches;
 
     @MockitoBean
+    private app.porrapp.service.account.YearRecapService recaps;
+
+    @MockitoBean
     private UserAccountRepository userAccountRepository;
 
     @MockitoBean

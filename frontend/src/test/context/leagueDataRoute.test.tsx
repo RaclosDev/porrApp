@@ -44,6 +44,7 @@ describe('routeUsesLeagueData', () => {
     '/linkedin',
     '/gestion-7k2q',
     '/ver/abc123',
+    '/resumen/abc123',
     '/privacidad/',
   ])('%s no usa los partidos ni el ranking de la liga activa', (path) => {
     expect(routeUsesLeagueData(path)).toBe(false);

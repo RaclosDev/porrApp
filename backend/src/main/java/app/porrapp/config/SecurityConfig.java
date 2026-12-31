@@ -35,6 +35,7 @@ public class SecurityConfig {
     private static final String[] PUBLIC_READS = {
             "/api/tournaments/public/*",
             "/api/board/watch/*",
+            "/api/recaps/*",
             "/api/board/catalog",
             "/api/predictions/**",
             "/api/matches/**",
@@ -106,6 +107,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/session/**").permitAll()
                 // Errores del navegador, también de visitantes sin sesión; con límite por IP.
                 .requestMatchers(HttpMethod.POST, "/api/client-errors").permitAll()
+                // El resumen del año se abre con su enlace personal, sin sesión, y apunta que se ha visto.
+                .requestMatchers(HttpMethod.POST, "/api/recaps/*/events").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/push/receipts").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/push/native-state").permitAll()
                 // La app de Android, sin sesión: lo que autoriza es su token de avisos, que solo ella conoce.
