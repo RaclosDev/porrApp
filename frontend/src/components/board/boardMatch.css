@@ -1003,6 +1003,20 @@
     text-decoration: none;
   }
 
+  /* Terminar la noche, en su propia fila: compartida, no cabe en una línea. */
+  .board-table-card .poker-next-actions > .board-end-night {
+    flex-basis: 100%;
+  }
+
+  .board-night-over {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .board-night-over > .glass-btn {
+    gap: 0.5rem;
+  }
+
   .board-night-head > .poker-history-icon-btn {
     margin-left: auto;
   }

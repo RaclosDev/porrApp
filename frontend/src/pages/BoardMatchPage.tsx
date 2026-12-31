@@ -8,6 +8,7 @@ import { BoardPeople } from '../components/board/BoardPlayerCard';
 import BoardMesaTabs from '../components/board/BoardMesaTabs';
 import { boardMatchLink, boardNew, boardTournamentLink } from '../components/board/boardRoutes';
 import { openOnTable } from '../components/board/openOnTable';
+import { useEndNight } from '../components/board/useEndNight';
 import NewTournament from '../components/board/NewTournament';
 import TournamentView from '../components/board/TournamentView';
 import LeagueAfter from '../components/board/LeagueAfter';
@@ -133,6 +134,7 @@ function SheetView({
   const league = board.league!;
   const names = useMemo(() => nameMap(league.players), [league.players]);
   const [regrouping, setRegrouping] = useState(false);
+  const { night, end, sheet } = useEndNight(board);
   const match = useQuery({
     ...boardMatchQuery(board.id, matchId),
     refetchInterval: useLivePollInterval(),
@@ -391,10 +393,12 @@ function SheetView({
       current.rules.teams === 'TEAMS' || current.rules.teams === 'FACTIONS'
         ? () => setRegrouping(true)
         : undefined,
+    endNight: night?.id === current.nightId ? end : undefined,
   };
 
   return (
     <>
+      {sheet}
       {regrouping && (
         <Regroup
           match={current}

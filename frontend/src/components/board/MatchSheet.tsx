@@ -1,4 +1,13 @@
-import { ArrowLeftRight, Eye, Maximize, RotateCcw, Scale, Trash2, Trophy } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Eye,
+  Maximize,
+  Moon,
+  RotateCcw,
+  Scale,
+  Trash2,
+  Trophy,
+} from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import './boardExtras.css';
 import type { BoardMatch, BoardSide } from '../../services/endpoints/board';
@@ -207,6 +216,12 @@ export default function MatchSheet({
             label: 'Reabrir',
             icon: <RotateCcw size={20} aria-hidden="true" />,
             onSelect: actions.reopen,
+          },
+        !playing &&
+          !!actions.endNight && {
+            label: 'Terminar la noche',
+            icon: <Moon size={20} aria-hidden="true" />,
+            onSelect: actions.endNight,
           },
         match.canDelete &&
           !inCup && {

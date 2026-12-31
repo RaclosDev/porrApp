@@ -141,6 +141,16 @@ public class BoardController {
         return leagues.deleteNight(principal.getName(), leagueId, nightId);
     }
 
+    @PostMapping("/{leagueId}/nights/{nightId}/close")
+    public BoardDTO.League closeNight(@PathVariable Long leagueId, @PathVariable Long nightId, Principal principal) {
+        return leagues.closeNight(principal.getName(), leagueId, nightId);
+    }
+
+    @PostMapping("/{leagueId}/nights/{nightId}/continue")
+    public BoardDTO.League continueNight(@PathVariable Long leagueId, @PathVariable Long nightId, Principal principal) {
+        return leagues.continueNight(principal.getName(), leagueId, nightId);
+    }
+
     // ---- Partidas ----
 
     @PostMapping("/{leagueId}/matches")

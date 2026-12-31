@@ -7,11 +7,11 @@ import LeagueUnavailable from '../components/LeagueUnavailable';
 import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import { PlaceBadge } from '../components/PlaceBadge';
-import RosterPodium from '../components/RosterPodium';
 import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import SelectMenu from '../components/SelectMenu';
+import NightPodium from '../components/board/NightPodium';
 import { nightCard } from '../components/board/boardCards';
-import { formatDay, nameMap, pointsLabel, winnerText } from '../components/board/boardFormat';
+import { formatDay, nameMap, winnerText } from '../components/board/boardFormat';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import { boardMatchLink, boardTable, boardTournamentLink } from '../components/board/boardRoutes';
 import GameArt from '../components/board/GameArt';
@@ -153,9 +153,6 @@ function Night({
   const places = night.scores.map(
     (score) => night.scores.findIndex((other) => other.leaguePoints === score.leaguePoints) + 1,
   );
-  const podium = [1, 2, 3]
-    .map((place) => ({ place, tied: night.scores.filter((_, index) => places[index] === place) }))
-    .filter(({ tied }) => tied.length > 0 && tied[0].leaguePoints > 0);
   const players = new Set(
     night.matches.flatMap((match) => match.sides.flatMap((side) => side.playerIds)),
   );
@@ -204,20 +201,7 @@ function Night({
           )}
         </div>
       )}
-      {podium.length > 0 && (
-        <RosterPodium
-          label="Podio de la noche"
-          places={podium.map(({ place, tied, tied: [score] }) => ({
-            playerId: score.playerId,
-            place,
-            tied,
-            name: score.name,
-            value: tied.some((other) => other.wins !== score.wins)
-              ? pointsLabel(score.leaguePoints)
-              : `${pointsLabel(score.leaguePoints)} · ${score.wins} ${score.wins === 1 ? 'victoria' : 'victorias'}`,
-          }))}
-        />
-      )}
+      <NightPodium night={night} />
       {night.scores.length > 0 && (
         <div className={`poker-table-scroll ${slide}`}>
           <table

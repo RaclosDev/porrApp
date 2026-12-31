@@ -109,6 +109,10 @@ export interface BoardNight {
   matches: BoardMatchSummary[];
   /** Si puedo quitarla; un servidor antiguo no lo manda. */
   canDelete?: boolean;
+  /** Si ya se ha terminado; un servidor antiguo no lo manda. */
+  closed?: boolean;
+  /** Lleva horas sin apuntes y se ha preguntado si siguen jugando. */
+  asked?: boolean;
 }
 
 export interface BoardLeague {
@@ -436,6 +440,18 @@ export const deleteNight = (leagueId: number, nightId: number) =>
   request<BoardLeague>(`${base(leagueId)}/nights/${nightId}`, {
     method: 'DELETE',
     fallbackError: 'No se pudo quitar la quedada',
+  });
+
+export const closeNight = (leagueId: number, nightId: number) =>
+  request<BoardLeague>(`${base(leagueId)}/nights/${nightId}/close`, {
+    method: 'POST',
+    fallbackError: 'No se pudo terminar la noche',
+  });
+
+export const continueNight = (leagueId: number, nightId: number) =>
+  request<BoardLeague>(`${base(leagueId)}/nights/${nightId}/continue`, {
+    method: 'POST',
+    fallbackError: 'No se pudo guardar',
   });
 
 // ---- Partidas ----

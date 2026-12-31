@@ -24,9 +24,7 @@ import app.porrapp.repository.BoardNightPlayerRepository;
 import app.porrapp.repository.BoardNightRepository;
 import app.porrapp.repository.BoardSidePlayerRepository;
 import app.porrapp.repository.LeagueRepository;
-import app.porrapp.service.league.ScoreDayStartedEvent;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -79,7 +77,7 @@ public class BoardMatchService {
     private final BoardSidePlayerRepository sidePlayers;
     private final BoardEntryRepository entries;
     private final BoardEntryValueRepository values;
-    private final ApplicationEventPublisher events;
+    private final BoardNights boardNights;
 
     // ---- Empezar ----
 
@@ -105,20 +103,9 @@ public class BoardMatchService {
         return view(league, match, userId);
     }
 
-    /** La quedada de hoy: si no existe se crea, y la primera partida avisa a los demás miembros. */
-    BoardNight tonight(Long leagueId, Long userId) {
-        LocalDate today = access.today();
-        return nights.findByLeagueIdAndPlayedOn(leagueId, today).orElseGet(() -> {
-            if (nights.createIfMissing(leagueId, today, userId) == 1) {
-                events.publishEvent(new ScoreDayStartedEvent(leagueId, userId));
-            }
-            return nights.findByLeagueIdAndPlayedOn(leagueId, today).orElseThrow();
-        });
-    }
-
     /** La quedada de hoy con su fila bloqueada: dos partidas creadas a la vez no comparten número. */
     private BoardNight lockedTonight(Long leagueId, Long userId) {
-        return nights.findWithLockById(tonight(leagueId, userId).getId()).orElseThrow();
+        return nights.findWithLockById(boardNights.tonight(leagueId, userId).getId()).orElseThrow();
     }
 
     /** Crea la partida con sus lados; la usan también la revancha y los torneos, con la quedada bloqueada. */
@@ -140,6 +127,7 @@ public class BoardMatchService {
                 sidePlayers.save(new BoardSidePlayer(side.getId(), playerId, leagueId));
             }
         }
+        boardNights.started(night.getId());
         return match;
     }
 
@@ -249,7 +237,7 @@ public class BoardMatchService {
         LocalDate day = night == null ? null : night.getPlayedOn();
         BoardGame game = games.findById(match.getGameId()).orElse(null);
         boolean admin = league.isAdmin(userId);
-        boolean sameNight = day != null && !day.isBefore(access.today());
+        boolean sameNight = day != null && !day.isBefore(boardNights.day(league.getId()));
         return views.full(data, game, league.getName(), day, views.players(league.getId()), match.isPlaying(),
                 !match.isPlaying() && (admin || sameNight || fixableInMyTournament(match, night, data, userId))
                         && !decided(match, night), match.isPlaying() || admin, true);
@@ -363,6 +351,7 @@ public class BoardMatchService {
     private void bump(BoardMatch match) {
         match.setVersion(match.getVersion() + 1);
         matches.saveAndFlush(match);
+        boardNights.touched(match.getNightId());
     }
 
     /** Las hojas de un solo apunte (ganador, resultado final, cooperativo) terminan la partida al apuntarlo. */
@@ -610,7 +599,7 @@ public class BoardMatchService {
 
     private void requireReopenable(League league, BoardMatch match, BoardNight night, Long userId) {
         LocalDate day = night == null ? null : night.getPlayedOn();
-        if (!league.isAdmin(userId) && (day == null || day.isBefore(access.today()))
+        if (!league.isAdmin(userId) && (day == null || day.isBefore(boardNights.day(league.getId())))
                 && !fixableInMyTournament(match, night, views.load(match), userId)) {
             throw BusinessException.forbidden("Solo el administrador reabre partidas de otros días");
         }

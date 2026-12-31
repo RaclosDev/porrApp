@@ -42,3 +42,23 @@ export const withoutMatch = (league: BoardLeague, matchId: number): BoardLeague 
     playing: league.playing.filter((match) => match.id !== matchId),
   };
 };
+
+/** La noche se termina: las partidas sueltas salen de la mesa (las vacías, también de la noche). */
+export const withNightClosed = (league: BoardLeague): BoardLeague => ({
+  ...league,
+  playing: league.playing.filter((match) => match.tournamentRound !== null),
+  tonight: league.tonight && {
+    ...league.tonight,
+    closed: true,
+    asked: false,
+    matches: league.tonight.matches.filter(
+      (match) => match.status !== 'PLAYING' || match.entries > 0 || match.tournamentRound !== null,
+    ),
+  },
+});
+
+/** «Seguimos»: se retira la pregunta. */
+export const withNightGoingOn = (league: BoardLeague): BoardLeague => ({
+  ...league,
+  tonight: league.tonight && { ...league.tonight, asked: false },
+});

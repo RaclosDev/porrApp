@@ -64,6 +64,12 @@ public interface BoardMatchRepository extends JpaRepository<BoardMatch, Long> {
                                        @Param("tournamentsBefore") LocalDate tournamentsBefore,
                                        @Param("reopenedBefore") Instant reopenedBefore);
 
+    /** Las partidas en curso de una noche, sin las del torneo, con su fila bloqueada. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM BoardMatch m WHERE m.nightId = :nightId AND m.status = 'PLAYING'"
+            + " AND m.tournamentRound IS NULL ORDER BY m.id")
+    List<BoardMatch> findPlayingWithLock(@Param("nightId") Long nightId);
+
     @Query("SELECT m.leagueId, count(m) FROM BoardMatch m WHERE m.leagueId IN :leagueIds GROUP BY m.leagueId")
     List<Object[]> countByLeague(@Param("leagueIds") Collection<Long> leagueIds);
 

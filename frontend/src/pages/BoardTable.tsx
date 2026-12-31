@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Moon, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import LeagueHero from '../components/league/LeagueHero';
@@ -14,6 +14,7 @@ import DateTile from '../components/board/DateTile';
 import BoardFelt, { type WallFact } from '../components/board/BoardFelt';
 import { boardNew, boardTable } from '../components/board/boardRoutes';
 import { openOnTable } from '../components/board/openOnTable';
+import { useEndNight } from '../components/board/useEndNight';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import BoardPlayersDialog from '../components/board/BoardPlayersDialog';
 import PlanNight from '../components/board/PlanNight';
@@ -70,10 +71,12 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
     ...boardSeasonStandingsQuery(board.id),
     enabled: board.id !== '',
   });
+  const { night, end, goOn, sheet } = useEndNight(board);
 
   if (query.isPending) return <PaperLoading label="Cargando la liga" />;
   if (!league) return <LeagueUnavailable error={query.error} onRetry={() => query.refetch()} />;
 
+  const asked = night?.asked === true;
   const names = new Map(league.players.map((player) => [player.id, player.name]));
   const playing = league.playing;
   const open = openOnTable(league);
@@ -82,7 +85,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
     ...(league.tonight?.scheduled && league.tonight.matches.length === 0 ? [league.tonight] : []),
     ...league.upcoming,
   ];
-  const next = playing.length === 0 && open.length === 0 ? nights[0] : undefined;
+  const next = playing.length === 0 && open.length === 0 && !night ? nights[0] : undefined;
   const rows = standings.data?.rows ?? [];
   const podium = podiumSteps(rows, standings.data?.mode ?? 'TOTAL');
   const ranks = standingRanks(rows, standings.data?.mode ?? 'TOTAL');
@@ -110,6 +113,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
           />
         </LeagueHero>
 
+        {sheet}
         {showPlayers && (
           <BoardPlayersDialog league={league} onClose={() => setShowPlayers(false)} />
         )}
@@ -137,26 +141,47 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                 }
               >
                 <p className="marker-ink poker-state">
-                  {playing.length === 1
-                    ? `${playing[0].gameName} en juego`
-                    : playing.length > 1
-                      ? `${playing.length} partidas en juego`
-                      : open.length > 0
-                        ? 'Torneo en marcha'
-                        : 'La mesa está libre'}
+                  {asked
+                    ? '¿Seguís jugando?'
+                    : playing.length === 1
+                      ? `${playing[0].gameName} en juego`
+                      : playing.length > 1
+                        ? `${playing.length} partidas en juego`
+                        : open.length > 0
+                          ? 'Torneo en marcha'
+                          : 'La mesa está libre'}
                 </p>
                 <div className="poker-next-actions">
-                  {open.length > 0 && (
-                    <Link className="glass-btn primary-btn" to={boardTable}>
-                      Ir a la mesa
-                    </Link>
+                  {asked ? (
+                    <button type="button" className="glass-btn primary-btn" onClick={goOn}>
+                      Seguimos
+                    </button>
+                  ) : (
+                    <>
+                      {open.length > 0 && (
+                        <Link className="glass-btn primary-btn" to={boardTable}>
+                          Ir a la mesa
+                        </Link>
+                      )}
+                      <Link
+                        className={open.length > 0 ? 'glass-btn' : 'glass-btn primary-btn'}
+                        to={boardNew}
+                      >
+                        Nueva partida
+                      </Link>
+                    </>
                   )}
-                  <Link
-                    className={open.length > 0 ? 'glass-btn' : 'glass-btn primary-btn'}
-                    to={boardNew}
-                  >
-                    Nueva partida
-                  </Link>
+                  {night && (
+                    <button
+                      type="button"
+                      className="glass-btn board-end-night"
+                      disabled={board.busy}
+                      onClick={end}
+                    >
+                      <Moon size={18} aria-hidden="true" />
+                      Terminar la noche
+                    </button>
+                  )}
                 </div>
                 {playing.length === 1 ? (
                   <Scoreline
@@ -336,6 +361,7 @@ function LastNight({ league, names }: { league: BoardLeague; names: Map<number, 
     (night) => night.id !== league.tonight?.id && night.scores.length > 0,
   );
   const live = today.length > 0;
+  const over = !live || league.tonight!.closed === true;
   const night = live ? league.tonight! : past;
   if (!night) return null;
   const scores = live ? today : past!.scores;
@@ -346,7 +372,7 @@ function LastNight({ league, names }: { league: BoardLeague; names: Map<number, 
   return (
     <section className="paper-panel album-sheet poker-panel">
       <header className="home-list-header">
-        <h2>{live ? 'Esta noche' : 'Última noche'}</h2>
+        <h2>{over ? 'Última noche' : 'Esta noche'}</h2>
         <Link className="home-link-btn" to="/historico">
           Ver histórico
         </Link>
@@ -369,13 +395,13 @@ function LastNight({ league, names }: { league: BoardLeague; names: Map<number, 
         <div>
           {winners.length > 0 && (
             <p className="poker-champion-name">
-              {live
+              {over
                 ? winners.length > 1
-                  ? 'Van ganando '
-                  : 'Va ganando '
-                : winners.length > 1
                   ? 'Ganaron '
-                  : 'Ganó '}
+                  : 'Ganó '
+                : winners.length > 1
+                  ? 'Van ganando '
+                  : 'Va ganando '}
               {winners.map((winner, index) => (
                 <span key={winner.playerId}>
                   {index > 0 && (index === winners.length - 1 ? ' y ' : ', ')}

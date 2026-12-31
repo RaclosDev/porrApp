@@ -28,6 +28,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class BoardGameAlertsNotifier {
 
+    /** Pasado este tiempo la noche ya se ha cerrado sola y preguntar no sirve. */
+    static final int IDLE_TTL_SECONDS = 6 * 60 * 60;
+
     private final LeagueRepository leagueRepository;
     private final UserAccountRepository userAccountRepository;
     private final MembershipRepository membershipRepository;
@@ -43,6 +46,38 @@ public class BoardGameAlertsNotifier {
         } catch (RuntimeException e) {
             log.error("No se pudo avisar del día de juego de la liga {}: {}", event.leagueId(), e.getMessage(), e);
         }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onNightIdle(BoardNightIdleEvent event) {
+        try {
+            int sent = notifyNightIdle(event);
+            if (sent > 0) log.info("Pregunta de si siguen jugando en la liga {} enviada a {} usuarios", event.leagueId(), sent);
+        } catch (RuntimeException e) {
+            log.error("No se pudo preguntar si siguen jugando en la liga {}: {}", event.leagueId(), e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Pregunta a quienes han jugado esa noche, y siguen en la liga, si continúan o la terminan.
+     *
+     * @return usuarios a los que ha llegado el aviso en al menos un dispositivo
+     */
+    int notifyNightIdle(BoardNightIdleEvent event) {
+        if (!delivery.isEnabled()) return 0;
+        League league = leagueRepository.findById(event.leagueId()).orElse(null);
+        if (league == null) return 0;
+        Set<Long> recipients = membershipRepository.findByLeagueId(league.getId()).stream()
+                .map(Membership::getUser)
+                .filter(user -> user != null && event.userIds().contains(user.getId()) && user.isBoardGameAlertsEnabled())
+                .map(UserAccount::getId)
+                .collect(Collectors.toSet());
+        if (recipients.isEmpty()) return 0;
+        return delivery.deliver(recipients, new PushMessage("¿Seguís jugando?",
+                "Nadie apunta nada en " + league.getName() + " desde hace 6 horas. Si ya habéis acabado, termina la noche.",
+                "/?group=" + league.getId(), "score-day-" + league.getId()), IDLE_TTL_SECONDS);
     }
 
     /**
