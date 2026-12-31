@@ -64,6 +64,7 @@ class YearRecapIntegrationTest {
                 .andExpect(jsonPath("$.name").value(owner.getParticipantName()))
                 .andExpect(jsonPath("$.people['" + rival.getId() + "'].name").value(rival.getParticipantName()))
                 .andExpect(jsonPath("$.cards[0].rows[0].value").value("2.º"))
+                .andExpect(jsonPath("$.leagues").isEmpty())
                 .andExpect(jsonPath("$..email").isEmpty());
         // Un filtro de correo que sigue el enlace no cuenta como visita.
         assertThat(row(owner).firstOpenedAt()).isNull();
@@ -97,8 +98,9 @@ class YearRecapIntegrationTest {
         recap.setUser(owner);
         recap.setYear(2026);
         recap.setToken(UUID.randomUUID().toString().replace("-", ""));
-        recap.setCards(List.of(new Card("blue", "Liga de prueba", List.of(rival.getId()), null, null, null, "Título",
-                null, List.of(new Row("LaLiga", "2.º", null, null)), null, null, null, null)));
+        recap.setCards(List.of(new Card("blue", "Liga de prueba", 987654321L, null, null, null, null, null,
+                "Título", null, List.of(new Row("LaLiga", "2.º", null, "/flags/es.svg", null, rival.getId(), null)),
+                null, null, null, null)));
         return recaps.saveAndFlush(recap).getToken();
     }
 

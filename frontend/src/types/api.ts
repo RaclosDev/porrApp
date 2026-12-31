@@ -1222,16 +1222,30 @@ export interface SeasonStandingsZone {
 export interface YearRecapCard {
   tone: 'paper' | 'red' | 'blue' | 'green' | 'gold' | 'ink';
   label?: string;
+  /** Id de esa liga: su foto sale junto al nombre. */
+  league?: number;
   /** Ids de las personas cuya foto sale. */
   faces?: number[];
+  /** Escudos, banderas o jugadores de los que habla (direcciones de imagen). */
+  pics?: string[];
   /** Banderas a los lados de `big` (código de país). */
   flags?: string[];
   kicker?: string;
   big?: string;
   title?: string;
   text?: string[];
-  rows?: { label: string; value: string; flag?: string; highlight?: boolean }[];
-  aside?: { big: string; title: string };
+  rows?: {
+    label: string;
+    value: string;
+    flag?: string;
+    /** Imagen delante del texto y, en un partido, la del segundo equipo detrás. */
+    icon?: string;
+    iconEnd?: string;
+    /** Id de la persona cuya foto sale delante. */
+    face?: number;
+    highlight?: boolean;
+  }[];
+  aside?: { big: string; title: string; icon?: string };
   /** Títulos del Hall of Fame del póker. */
   medals?: { id: string; name: string; text: string }[];
   /** La que se comparte como imagen. */
@@ -1245,6 +1259,8 @@ export interface YearRecap {
   userId: number;
   name: string;
   people: Record<string, { name: string; avatarUrl: string | null }>;
+  /** Foto de cada liga que sale, por id. */
+  leagues: Record<string, string>;
   cards: YearRecapCard[];
 }
 

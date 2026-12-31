@@ -15,6 +15,7 @@ import { queryKeys } from '../services/queryKeys';
 import type { YearRecap as Recap, YearRecapCard } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { shareOrDownload } from '../utils/shareImage';
+import { smallTeamLogo } from '../utils/teamLogo';
 import '../styles/recap.css';
 
 function Face({ person }: { person: { name: string; avatarUrl: string | null } }) {
@@ -34,6 +35,28 @@ const Flag = ({ code }: { code: string }) => (
   <img className="recap-flag" src={`/flags/${code}.svg`} alt="" />
 );
 
+/** Bandera, escudo o jugador, según de dónde sale la imagen. Si no carga, la tarjeta sigue igual sin ella. */
+function Pic({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  const kind = src.startsWith('/flags/') ? 'flag' : src.includes('/player/') ? 'player' : 'crest';
+  if (kind === 'player') {
+    return (
+      <span className="recap-player">
+        <img src={src} alt="" onError={() => setFailed(true)} />
+      </span>
+    );
+  }
+  return (
+    <img
+      className={`recap-${kind}`}
+      src={kind === 'crest' ? smallTeamLogo(src, 160) : src}
+      alt=""
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 function Card({ card, recap }: { card: YearRecapCard; recap: Recap }) {
   const faces = (card.faces ?? []).flatMap((id) => recap.people[id] ?? []);
   return (
@@ -42,6 +65,13 @@ function Card({ card, recap }: { card: YearRecapCard; recap: Recap }) {
         <div className={`recap-faces ${faces.length > 1 ? 'is-pair' : ''}`}>
           {faces.map((person) => (
             <Face key={person.name} person={person} />
+          ))}
+        </div>
+      )}
+      {card.pics && (
+        <div className="recap-pics">
+          {card.pics.map((src) => (
+            <Pic key={src} src={src} />
           ))}
         </div>
       )}
@@ -56,7 +86,10 @@ function Card({ card, recap }: { card: YearRecapCard; recap: Recap }) {
       {card.title && <h1 className="recap-title">{card.title}</h1>}
       {card.aside && (
         <div className="recap-aside">
-          <p className="recap-aside-big">{card.aside.big}</p>
+          <p className="recap-aside-big">
+            {card.aside.icon && <Pic src={card.aside.icon} />}
+            {card.aside.big}
+          </p>
           <p>{card.aside.title}</p>
         </div>
       )}
@@ -66,7 +99,10 @@ function Card({ card, recap }: { card: YearRecapCard; recap: Recap }) {
             <div key={row.label} className={row.highlight ? 'is-highlight' : undefined}>
               <dt>
                 {row.flag && <Flag code={row.flag} />}
+                {row.face && recap.people[row.face] && <Face person={recap.people[row.face]} />}
+                {row.icon && <Pic src={row.icon} />}
                 {row.label}
+                {row.iconEnd && <Pic src={row.iconEnd} />}
               </dt>
               <dd className={row.value.length > 12 ? 'is-long' : undefined}>{row.value}</dd>
             </div>
@@ -105,6 +141,7 @@ function Stories({ recap, token, preview }: { recap: Recap; token: string; previ
   const sent = useRef(new Set<RecapEvent>());
   const last = recap.cards.length - 1;
   const card = recap.cards[index];
+  const leaguePhoto = card.league && recap.leagues[card.league];
 
   /** Una vez por visita. Si no llega, el resumen se ve igual. */
   const record = useCallback(
@@ -165,6 +202,7 @@ function Stories({ recap, token, preview }: { recap: Recap; token: string; previ
             ))}
           </div>
           <div className="recap-bar">
+            {leaguePhoto && <img className="recap-league" src={leaguePhoto} alt="" />}
             <span className="recap-label">{card.label}</span>
             {(playing || index > 0) && <RecapMusicButton playing={playing} onToggle={toggle} />}
             <Link to="/" className="recap-close" aria-label="Cerrar el resumen">
