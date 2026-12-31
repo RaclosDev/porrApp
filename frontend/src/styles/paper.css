@@ -258,11 +258,17 @@
     overflow: visible;
   }
 
+  /* Con solo overflow-x, el otro eje pasa a auto: un píxel de redondeo en Android daba otra barra. */
   .ranking-table-scroll {
-    overflow-x: auto;
+    overflow: auto hidden;
   }
 
   @media (max-width: 600px) {
+    /* En el móvil la tabla se ajusta al ancho: no hay nada que desplazar. */
+    .ranking-table-scroll {
+      overflow: visible;
+    }
+
     /* Las hojas largas necesitan menos giro para no acercarse al borde de la pantalla. */
   }
 

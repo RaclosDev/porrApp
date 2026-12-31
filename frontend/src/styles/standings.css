@@ -41,7 +41,7 @@
   }
 
   .standings-table-wrap {
-    overflow-x: auto;
+    overflow: auto hidden;
   }
 
   .standings-group-title {
