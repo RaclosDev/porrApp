@@ -42,6 +42,7 @@ const RECONNECT_KEYS = [
   queryKeys.tournamentGroupOdds(),
   queryKeys.group(),
   queryKeys.groupMembers(),
+  queryKeys.kickedMembers(),
   queryKeys.leagueScoring(),
   queryKeys.leaguePrizes(),
   queryKeys.myPredictions(),
