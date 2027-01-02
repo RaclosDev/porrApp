@@ -17,13 +17,21 @@ type Direction = 'in' | 'out';
 
 const MAX_CENTS = 1_000_000;
 
-const ICONS = { fee: Ticket, prize: Trophy, opening: ArrowDownLeft };
+const ICONS = {
+  fee: Ticket,
+  prize: Trophy,
+  opening: ArrowDownLeft,
+  paid: ArrowDownLeft,
+  payout: ArrowUpRight,
+};
 
 const dayFormat = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
 
 function lineText({ kind, cents, labels, move }: WalletLine) {
   if (kind === 'fee') return { title: periodTitle(labels), detail: 'Cuota' };
   if (kind === 'prize') return { title: periodTitle(labels), detail: 'Premio' };
+  if (kind === 'paid') return { title: 'Ha puesto', detail: periodTitle(labels) };
+  if (kind === 'payout') return { title: 'Se le ha pagado', detail: periodTitle(labels) };
   if (kind === 'opening') return { title: 'Ya había puesto', detail: 'Antes del saldo' };
   return {
     title: cents > 0 ? 'Ha puesto' : 'Se le ha pagado',

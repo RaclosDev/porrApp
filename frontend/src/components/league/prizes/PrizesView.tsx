@@ -65,7 +65,8 @@ function PrizeRow({ prize, title }: { prize: PrizeRound; title: string }) {
 }
 
 function Balances({ periods, all }: { periods: PrizePeriod[]; all: boolean }) {
-  const rows = prizeBalances(periods).filter((row) => row.wonCents + row.liveCents > 0);
+  // En «Todo» salen todos los que han puesto dinero, también quien aún no ha ganado nada.
+  const rows = prizeBalances(periods).filter((row) => all || row.wonCents + row.liveCents > 0);
   return (
     <ul className="prizes-balances">
       {rows.map(({ player, paidCents, wonCents, liveCents }) => (

@@ -86,7 +86,7 @@ export interface PrizeBalance {
 }
 
 /** Reparte `cents` en `parts` partes iguales; los céntimos que sobran, de uno en uno a las primeras. */
-function splitEven(cents: number, parts: number): number[] {
+export function splitEven(cents: number, parts: number): number[] {
   const base = Math.floor(cents / parts);
   const rest = cents - base * parts;
   return Array.from({ length: parts }, (_, index) => base + (index < rest ? 1 : 0));

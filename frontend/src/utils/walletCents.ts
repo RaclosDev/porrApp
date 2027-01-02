@@ -3,7 +3,7 @@ import type { CashMove, Wallet } from '../services/endpoints/prizes';
 import type { PrizePeriod } from './prizes';
 
 /** Lo que gana `key` en un pago ya decidido. */
-const wonIn = (period: PrizePeriod, key: string) =>
+export const wonIn = (period: PrizePeriod, key: string) =>
   [...period.rounds, ...(period.final ? [period.final] : [])]
     .filter((prize) => prize.status === 'done')
     .flatMap((prize) => prize.winners)

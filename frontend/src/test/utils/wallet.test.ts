@@ -205,6 +205,49 @@ describe('pasar al saldo una liga que pagaba de varias en varias', () => {
     expect(balances(conf, after)).toEqual({ Ana: 1000, Blas: 250, Carla: -250 });
   });
 
+  it('los movimientos cuentan la historia desde la primera jornada y suman el saldo', () => {
+    const rounds = [round(1, { 1: 9 }), round(2, { 1: 9, 2: 9 }), round(3, null, true)];
+    for (const carryPrizes of [true, false]) {
+      const { conf: changed, after } = change(rounds, START + 20 * DAY);
+      const conf = { ...changed, wallet: { ...changed.wallet, carryPrizes } };
+      const periods = prizePeriods({ config: conf, ...after });
+      const lines = walletLines(conf.wallet, 'u1', periods, rounds, []);
+      expect(lines.map(({ kind, labels, cents }) => [kind, labels.join(), cents])).toEqual([
+        ['fee', 'Jornada 3', -250],
+        ...(carryPrizes ? [] : [['payout', 'Jornada 1,Jornada 2', -750]]),
+        ['prize', 'Jornada 2', 250],
+        ['fee', 'Jornada 2', -250],
+        ['prize', 'Jornada 1', 500],
+        ['fee', 'Jornada 1', -250],
+        ['paid', 'Jornada 1,Jornada 2', 500],
+      ]);
+      expect(lines.reduce((sum, line) => sum + line.cents, 0)).toBe(balances(conf, after).Ana);
+    }
+  });
+
+  it('una jornada adelantada no se da por pagada: se descuenta del saldo', () => {
+    const rounds = [
+      round(1, { 1: 9 }),
+      round(2, null, true),
+      // Ya se ha jugado algún partido de la 3, antes que la 2.
+      { ...round(3, null), date: at(3) },
+    ];
+    const players = prizePlayers([row(1, 'Ana'), row(2, 'Blas')]);
+    const now = START + 5 * DAY;
+    const perRound = { ...byRound, feeCents: 100, roundsPerPayment: 1, wallet: null };
+    const before = { config: perRound, rounds, players, ended: false, now };
+    const next = startWallet(before, withPaidKept(before, { ...perRound, wallet: WALLET }), [
+      row(1, 'Ana'),
+      row(2, 'Blas'),
+    ]) as ReturnType<typeof config>;
+    expect(next.wallet.from).toBe('Jornada 2');
+    expect(next.wallet.opening).toBeNull();
+    expect(balances(next, { rounds, players, ended: false, moves: [], now })).toEqual({
+      Ana: -100,
+      Blas: -100,
+    });
+  });
+
   it('sin premios antes, el saldo empieza donde se elige', () => {
     const next = startWallet(null, { ...byRound, fromRound: 'Jornada 3' }, rows);
     expect(next.wallet?.from).toBe('Jornada 3');

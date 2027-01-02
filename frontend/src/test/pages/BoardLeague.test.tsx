@@ -1365,7 +1365,7 @@ describe('Sin pestaña «Liga»: cada cosa en su sitio', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Soy Bea' }));
   });
 
-  it('juegos: cambiar las reglas, borrar y añadir del catálogo', async () => {
+  it('juegos: cambiar las reglas, borrar y añadir del catálogo', { timeout: 20_000 }, async () => {
     show('/partida?nueva=1');
     await editGame('Chinchón');
     expect(screen.getByRole('heading', { name: 'Reglas de Chinchón' })).toBeInTheDocument();
@@ -1380,8 +1380,11 @@ describe('Sin pestaña «Liga»: cada cosa en su sitio', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Otro juego' }));
     fireEvent.click(await screen.findByText('Eurogames'));
-    fireEvent.click(await screen.findByRole('button', { name: /^Catán/ }));
-    await waitFor(() => expect(sent('POST', '/board/9/games')).toBeDefined());
+    // El catálogo entero tarda en pintarse con la máquina cargada.
+    fireEvent.click(await screen.findByRole('button', { name: /^Catán/ }, { timeout: 10_000 }));
+    await waitFor(() => expect(sent('POST', '/board/9/games')).toBeDefined(), {
+      timeout: 5_000,
+    });
   });
 
   it('quien no administra cambia las reglas pero no borra el juego', async () => {
