@@ -26,7 +26,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
@@ -72,7 +74,9 @@ class GrandPrixSeasonPicksTest {
 
     @BeforeEach
     void setUp() {
-        now = Instant.now();
+        // A mitad de temporada: a primeros de año, unos días antes ya es la temporada anterior.
+        now = Instant.parse("2026-06-15T12:00:00Z");
+        service.setClock(Clock.fixed(now, ZoneOffset.UTC));
         competition = Competition.builder().id(5L).build();
         edition = Edition.builder()
                 .id(100L)
