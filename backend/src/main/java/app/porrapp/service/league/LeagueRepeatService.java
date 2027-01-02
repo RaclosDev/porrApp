@@ -5,6 +5,7 @@ import app.porrapp.exception.BusinessException;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
 import app.porrapp.model.League;
+import app.porrapp.model.LeagueBan;
 import app.porrapp.model.Match;
 import app.porrapp.model.MatchSelectionMode;
 import app.porrapp.model.Membership;
@@ -14,6 +15,7 @@ import app.porrapp.model.SeasonPhase;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.EditionFollowedTeamRepository;
 import app.porrapp.repository.EditionRepository;
+import app.porrapp.repository.LeagueBanRepository;
 import app.porrapp.repository.LeagueRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
@@ -45,6 +47,7 @@ public class LeagueRepeatService {
     private final LeagueRepository leagueRepository;
     private final EditionRepository editionRepository;
     private final MembershipRepository membershipRepository;
+    private final LeagueBanRepository banRepository;
     private final MatchRepository matchRepository;
     private final EditionFollowedTeamRepository followedTeamRepository;
     private final LeagueSeasons leagueSeasons;
@@ -124,6 +127,10 @@ public class LeagueRepeatService {
                     .build());
         }
         membershipRepository.saveAll(members);
+        // Los expulsados de la vieja tampoco entran en la nueva.
+        banRepository.saveAll(banRepository.findByIdLeagueIdOrderByBannedAtDesc(old.getId()).stream()
+                .map(ban -> new LeagueBan(new LeagueBan.Key(created.getId(), ban.getId().userId()), ban.getBannedAt()))
+                .toList());
         return members.size();
     }
 

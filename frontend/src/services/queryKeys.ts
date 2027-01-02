@@ -45,6 +45,7 @@ export const queryKeys = {
   featuredGroup: () => key('featuredGroup'),
   recentPushNotifications: () => key('recentPushNotifications'),
   groupMembers: (groupId?: Id) => key('groupMembers', asText(groupId)),
+  kickedMembers: (groupId?: Id) => key('kickedMembers', asText(groupId)),
   leagueScoring: (groupId?: Id) => key('leagueScoring', asText(groupId)),
   leaguePrizes: (groupId?: Id) => key('leaguePrizes', asText(groupId)),
   predictions: (groupId?: Id) => key('predictions', asText(groupId)),

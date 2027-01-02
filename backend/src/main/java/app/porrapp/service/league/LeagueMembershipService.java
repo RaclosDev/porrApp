@@ -1,23 +1,30 @@
 package app.porrapp.service.league;
 
+import app.porrapp.dto.KickedMemberDTO;
 import app.porrapp.dto.LeagueMemberDTO;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.League;
+import app.porrapp.model.LeagueBan;
 import app.porrapp.model.Membership;
 import app.porrapp.model.UserAccount;
+import app.porrapp.repository.LeagueBanRepository;
 import app.porrapp.repository.LeagueRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.service.prediction.SurvivorLeavers;
-import app.porrapp.util.JoinCodeGenerator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Miembros de una liga: alta, baja, expulsión, pagos y cambio de administrador. */
 @Service
@@ -33,6 +40,7 @@ public class LeagueMembershipService {
     private final ScoreboardRoster scoreboardRoster;
     private final LeaguePrizesService prizesService;
     private final SurvivorLeavers survivorLeavers;
+    private final LeagueBanRepository banRepository;
 
     /** Miembros que admite una liga de predicciones por defecto; la mayor de producción tiene 21. */
     static final int DEFAULT_MAX_MEMBERS = 200;
@@ -56,6 +64,9 @@ public class LeagueMembershipService {
 
         Membership.MembershipId memId = new Membership.MembershipId(user.getId(), group.getId());
         if (!membershipRepository.existsById(memId)) {
+            if (banRepository.existsById(new LeagueBan.Key(group.getId(), user.getId()))) {
+                throw BusinessException.forbidden("Te expulsaron de esta liga. Pide a quien la administra que te deje volver.");
+            }
             // Sin tope, la clasificación, los miembros y las estadísticas crecen sin límite con la liga. Volver a
             // unirse a una liga de la que ya se es miembro no cuenta, ni se echa a nadie de una que ya lo rebasa.
             if (group.isPool() && membershipRepository.countByLeagueId(group.getId()) >= maxMembers) {
@@ -178,7 +189,8 @@ public class LeagueMembershipService {
     }
 
     /**
-     * Expulsa a un participante de la liga eliminando sus pronósticos y membresía.
+     * Expulsa a un participante de la liga eliminando sus pronósticos y membresía. No puede volver a entrar hasta que
+     * quien administra lo deje.
      */
     @Transactional
     // La lista de ligas del expulsado se indexa por su email, que no llega aquí; las expulsiones son raras.
@@ -207,13 +219,28 @@ public class LeagueMembershipService {
         Membership.MembershipId memId = new Membership.MembershipId(targetUserId, groupId);
         membershipRepository.deleteById(memId);
 
-        // El expulsado conoce el código: sin cambiarlo podría volver a entrar al momento.
-        String newCode;
-        do {
-            newCode = JoinCodeGenerator.next();
-        } while (leagueRepository.findByJoinCode(newCode).isPresent());
-        group.setJoinCode(newCode);
-        leagueRepository.save(group);
+        // El código no cambia, para que siga valiendo el QR que ya se haya repartido: se cierra el paso a la persona.
+        banRepository.save(new LeagueBan(new LeagueBan.Key(groupId, targetUserId), Instant.now()));
+    }
+
+    /** Los expulsados de la liga, del último al primero. Solo para quien la administra. */
+    @Transactional(readOnly = true)
+    public List<KickedMemberDTO> kicked(Long groupId, String email) {
+        LeagueAdmins.require(leagueRepository, groupId, email);
+        List<Long> ids = banRepository.findByIdLeagueIdOrderByBannedAtDesc(groupId).stream()
+                .map(ban -> ban.getId().userId()).toList();
+        Map<Long, UserAccount> users = userAccountRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(UserAccount::getId, Function.identity()));
+        return ids.stream().map(users::get).filter(Objects::nonNull)
+                .map(user -> new KickedMemberDTO(user.getId(), user.getParticipantName(), user.getAvatarUrl()))
+                .toList();
+    }
+
+    /** Deja que un expulsado vuelva a entrar con el código; repetirlo no falla. */
+    @Transactional
+    public void allowBack(Long groupId, Long targetUserId, String email) {
+        LeagueAdmins.requireLocked(leagueRepository, groupId, email);
+        banRepository.deleteById(new LeagueBan.Key(groupId, targetUserId));
     }
 
     /**

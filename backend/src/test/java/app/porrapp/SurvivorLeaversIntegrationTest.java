@@ -130,6 +130,7 @@ class SurvivorLeaversIntegrationTest {
         start(firstOpen);
 
         membershipService.kick(league.getId(), player.getId(), admin.getGoogleEmail());
+        membershipService.allowBack(league.getId(), player.getId(), admin.getGoogleEmail());
         membershipService.join(league.getId(), player.getGoogleEmail());
 
         assertOut("Jornada 1", true);

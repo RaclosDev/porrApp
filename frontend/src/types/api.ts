@@ -813,6 +813,13 @@ export interface PaymentStatusResponse {
   paymentStatus: PaymentStatus;
 }
 
+/** Alguien expulsado de una liga. */
+export interface KickedMember {
+  userId: number;
+  participantName: string;
+  avatarUrl: string | null;
+}
+
 export interface JoinCodeResponse {
   joinCode: string;
 }

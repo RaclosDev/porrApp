@@ -664,10 +664,10 @@ export default function LeagueMembersTab({
                         >
                           <span>
                             {predicts
-                              ? '¿Expulsar? Perderá sus predicciones y el código cambiará.'
+                              ? '¿Expulsar? Perderá sus predicciones y no podrá volver a entrar.'
                               : poker
-                                ? '¿Expulsar? Saldrá de los torneos sin empezar y el código cambiará.'
-                                : '¿Expulsar? El código cambiará.'}
+                                ? '¿Expulsar? Saldrá de los torneos sin empezar y no podrá volver a entrar.'
+                                : '¿Expulsar? No podrá volver a entrar.'}
                           </span>
                           <button
                             type="button"

@@ -5,6 +5,7 @@ import type {
   LeagueSummary,
   GroupMember,
   JoinCodeResponse,
+  KickedMember,
   LeagueScoring,
   LeagueImageResponse,
   LeagueStanding,
@@ -359,6 +360,15 @@ export const kickGroupMember = (groupId: number | string, userId: number) =>
   request<StatusResponse>(`/groups/${groupId}/members/${userId}`, {
     method: 'DELETE',
     fallbackError: 'Error al expulsar al miembro',
+  });
+
+export const fetchKickedMembers = (groupId: number | string) =>
+  request<KickedMember[]>(`/groups/${groupId}/kicked`);
+
+export const allowMemberBack = (groupId: number | string, userId: number) =>
+  request<StatusResponse>(`/groups/${groupId}/kicked/${userId}`, {
+    method: 'DELETE',
+    fallbackError: 'No se ha podido dejar que vuelva',
   });
 
 export const regenerateGroupJoinCode = (groupId: number | string) =>

@@ -6,6 +6,7 @@ import app.porrapp.dto.LeagueMemberDTO;
 import app.porrapp.dto.LeagueResponseDTO;
 import app.porrapp.dto.LeagueUpdateDTO;
 import app.porrapp.dto.JoinCodeResponse;
+import app.porrapp.dto.KickedMemberDTO;
 import app.porrapp.dto.LeagueSummaryDTO;
 import app.porrapp.dto.MemberPaymentRequest;
 import app.porrapp.dto.PaymentStatusResponse;
@@ -177,7 +178,7 @@ public class LeagueController {
         return PaymentStatusResponse.success(status);
     }
 
-    /** Expulsa a un participante. Solo el administrador. */
+    /** Expulsa a un participante, que no podrá volver a entrar. El código no cambia. Solo el administrador. */
     @DeleteMapping("/{id}/members/{userId}")
     public StatusResponse kickMember(@PathVariable Long id, @PathVariable Long userId, Principal principal) {
         membershipService.kick(id, userId, principal.getName());
@@ -185,6 +186,19 @@ public class LeagueController {
         // Ya no es miembro y el aviso de la liga no le llega: solo se le dice que ha dejado de estar.
         webSocketService.notifyRemovedFromLeague(id, Set.of(userId));
         return StatusResponse.success("Miembro expulsado");
+    }
+
+    /** Los expulsados. Solo el administrador. */
+    @GetMapping("/{id}/kicked")
+    public List<KickedMemberDTO> getKicked(@PathVariable Long id, Principal principal) {
+        return membershipService.kicked(id, principal.getName());
+    }
+
+    /** Deja que un expulsado vuelva a entrar con el código. Solo el administrador. */
+    @DeleteMapping("/{id}/kicked/{userId}")
+    public StatusResponse allowBack(@PathVariable Long id, @PathVariable Long userId, Principal principal) {
+        membershipService.allowBack(id, userId, principal.getName());
+        return StatusResponse.success("Ya puede volver a entrar");
     }
 
     public record MemberRoleRequest(

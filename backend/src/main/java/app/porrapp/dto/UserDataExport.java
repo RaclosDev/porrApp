@@ -22,7 +22,12 @@ public record UserDataExport(
         List<PokerTournamentEntry> pokerTournaments,
         List<LeftLeague> leftLeagues,
         List<SurvivorLeftRound> survivorLeftRounds,
-        List<CashMove> cashMoves) {
+        List<CashMove> cashMoves,
+        List<Ban> bans) {
+
+    /** Liga de la que se ha expulsado a la cuenta y a la que no puede volver. */
+    public record Ban(Long leagueId, Instant at) {
+    }
 
     /** Dinero apuntado en su saldo en una liga que se paga por jornadas; en negativo, lo que se le ha pagado. */
     public record CashMove(Long leagueId, int cents, Instant at) {
