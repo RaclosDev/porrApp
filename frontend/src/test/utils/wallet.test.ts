@@ -205,6 +205,29 @@ describe('pasar al saldo una liga que pagaba de varias en varias', () => {
     expect(balances(conf, after)).toEqual({ Ana: 1000, Blas: 250, Carla: -250 });
   });
 
+  it('una jornada adelantada no se da por pagada: se descuenta del saldo', () => {
+    const rounds = [
+      round(1, { 1: 9 }),
+      round(2, null, true),
+      // Ya se ha jugado algún partido de la 3, antes que la 2.
+      { ...round(3, null), date: at(3) },
+    ];
+    const players = prizePlayers([row(1, 'Ana'), row(2, 'Blas')]);
+    const now = START + 5 * DAY;
+    const perRound = { ...byRound, feeCents: 100, roundsPerPayment: 1, wallet: null };
+    const before = { config: perRound, rounds, players, ended: false, now };
+    const next = startWallet(before, withPaidKept(before, { ...perRound, wallet: WALLET }), [
+      row(1, 'Ana'),
+      row(2, 'Blas'),
+    ]) as ReturnType<typeof config>;
+    expect(next.wallet.from).toBe('Jornada 2');
+    expect(next.wallet.opening).toBeNull();
+    expect(balances(next, { rounds, players, ended: false, moves: [], now })).toEqual({
+      Ana: -100,
+      Blas: -100,
+    });
+  });
+
   it('sin premios antes, el saldo empieza donde se elige', () => {
     const next = startWallet(null, { ...byRound, fromRound: 'Jornada 3' }, rows);
     expect(next.wallet?.from).toBe('Jornada 3');

@@ -404,6 +404,23 @@ it.each([
   expect(confirmAction).not.toHaveBeenCalled();
 });
 
+it('en «Todo» sale también quien ha puesto dinero y no ha ganado nada', async () => {
+  api.fetchLeaguePrizes.mockResolvedValue({
+    config: { ...config, roundsPerPayment: 1 },
+    version: 1,
+  });
+  api.fetchLeaderboardMatchdays.mockResolvedValue([
+    day(1, true, { 1: 9 }),
+    day(2, true, { 1: 9 }),
+    day(3, false, {}),
+  ]);
+  setup(false);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Todo' }));
+  const going = screen.getByRole('region', { name: 'Quién va ganando' });
+  expect(within(going).getByText('Ana')).toBeInTheDocument();
+  expect(within(going).getByText('Luis')).toBeInTheDocument();
+});
+
 describe('con un saldo por persona', () => {
   const wallet = {
     from: 'Jornada 1',

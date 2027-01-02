@@ -109,7 +109,7 @@ export function walletLines(
 
 /**
  * Empieza con el saldo sin tocar lo ya jugado. Los pagos anteriores se quedan con quien los jugó; quien había
- * pagado el que está en curso empieza con ese dinero, porque sus jornadas se descuentan ahora una a una.
+ * pagado el que está en curso, si es de varias jornadas, empieza con ese dinero, porque sus jornadas se descuentan ahora una a una.
  *
  * @param before lo guardado hasta ahora, con sus jornadas; null si la liga no tenía premios
  * @param next   los ajustes nuevos, con su saldo sin empezar
@@ -143,13 +143,11 @@ export function startWallet(
     const out = new Set([...everyone, ...period.eligible.map((player) => player.key)]);
     excluded[period.key] = [...out].filter((key) => !played.has(key));
   }
-  const inCourse = periods.find(
-    (period) =>
-      !period.apart &&
-      period.status === 'live' &&
-      indexOf(period.key) >= start &&
-      period.labels.length > 0,
-  );
+  // De una sola jornada no se sabe si ya la habían dado: «pagado» pudo ser por las anteriores. Y una que se
+  // adelanta, con otras por empezar antes, tampoco está cobrada.
+  const following = periods.find((period) => !period.apart && indexOf(period.key) >= start);
+  const inCourse =
+    following?.status === 'live' && following.labels.length > 1 ? following : undefined;
   return {
     ...next,
     excluded,
