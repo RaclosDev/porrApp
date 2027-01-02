@@ -48,6 +48,8 @@ const VALID: Record<Exclude<keyof LeagueDraft, 'scoring' | 'matches'>, Check> = 
   eventSeries: oneOf(Object.keys(EVENT_SERIES_LABELS)),
   cardSegments: listOf(oneOf(CARD_SEGMENTS)),
   entryFee: isBoolean,
+  feeByRound: isBoolean,
+  roundFee: isString,
   name: isString,
   rules: isString,
   image: (value) => typeof value === 'string' && value.startsWith('data:image/'),

@@ -18,18 +18,24 @@ import java.time.Instant;
  * @param lockMode          cómo se cierran las predicciones; null para el cierre por defecto
  * @param lockOffsetMinutes margen antes del partido en los cierres que dependen de los partidos
  * @param lockDate          fecha de cierre cuando el modo es {@link PredictionLockMode#FIXED_DATE}
+ * @param roundFeeCents     cuota por jornada, en céntimos, si se paga por jornadas; null si no
  * @param matchSelection    partidos que entran en una liga por jornadas; null para todos
  */
 public record LeagueSetup(String rules, Boolean entryFee, ScoringRuleSet scoring,
                           PredictionLockMode lockMode, Integer lockOffsetMinutes, Instant lockDate,
-                          MatchSelectionRequest matchSelection) {
+                          MatchSelectionRequest matchSelection, Integer roundFeeCents) {
 
     /** Sin ajustes: la liga se crea como hasta ahora. */
-    public static final LeagueSetup NONE = new LeagueSetup(null, null, null, null, null, null, null);
+    public static final LeagueSetup NONE = new LeagueSetup(null, null, null, null, null, null);
 
     public LeagueSetup(String rules, Boolean entryFee, ScoringRuleSet scoring, PredictionLockMode lockMode,
                        Integer lockOffsetMinutes, Instant lockDate) {
-        this(rules, entryFee, scoring, lockMode, lockOffsetMinutes, lockDate, null);
+        this(rules, entryFee, scoring, lockMode, lockOffsetMinutes, lockDate, null, null);
+    }
+
+    public LeagueSetup(String rules, Boolean entryFee, ScoringRuleSet scoring, PredictionLockMode lockMode,
+                       Integer lockOffsetMinutes, Instant lockDate, MatchSelectionRequest matchSelection) {
+        this(rules, entryFee, scoring, lockMode, lockOffsetMinutes, lockDate, matchSelection, null);
     }
 
     public LeagueSetup {
@@ -50,6 +56,7 @@ public record LeagueSetup(String rules, Boolean entryFee, ScoringRuleSet scoring
     }
 
     boolean isEmpty() {
-        return !hasLeagueFields() && scoring == null && lockMode == null && matchSelection == null;
+        return !hasLeagueFields() && scoring == null && lockMode == null && matchSelection == null
+                && roundFeeCents == null;
     }
 }

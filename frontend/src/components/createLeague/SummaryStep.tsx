@@ -10,6 +10,7 @@ import { describeSegments } from '../../utils/fights';
 import { LeagueAvatar } from '../Avatar';
 import { describeLockOffset } from '../groups/custom/lockModes';
 import { EVENT_SERIES_LABELS, SPORT_LABELS, type DraftContext } from './draft/competitions';
+import { describeFee } from './draft/fee';
 import { formatCopy } from './draft/formatCopy';
 import {
   isFightNights,
@@ -159,7 +160,7 @@ export default function SummaryStep({
       : []),
     { label: 'Cierre', value: describeLock(draft, ctx), step: 'rules' },
     { label: 'Puntuación', value: describeScoring(draft, ctx), step: 'rules' },
-    { label: 'Cuota', value: draft.entryFee ? 'Sí' : 'Sin cuota', step: 'rules' },
+    { label: 'Cuota', value: describeFee(draft, ctx), step: 'rules' },
     { label: 'Visibilidad', value: 'Privada, con invitación', step: null },
     {
       label: 'Nombre',

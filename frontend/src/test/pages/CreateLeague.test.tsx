@@ -109,7 +109,7 @@ it('crea una liga por jornadas paso a paso y deja el código para invitar', asyn
   openRules();
 
   fireEvent.click(screen.getByRole('radio', { name: 'Por días' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: /La liga tiene cuota/ }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Pago único' }));
   next();
 
   fireEvent.change(screen.getByLabelText('Nombre de la liga'), { target: { value: 'Amigos' } });
@@ -206,6 +206,35 @@ it('una liga creada que ya no existe lleva a Mis ligas', async () => {
   renderAt('/crear-liga?creada=99');
   await waitFor(() => expect(screen.queryByText('Cargando la liga')).not.toBeInTheDocument());
   expect(screen.queryByRole('heading', { name: 'Liga creada' })).not.toBeInTheDocument();
+});
+
+it('la cuota por jornadas pide cuánto cuesta cada una y crea la liga con ella', async () => {
+  vi.mocked(createGroup).mockResolvedValue(
+    group({ id: 7, name: 'Amigos', entryFee: true, roundPayments: true }),
+  );
+  renderAt();
+  fireEvent.click(await screen.findByRole('radio', { name: 'Fútbol' }));
+  next();
+  fireEvent.click(screen.getByRole('radio', { name: 'LaLiga' }));
+  next();
+  openRules();
+  const howToPay = screen.getByRole('group', { name: 'Cómo se paga la cuota' });
+  fireEvent.click(within(howToPay).getByRole('radio', { name: 'Por jornadas' }));
+  const fee = screen.getByLabelText('Cuota por jornada, en euros');
+  fireEvent.change(fee, { target: { value: '0' } });
+  next();
+  expect(screen.getByText(/Entre 0,01 € y 10.000 €/)).toBeInTheDocument();
+  fireEvent.change(fee, { target: { value: '1,50' } });
+  next();
+  setName('Amigos');
+  next();
+  expect(screen.getByText(/^1,50?\s€ por jornada$/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Crear liga' }));
+  await waitFor(() => expect(createGroup).toHaveBeenCalled());
+  expect(vi.mocked(createGroup).mock.calls[0][0]).toMatchObject({
+    entryFee: true,
+    roundFeeCents: 150,
+  });
 });
 
 it('un valor a medias que un interruptor oculta no impide seguir', async () => {

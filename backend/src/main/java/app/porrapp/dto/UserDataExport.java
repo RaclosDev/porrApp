@@ -21,7 +21,12 @@ public record UserDataExport(
         List<PokerSong> pokerSongs,
         List<PokerTournamentEntry> pokerTournaments,
         List<LeftLeague> leftLeagues,
-        List<SurvivorLeftRound> survivorLeftRounds) {
+        List<SurvivorLeftRound> survivorLeftRounds,
+        List<CashMove> cashMoves) {
+
+    /** Dinero apuntado en su saldo en una liga que se paga por jornadas; en negativo, lo que se le ha pagado. */
+    public record CashMove(Long leagueId, int cents, Instant at) {
+    }
 
     /** Jornada empezada de una liga superviviente de la que la cuenta salió, con lo elegido: si vuelve, sigue contando. */
     public record SurvivorLeftRound(Long leagueId, String round, Long matchId, String sign) {

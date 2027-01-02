@@ -456,6 +456,7 @@ export default function GroupsDashboard() {
               ? undefined
               : Boolean(selectedGroupForMembers.entryFee)
           }
+          roundPayments={selectedGroupForMembers.roundPayments}
           entryFeeNote={selectedGroupForMembers.entryFeeNote ?? ''}
           onEntryFeeNoteChanged={(entryFeeNote) => {
             patchOpenGroup({ entryFeeNote });

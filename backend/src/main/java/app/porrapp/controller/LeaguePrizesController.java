@@ -1,5 +1,6 @@
 package app.porrapp.controller;
 
+import app.porrapp.dto.CashMoveRequest;
 import app.porrapp.dto.LeaguePrizesConfig;
 import app.porrapp.dto.LeaguePrizesResponse;
 import app.porrapp.dto.StatusResponse;
@@ -28,8 +29,24 @@ public class LeaguePrizesController {
     @PutMapping
     public LeaguePrizesResponse savePrizes(@PathVariable Long id, @Valid @RequestBody LeaguePrizesConfig config,
                                            @RequestParam(required = false) Long version,
+                                           @RequestParam(defaultValue = "false") boolean wallet,
                                            Principal principal) {
-        LeaguePrizesResponse saved = leaguePrizesService.save(id, config, version, principal.getName());
+        LeaguePrizesResponse saved = leaguePrizesService.save(id, config, version, wallet, principal.getName());
+        webSocketService.notifyLeagueChanged(id);
+        return saved;
+    }
+
+    @PostMapping("/moves")
+    public LeaguePrizesResponse addMove(@PathVariable Long id, @Valid @RequestBody CashMoveRequest move,
+                                        Principal principal) {
+        LeaguePrizesResponse saved = leaguePrizesService.addMove(id, move, principal.getName());
+        webSocketService.notifyLeagueChanged(id);
+        return saved;
+    }
+
+    @DeleteMapping("/moves/{moveId}")
+    public LeaguePrizesResponse removeMove(@PathVariable Long id, @PathVariable Long moveId, Principal principal) {
+        LeaguePrizesResponse saved = leaguePrizesService.removeMove(id, moveId, principal.getName());
         webSocketService.notifyLeagueChanged(id);
         return saved;
     }

@@ -141,6 +141,104 @@
     font-weight: 500;
   }
 
+  .wallet-owed {
+    color: var(--miss);
+    white-space: nowrap;
+  }
+
+  button.wallet-row {
+    width: 100%;
+    border-width: 0 0 1px;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .prizes-balance-cents.is-owed,
+  .wallet-total.is-owed {
+    color: var(--miss);
+  }
+
+  .prizes-balance-cents.is-in {
+    color: var(--hit);
+  }
+
+  .wallet-total {
+    color: var(--text-main);
+    font-family: 'Anton', 'Arial Narrow', sans-serif;
+    font-size: 1.5rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .wallet-form {
+    gap: 12px;
+  }
+
+  .wallet-amount {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+
+  .wallet-quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .wallet-chip {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: rgb(var(--ink-rgb) / 0.05);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+
+  .wallet-chip strong {
+    color: var(--text-main);
+  }
+
+  .wallet-hint {
+    margin: 0;
+  }
+
+  .wallet-icon {
+    display: inline-flex;
+    flex: 0 0 36px;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgb(var(--ink-rgb) / 0.07);
+    color: var(--text-muted);
+  }
+
+  .wallet-icon.is-prize {
+    color: var(--hit);
+  }
+
+  .wallet-remove {
+    display: inline-flex;
+    flex: 0 0 44px;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -12px;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
   .prizes-rows {
     display: flex;
     flex-direction: column;

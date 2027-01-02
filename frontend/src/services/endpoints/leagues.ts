@@ -51,6 +51,8 @@ export interface CreateGroupRequest {
   pichichi: boolean;
   rules?: string;
   entryFee?: boolean;
+  /** Cuota de cada jornada, en céntimos, si se paga por jornadas. */
+  roundFeeCents?: number;
   scoring?: ScoringRules;
   lockMode?: CustomLockMode;
   lockOffsetMinutes?: number;

@@ -9,7 +9,8 @@ import type {
   PoolFormat,
   SeasonPhase,
 } from '../types/api';
-import type { PaidTerms, PrizeLeaver, PrizesConfig } from '../services/endpoints/prizes';
+import type { CashMove, PaidTerms, PrizeLeaver, PrizesConfig } from '../services/endpoints/prizes';
+import { walletCents } from './walletCents';
 
 export interface PrizePlayer {
   /** `u` + id de usuario o, sin cuenta, `p` + id de su predicción. */
@@ -58,6 +59,8 @@ export interface PrizePeriod {
   current: boolean;
   /** Se jugó entero antes de tiempo y se guardó aparte: no dice por dónde va la liga. */
   apart: boolean;
+  /** Sale del saldo de cada uno; si no, se pagó aparte. */
+  fromWallet: boolean;
   /** Lo que ha puesto cada uno en él. */
   feeCents: number;
   /** Jornadas que cubre; vacío si la liga no va por jornadas. */
@@ -226,6 +229,8 @@ export interface PrizeInput {
   ended: boolean;
   /** Todas las jornadas de la competición, también las que no llevan premio; sin ellas no se sabe cuándo acabó. */
   calendar?: MatchdayPoints[];
+  /** Dinero apuntado en los saldos; solo cuenta si la liga se paga por jornadas. */
+  moves?: CashMove[];
   now?: number;
 }
 
@@ -266,6 +271,7 @@ export function prizePeriods({
   players,
   ended,
   calendar = rounds,
+  moves = [],
   now = Date.now(),
 }: PrizeInput): PrizePeriod[] {
   const indexOf = (label: string | null) => rounds.findIndex((round) => round.label === label);
@@ -311,7 +317,10 @@ export function prizePeriods({
     chunks.push({ chunk: [], terms: (ended && previous[0]) || config, full: false });
   }
 
-  return chunks.map(({ chunk, terms, full, apart = false }) => {
+  const wallet = config.wallet;
+  const walletFrom = wallet ? Math.max(0, indexOf(wallet.from)) : Infinity;
+  const periods: PrizePeriod[] = [];
+  for (const { chunk, terms, full, apart = false } of chunks) {
     // Toda la competición: el premio final va por la clasificación general, con pichichi y demás extras.
     const whole =
       !terms.roundsPerPayment &&
@@ -336,7 +345,16 @@ export function prizePeriods({
     });
     // Una vez cada uno: si se fue y ha vuelto, cuenta el de entonces, que va detrás.
     const eligible = [...new Map(playing.map((player) => [player.key, player])).values()];
-    const inPlay = eligible.filter((player) => !out.has(player.key));
+    const fromWallet = chunk.length > 0 && rounds.indexOf(chunk[0]) >= walletFrom;
+    // Lo apuntado con la jornada ya acabada no mete a nadie en su bote.
+    const inTime = over ? moves.filter((move) => !(Date.parse(move.at) > end)) : moves;
+    const inPlay = eligible.filter(
+      (player) =>
+        !out.has(player.key) &&
+        (!fromWallet ||
+          !wallet?.mustHaveFunds ||
+          walletCents(wallet, player.key, periods, inTime) >= terms.feeCents),
+    );
     const potCents = inPlay.length * terms.feeCents;
     const roundsCents = chunk.length ? Math.floor((potCents * terms.roundPercent) / 100) : 0;
     const finalCents = potCents - roundsCents;
@@ -354,9 +372,10 @@ export function prizePeriods({
       status = chunk.some((round) => roundStatus(round, now) !== 'upcoming') ? 'live' : 'upcoming';
     }
 
-    return {
+    periods.push({
       key,
       status,
+      fromWallet,
       closed: status === 'done' && (ended || full),
       current: chunk.some((round) => round.current),
       apart,
@@ -378,21 +397,23 @@ export function prizePeriods({
           )
         : [],
       final: finalCents ? award('', status, finalCents, inPlay, pointsOf, terms.shares) : null,
-    };
-  });
+    });
+  }
+  return periods;
 }
 
 /** Lo que se elige en los ajustes. «Desde» y «Hasta» van juntos: por separado podrían quedar al revés. */
 const FIELDS: (keyof PrizesConfig)[][] = [
   ['feeCents'],
-  ['roundsPerPayment'],
+  // Con saldo se paga siempre jornada a jornada: van juntos.
+  ['roundsPerPayment', 'wallet'],
   ['roundPercent'],
   ['shares'],
   ['fromRound', 'toRound'],
 ];
 
 const sameFields = (a: PrizesConfig, b: PrizesConfig, fields: (keyof PrizesConfig)[]) =>
-  fields.every((field) => JSON.stringify(a[field]) === JSON.stringify(b[field]));
+  fields.every((field) => JSON.stringify(a[field] ?? null) === JSON.stringify(b[field] ?? null));
 
 /**
  * Junta mis ajustes con lo que otra persona guardó desde que los abrí (`base`). Si hemos cambiado lo mismo,

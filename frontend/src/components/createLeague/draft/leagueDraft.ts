@@ -56,6 +56,10 @@ export interface LeagueDraft {
   /** UFC: partes de la cartelera de cada velada que entran (las tres, la velada completa). */
   cardSegments: CardSegment[];
   entryFee: boolean;
+  /** La cuota se paga por jornadas, de un saldo; solo vale si la liga va por jornadas (`paysByRound`). */
+  feeByRound: boolean;
+  /** Cuota de cada jornada, en euros, tal como se escribe. */
+  roundFee: string;
   name: string;
   rules: string;
   /** Imagen ya recortada, como data URL; se sube al crear la liga. */
@@ -88,6 +92,8 @@ export const emptyDraft = (): LeagueDraft => ({
   eventSeries: null,
   cardSegments: [...CARD_SEGMENTS],
   entryFee: false,
+  feeByRound: false,
+  roundFee: '1',
   name: '',
   rules: '',
   image: null,
@@ -161,3 +167,11 @@ export const cardSelectionApplies = (draft: LeagueDraft, ctx: DraftContext) =>
 
 /** Con el formato elegido, la puntuación se puede personalizar (en superviviente: puntos, vidas y empate). */
 export const scoringEditable = (draft: LeagueDraft) => draft.poolFormat != null;
+
+/** La liga puntúa jornada a jornada: su cuota se puede pagar así. */
+export const playsRounds = (draft: LeagueDraft) =>
+  draft.poolFormat === 'MATCH_DAY' ||
+  (draft.poolFormat === 'SEASON' && draft.seasonPhases.includes('MATCHDAYS'));
+
+export const paysByRound = (draft: LeagueDraft) =>
+  draft.entryFee && draft.feeByRound && playsRounds(draft);

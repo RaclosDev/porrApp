@@ -12,6 +12,8 @@ const api = vi.hoisted(() => ({
   fetchLeaguePrizes: vi.fn(),
   saveLeaguePrizes: vi.fn(),
   removeLeaguePrizes: vi.fn(),
+  addCashMove: vi.fn(),
+  removeCashMove: vi.fn(),
   fetchMyLeagueSummaries: vi.fn(),
   fetchGroupMembers: vi.fn(),
   fetchLeaderboardMatchdays: vi.fn(),
@@ -79,11 +81,24 @@ it('quien administra pone los premios y ve quién va ganando', async () => {
   await waitFor(() =>
     expect(api.saveLeaguePrizes).toHaveBeenCalledWith(
       9,
-      { ...config, feeCents: 150, roundsPerPayment: 1, fromRound: 'Jornada 2' },
+      {
+        ...config,
+        feeCents: 150,
+        roundsPerPayment: 1,
+        fromRound: 'Jornada 2',
+        // Pagando cada jornada se lleva un saldo por persona.
+        wallet: {
+          from: 'Jornada 2',
+          prizesToWallet: true,
+          mustHaveFunds: false,
+          carryPrizes: true,
+          opening: null,
+        },
+      },
       0,
     ),
   );
-  expect(await screen.findByText('Bote')).toBeInTheDocument();
+  expect(await screen.findByRole('tab', { name: 'Saldos' })).toBeInTheDocument();
 });
 
 it('un reparto que suma 100 con un puesto a 0 dice por qué no se puede guardar', async () => {
@@ -275,13 +290,15 @@ it('cambiar la cuota a mitad apunta la de los pagos terminados y enseña la suya
   });
   setup(true);
   fireEvent.click(await screen.findByRole('button', { name: 'Configurar los premios' }));
-  fireEvent.change(screen.getByLabelText('Cuota por persona'), { target: { value: '7' } });
+  fireEvent.change(screen.getByLabelText('Cuota por jornada'), { target: { value: '7' } });
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  expect(await screen.findByRole('tab', { name: 'Por jornada' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Por jornada' }));
   expect(await screen.findByRole('button', { name: /^2 × 5\s€/ })).toBeInTheDocument();
   expect(api.saveLeaguePrizes.mock.lastCall?.[1].previous).toEqual([
     { through: 'Jornada 1', feeCents: 500, roundsPerPayment: 1, roundPercent: 100, shares: [100] },
   ]);
-  fireEvent.click(screen.getByRole('button', { name: 'Pago siguiente' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Siguiente jornada' }));
   expect(screen.getByRole('button', { name: /^2 × 7\s€/ })).toBeInTheDocument();
 });
 
@@ -385,4 +402,66 @@ it.each([
     expect(screen.getByLabelText('Cuota por persona')).toHaveValue('7');
   }
   expect(confirmAction).not.toHaveBeenCalled();
+});
+
+describe('con un saldo por persona', () => {
+  const wallet = {
+    from: 'Jornada 1',
+    prizesToWallet: true,
+    mustHaveFunds: false,
+    carryPrizes: true,
+    opening: null,
+  };
+  const saved = { config: { ...config, feeCents: 100, roundsPerPayment: 1, wallet }, version: 1 };
+  const cash = (id: number, key: string, cents: number) => ({
+    id,
+    key,
+    cents,
+    at: '2019-12-31T10:00:00Z',
+  });
+
+  it('apunta lo que da quien debe, y se puede quitar', async () => {
+    api.fetchLeaguePrizes.mockResolvedValue(saved);
+    api.addCashMove.mockResolvedValue({ ...saved, moves: [cash(5, 'u2', 100)] });
+    api.removeCashMove.mockResolvedValue({ ...saved, moves: [] });
+    vi.mocked(confirmAction).mockResolvedValue(true);
+    setup(true);
+    // Luis pagó la primera jornada sin tener saldo; Ana la ganó.
+    fireEvent.click(await screen.findByRole('button', { name: /Luis.*Debe/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Lo que debe/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
+    expect(await screen.findByText('Ha puesto')).toBeInTheDocument();
+    expect(api.addCashMove).toHaveBeenCalledWith(9, {
+      key: 'u2',
+      cents: 100,
+      requestId: expect.any(String),
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Quitar: Ha puesto/ }));
+    await waitFor(() => expect(api.removeCashMove).toHaveBeenCalledWith(9, 5));
+    await waitFor(() => expect(screen.queryByText('Ha puesto')).not.toBeInTheDocument());
+  });
+
+  it('lo que se paga a alguien se apunta en negativo', async () => {
+    api.fetchLeaguePrizes.mockResolvedValue({ ...saved, moves: [cash(5, 'u1', 300)] });
+    api.addCashMove.mockResolvedValue(saved);
+    setup(true);
+    fireEvent.click(await screen.findByRole('button', { name: /Ana/ }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Le pago' }));
+    fireEvent.change(screen.getByLabelText('Cantidad'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
+    await waitFor(() =>
+      expect(api.addCashMove).toHaveBeenCalledWith(
+        9,
+        expect.objectContaining({ key: 'u1', cents: -200 }),
+      ),
+    );
+  });
+
+  it('un miembro ve los saldos sin poder apuntar', async () => {
+    api.fetchLeaguePrizes.mockResolvedValue(saved);
+    setup(false);
+    expect(await screen.findByRole('list', { name: 'Saldos' })).toHaveTextContent('Luis');
+    expect(screen.queryByRole('button', { name: /Luis/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Configurar los premios' })).toBeNull();
+  });
 });

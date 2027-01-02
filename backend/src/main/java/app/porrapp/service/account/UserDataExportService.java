@@ -15,6 +15,7 @@ import app.porrapp.model.PokerSession;
 import app.porrapp.model.BoardSidePlayer;
 import app.porrapp.model.ScorerPick;
 import app.porrapp.model.UserAccount;
+import app.porrapp.repository.LeagueCashMoveRepository;
 import app.porrapp.repository.LeaguePrizeLeaverRepository;
 import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MembershipRepository;
@@ -70,6 +71,7 @@ public class UserDataExportService {
     private final BoardNightRepository boardNightRepository;
     private final BoardNightPlayerRepository boardNightPlayerRepository;
     private final LeaguePrizeLeaverRepository leaguePrizeLeaverRepository;
+    private final LeagueCashMoveRepository leagueCashMoveRepository;
     private final SurvivorLeftPickRepository leftPickRepository;
 
     @Transactional(readOnly = true)
@@ -202,13 +204,17 @@ public class UserDataExportService {
                         l.getPointsJson()))
                 .toList();
 
+        var cashMoves = leagueCashMoveRepository.findByPlayerKeyOrderById("u" + user.getId()).stream()
+                .map(m -> new UserDataExport.CashMove(m.getLeagueId(), m.getAmountCents(), m.getCreatedAt()))
+                .toList();
+
         var leftRounds = leftPickRepository.findByIdUserId(user.getId()).stream()
                 .map(pick -> new UserDataExport.SurvivorLeftRound(pick.getId().getLeagueId(), pick.getId().getRound(),
                         pick.getMatchId(), pick.getSign()))
                 .toList();
 
         return new UserDataExport(Instant.now(), profile, leagues, predictionExports, devices, notifications, passkeys,
-                boardGames, pokerSongs, pokerTournaments, leftLeagues, leftRounds);
+                boardGames, pokerSongs, pokerTournaments, leftLeagues, leftRounds, cashMoves);
     }
 
     /** La entrada de {@code playerId} en el torneo, o null si no está apuntado. */

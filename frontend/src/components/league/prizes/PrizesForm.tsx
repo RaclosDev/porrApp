@@ -27,6 +27,8 @@ interface Props {
   noun: string;
   /** El pago que quedaría en curso con esos ajustes. */
   preview: (config: PrizesConfig) => PrizePeriod;
+  /** Con esos ajustes, primera jornada que sale del saldo, si es que ahora empieza; si no, null. */
+  walletStart: (config: PrizesConfig) => string | null;
   saving: boolean;
   /** Ya hay pagos anteriores al actual, que se quedan con lo que valía entonces. */
   hasPaid: boolean;
@@ -42,6 +44,7 @@ export default function PrizesForm({
   rounds,
   noun,
   preview,
+  walletStart,
   saving,
   hasPaid,
   onSave,
@@ -66,12 +69,27 @@ export default function PrizesForm({
     if (!byRounds || config?.roundPercent === 0) return 'final';
     return !config || config.roundPercent === 100 ? 'round' : 'both';
   });
+  const [prizesToWallet, setPrizesToWallet] = useState(config?.wallet?.prizesToWallet ?? true);
+  const [mustHaveFunds, setMustHaveFunds] = useState(config?.wallet?.mustHaveFunds ?? false);
+  const [carryPrizes, setCarryPrizes] = useState(config?.wallet?.carryPrizes ?? true);
   const [percent, setPercent] = useState(
     String(config && config.roundPercent % 100 ? config.roundPercent : 50),
   );
   const [shares, setShares] = useState((config?.shares ?? SHARES[1]).map(String));
 
-  const written = JSON.stringify([fee, frequency, block, from, to, award, percent, shares]);
+  const written = JSON.stringify([
+    fee,
+    frequency,
+    block,
+    from,
+    to,
+    award,
+    percent,
+    shares,
+    prizesToWallet,
+    mustHaveFunds,
+    carryPrizes,
+  ]);
   const [opened] = useState(written);
   useUnsavedChanges(changed || written !== opened, UNSAVED_PRIZES);
 
@@ -113,8 +131,28 @@ export default function PrizesForm({
         roundPercent,
         shares: shares.map(Number),
         excluded: {},
+        wallet:
+          frequency === 'round'
+            ? {
+                from: config?.wallet?.from ?? null,
+                prizesToWallet,
+                mustHaveFunds,
+                carryPrizes,
+                opening: config?.wallet?.opening ?? null,
+              }
+            : null,
       }
     : null;
+
+  /** Al empezar con el saldo, la cuota pasa a ser la de una jornada y se sigue más allá de donde acababa. */
+  const changeFrequency = (chosen: Frequency) => {
+    setFrequency(chosen);
+    if (chosen !== 'round' || config?.wallet) return;
+    if (to === (config?.toRound ?? '')) setTo('');
+    const size = config?.roundsPerPayment ?? 0;
+    if (config && size > 1 && feeCents === config.feeCents && feeCents % size === 0)
+      setFee(String(feeCents / size / 100).replace('.', ','));
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -123,6 +161,7 @@ export default function PrizesForm({
 
   // Sin ajustes válidos no hay cuentas que hacer.
   const period = next && preview(next);
+  const firstRound = next?.wallet ? walletStart(next) : null;
   const pot = period?.potCents ?? 0;
   // Los céntimos sueltos van a las primeras jornadas: la última tiene lo que cobran todas como poco.
   const perRound = period?.rounds.at(-1)?.cents ?? 0;
@@ -138,7 +177,7 @@ export default function PrizesForm({
   return (
     <form className="prizes-form" onSubmit={submit}>
       <Field
-        label="Cuota por persona"
+        label={frequency === 'round' ? `Cuota por ${noun}` : 'Cuota por persona'}
         className="prizes-fee"
         error={
           fee.trim() && (feeCents == null || feeCents <= 0 || feeCents > 1_000_000)
@@ -169,7 +208,7 @@ export default function PrizesForm({
             fill
             aria-label="Cada cuánto se paga"
             value={frequency}
-            onChange={setFrequency}
+            onChange={changeFrequency}
             items={[
               { id: 'round', label: `Cada ${noun}` },
               { id: 'block', label: `Cada varias` },
@@ -177,6 +216,52 @@ export default function PrizesForm({
             ]}
           />
         </div>
+      )}
+      {byRounds && frequency === 'round' && (
+        <>
+          <p className="field-hint wallet-hint">
+            Cada uno tiene un saldo: apuntas lo que te da y cada {noun} le descuenta la cuota.
+          </p>
+          <div className="field">
+            <span className="field-label">Lo que se gana</span>
+            <Tabs
+              fill
+              aria-label="Qué pasa con lo que se gana"
+              value={prizesToWallet ? 'wallet' : 'apart'}
+              onChange={(value) => setPrizesToWallet(value === 'wallet')}
+              items={[
+                { id: 'wallet', label: 'Se suma al saldo' },
+                { id: 'apart', label: 'Se paga aparte' },
+              ]}
+            />
+          </div>
+          <div className="field">
+            <span className="field-label">Quien no tiene saldo</span>
+            <Tabs
+              fill
+              aria-label="Qué pasa con quien no tiene saldo"
+              value={mustHaveFunds ? 'out' : 'owes'}
+              onChange={(value) => setMustHaveFunds(value === 'out')}
+              items={[
+                { id: 'owes', label: 'Juega y lo debe' },
+                { id: 'out', label: 'No entra' },
+              ]}
+            />
+          </div>
+          {config && !config.wallet && prizesToWallet && (
+            <label className="prizes-balance is-choice">
+              <span className="prizes-balance-name">
+                Pasar al saldo lo ya ganado
+                <small>Quítalo si ya lo has pagado.</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={carryPrizes}
+                onChange={(event) => setCarryPrizes(event.target.checked)}
+              />
+            </label>
+          )}
+        </>
       )}
       {frequency === 'block' && (
         <Field
@@ -305,7 +390,13 @@ export default function PrizesForm({
         </p>
       )}
 
-      {hasPaid && <p className="field-hint">Los pagos anteriores no cambian.</p>}
+      {firstRound ? (
+        <p className="field-hint">
+          El saldo empieza en {displayRoundLabel(firstRound)}. Lo anterior no cambia.
+        </p>
+      ) : (
+        hasPaid && <p className="field-hint">Los pagos anteriores no cambian.</p>
+      )}
 
       <div className="prizes-actions">
         {onCancel && (

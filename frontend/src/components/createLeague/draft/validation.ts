@@ -1,4 +1,5 @@
 import { LEAGUE_NAME_MAX } from '../../../utils/constants';
+import { parseEuros } from '../../../utils/prizes';
 import { MAX_LOCK_OFFSET_MINUTES } from '../../groups/custom/lockModes';
 import { selectionError } from '../../matchSelection/matchSelection';
 import type { DraftContext } from './competitions';
@@ -6,6 +7,7 @@ import {
   hasCompetition,
   isFightNights,
   matchSelectionApplies,
+  paysByRound,
   selectedCompetition,
   type LeagueDraft,
 } from './leagueDraft';
@@ -43,6 +45,7 @@ export type StepErrors = Partial<
     | 'lockDate'
     | 'lockAmount'
     | 'scoring'
+    | 'roundFee'
     | 'name'
     | 'rules',
     string
@@ -61,6 +64,7 @@ export const FIELD_IDS: Record<keyof StepErrors, string> = {
   lockDate: 'cl-lock-date',
   lockAmount: 'cl-lock-amount',
   scoring: 'cl-field-scoring',
+  roundFee: 'cl-round-fee',
   name: 'cl-name',
   rules: 'cl-rules',
 };
@@ -141,6 +145,9 @@ const rulesErrors: StepCheck = (draft, ctx, now) => {
   }
   if (draft.customScoring && !draftRules(draft, ctx))
     errors.scoring = 'Revisa la puntuación: hay valores no válidos.';
+  const fee = parseEuros(draft.roundFee) ?? 0;
+  if (paysByRound(draft) && (fee <= 0 || fee > 1_000_000))
+    errors.roundFee = 'Entre 0,01 € y 10.000 €, con dos decimales como mucho.';
   return errors;
 };
 
