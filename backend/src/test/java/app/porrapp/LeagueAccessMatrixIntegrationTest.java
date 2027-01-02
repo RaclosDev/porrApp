@@ -121,6 +121,7 @@ class LeagueAccessMatrixIntegrationTest {
                 request(base + "/prizes").PUT(HttpRequest.BodyPublishers.ofString(PRIZES)).header("Content-Type", json),
                 request(base + "/prizes").DELETE(),
                 request(base + "/members/" + adminId).DELETE(),
+                request(base + "/kicked/" + adminId).DELETE(),
                 request(base + "/members/" + adminId + "/payment")
                         .PUT(HttpRequest.BodyPublishers.ofString("{\"status\":\"PAID\"}")).header("Content-Type", json),
                 request(base + "/members/" + adminId + "/admin").PUT(HttpRequest.BodyPublishers.noBody()),

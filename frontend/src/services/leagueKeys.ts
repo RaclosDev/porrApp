@@ -9,6 +9,7 @@ import { queryKeys } from './queryKeys';
 export const leagueKeys = (leagueId: string | number, mine?: Group) => [
   queryKeys.group(leagueId),
   queryKeys.groupMembers(leagueId),
+  queryKeys.kickedMembers(leagueId),
   queryKeys.poker(leagueId),
   tournamentKey(String(leagueId), false),
   queryKeys.leagueScoring(leagueId),

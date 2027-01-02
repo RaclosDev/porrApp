@@ -136,9 +136,10 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
     },
     onSuccess: async (_data, _userId, hold) => {
       (await hold?.drop())?.release();
-      toast.success('Miembro expulsado. El código de invitación es nuevo');
+      toast.success('Miembro expulsado');
       // El expulsado deja de contar en miembros, ranking, pronósticos y en la tarjeta de la liga.
       queryClient.invalidateQueries({ queryKey: queryKeys.groupMembers(groupId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.kickedMembers(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard() });
       queryClient.invalidateQueries({ queryKey: queryKeys.predictions(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });

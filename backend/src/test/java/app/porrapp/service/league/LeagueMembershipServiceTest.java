@@ -62,6 +62,9 @@ class LeagueMembershipServiceTest {
     @Mock
     private app.porrapp.service.prediction.SurvivorLeavers survivorLeavers;
 
+    @Mock
+    private app.porrapp.repository.LeagueBanRepository banRepository;
+
     @InjectMocks
     private LeagueMembershipService membershipService;
 
@@ -112,20 +115,19 @@ class LeagueMembershipServiceTest {
     }
 
     @Test
-    @DisplayName("expulsar a alguien cambia el código de invitación que ya conocía")
-    void kick_RotatesTheJoinCode() {
+    @DisplayName("expulsar a alguien le cierra el paso y no cambia el código de invitación")
+    void kick_BansAndKeepsTheJoinCode() {
         Membership.MembershipId memId = new Membership.MembershipId(member.getId(), league.getId());
         when(leagueRepository.findWithLockById(10L)).thenReturn(Optional.of(league));
         when(membershipRepository.findById(memId)).thenReturn(Optional.of(Membership.builder()
                 .id(memId).user(member).league(league).role("MEMBER").build()));
-        when(leagueRepository.findByJoinCode(any())).thenReturn(Optional.empty());
 
         membershipService.kick(10L, member.getId(), "admin@test.com");
 
         verify(scoreboardRoster).memberLeft(league, member.getId());
         verify(membershipRepository).deleteById(memId);
-        assertNotEquals("AMIGOS", league.getJoinCode());
-        verify(leagueRepository).save(league);
+        assertEquals("AMIGOS", league.getJoinCode());
+        verify(banRepository).save(any());
     }
 
     @Test

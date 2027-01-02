@@ -6,6 +6,7 @@ import Tabs, { type TabItem } from './Tabs';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { updateGroupEntryFee, updateGroupEntryFeeNote } from '../services/api';
+import LeagueKickedSection from './league/LeagueKickedSection';
 import LeagueMembersTab from './league/LeagueMembersTab';
 import LeagueGuestsSection from './league/LeagueGuestsSection';
 import LeagueSettingsTab, { type LeagueSettingsSection } from './league/LeagueSettingsTab';
@@ -414,6 +415,8 @@ export default function GroupMembersModal({
                   memberIds={membersKnown ? members.map((member) => member.userId) : undefined}
                 />
               )}
+
+              {currentTab === 'members' && isAdmin && <LeagueKickedSection leagueId={groupId} />}
 
               {currentTab !== 'members' && (
                 <LeagueSettingsTab

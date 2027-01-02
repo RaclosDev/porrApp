@@ -39,7 +39,8 @@ class LeagueMembershipCacheEvictionTest {
                     mock(PredictionRepository.class), mock(ApplicationEventPublisher.class),
                     mock(LeaguePaymentService.class), mock(ScoreboardRoster.class),
                     mock(LeaguePrizesService.class),
-                    mock(app.porrapp.service.prediction.SurvivorLeavers.class));
+                    mock(app.porrapp.service.prediction.SurvivorLeavers.class),
+                    mock(app.porrapp.repository.LeagueBanRepository.class));
         }
     }
 

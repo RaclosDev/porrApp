@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
   fetchGroupMembers: vi.fn(),
   toggleGroupMemberPayment: vi.fn(),
   kickGroupMember: vi.fn(),
+  fetchKickedMembers: vi.fn(),
+  allowMemberBack: vi.fn(),
   setGroupMemberRole: vi.fn(),
   regenerateGroupJoinCode: vi.fn(),
   fetchLeagueScoring: vi.fn(),
@@ -54,6 +56,8 @@ describe('GroupMembersModal', () => {
     api.fetchGroupMembers.mockReset().mockResolvedValue(MEMBERS);
     api.toggleGroupMemberPayment.mockReset().mockResolvedValue({ paymentStatus: 'PAID' });
     api.kickGroupMember.mockReset().mockResolvedValue({ status: 'success' });
+    api.fetchKickedMembers.mockReset().mockResolvedValue([]);
+    api.allowMemberBack.mockReset().mockResolvedValue({ status: 'success' });
     api.setGroupMemberRole.mockReset().mockResolvedValue({ status: 'success' });
     api.regenerateGroupJoinCode.mockReset().mockResolvedValue({ joinCode: 'NEW123' });
     api.fetchLeagueScoring.mockReset().mockResolvedValue(leagueScoring());
@@ -336,10 +340,27 @@ describe('GroupMembersModal', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Expulsar a Bruno' }));
 
       const confirm = screen.getByRole('group', { name: 'Confirmar expulsión de Bruno' });
-      expect(confirm).toHaveTextContent(/el código cambiará/i);
+      expect(confirm).toHaveTextContent(/no podrá volver a entrar/i);
       expect(Boolean(confirm.textContent?.includes('Perderá sus predicciones'))).toBe(loses);
     },
   );
+
+  it('enseña a los expulsados y los deja volver', async () => {
+    api.fetchKickedMembers.mockResolvedValue([
+      { userId: 5, participantName: 'Carla', avatarUrl: null },
+    ]);
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Dejar volver a Carla' }));
+    await waitFor(() => expect(api.allowMemberBack).toHaveBeenCalledWith(1, 5));
+    expect(screen.queryByText('Expulsados (1)')).toBeNull();
+  });
+
+  it('un miembro no ve a los expulsados', async () => {
+    api.fetchGroupMembers.mockResolvedValue(MEMBERS);
+    setup({ currentUserId: 2, isAdmin: false });
+    await screen.findByText('Bruno');
+    expect(api.fetchKickedMembers).not.toHaveBeenCalled();
+  });
 
   it('tras expulsar, o si el filtro esconde a quien tenía las opciones abiertas, Escape cierra el panel', async () => {
     const onClose = vi.fn();
