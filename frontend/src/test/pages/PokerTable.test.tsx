@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import PokerLeague from '../../pages/PokerLeague';
 import {
   levelsError,
@@ -77,6 +77,14 @@ let league: PokerLeagueData;
 let history: PokerSession[];
 let client: QueryClient;
 const sent: { path: string; json: unknown }[] = [];
+
+// Los torneos son de noviembre de 2026: con otro año, las fechas lo llevarían escrito.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 20) });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
