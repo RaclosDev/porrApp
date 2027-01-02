@@ -7,6 +7,7 @@ import type { LeaguePrizes } from '../../../services/endpoints/prizes';
 import { queryKeys } from '../../../services/queryKeys';
 import { confirmAction } from '../../../utils/confirmAction';
 import { errorMessage } from '../../../utils/errors';
+import { displayRoundLabel } from '../../../utils/matchday';
 import { parseEuros } from '../../../utils/prizes';
 import type { WalletLine, WalletRow } from '../../../utils/wallet';
 import Field from '../../Field';
@@ -48,6 +49,13 @@ interface Props {
   /** Jornadas que quedan por jugar. */
   ahead: number;
   administers: boolean;
+  /** La próxima jornada sin empezar; sin ella no hay nada que pausar. */
+  next?: string;
+  saving: boolean;
+  /** Solo para quien administra. */
+  onPause?: (paused: boolean) => void;
+  /** Queda alguien más jugando: sin nadie no hay bote. */
+  canPause: boolean;
   onBack: () => void;
 }
 
@@ -60,6 +68,10 @@ export default function WalletPerson({
   feeCents,
   ahead,
   administers,
+  next,
+  saving,
+  onPause,
+  canPause,
   onBack,
 }: Props) {
   const queryClient = useQueryClient();
@@ -113,14 +125,15 @@ export default function WalletPerson({
     if (confirmed) remove.mutate(id);
   };
 
+  const away = row.gone || row.paused;
   const toTheEnd = ahead * feeCents - row.cents;
   const quick = (
     direction === 'out'
       ? [{ label: 'Todo', cents: row.cents }]
       : [
           { label: 'Lo que debe', cents: -row.cents },
-          ...(row.gone || ahead < 5 ? [] : [{ label: `5 ${noun}s`, cents: 5 * feeCents }]),
-          ...(row.gone || ahead === 0 ? [] : [{ label: 'Hasta el final', cents: toTheEnd }]),
+          ...(away || ahead < 5 ? [] : [{ label: `5 ${noun}s`, cents: 5 * feeCents }]),
+          ...(away || ahead === 0 ? [] : [{ label: 'Hasta el final', cents: toTheEnd }]),
         ]
   ).filter((option) => option.cents > 0);
 
@@ -198,6 +211,29 @@ export default function WalletPerson({
             </div>
           )}
         </form>
+      )}
+
+      {next && !row.gone && (row.paused || onPause) && (
+        <div className="prizes-balance wallet-pause">
+          <span className="prizes-balance-name">
+            {row.paused ? 'En pausa' : `¿No juega unas ${noun}s?`}
+            <small>
+              {row.paused
+                ? 'No paga ni gana botes.'
+                : `Desde la ${displayRoundLabel(next).toLowerCase()} no paga ni gana botes.`}
+            </small>
+          </span>
+          {onPause && (
+            <button
+              type="button"
+              className="glass-btn"
+              disabled={saving || (!row.paused && !canPause)}
+              onClick={() => onPause(!row.paused)}
+            >
+              {row.paused ? 'Vuelve a jugar' : 'Pausar'}
+            </button>
+          )}
+        </div>
       )}
 
       {lines.length > 0 ? (
