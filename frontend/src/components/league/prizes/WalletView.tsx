@@ -18,6 +18,7 @@ interface Props {
 /** Qué da de sí el saldo: «Para 4 jornadas», «Debe 1 €». */
 function walletNote(row: WalletRow, noun: string, mustHaveFunds: boolean, feeCents: number) {
   if (row.gone) return 'Ya no está en la liga';
+  if (row.paused) return row.cents < 0 ? 'Debe · En pausa' : 'En pausa';
   if (row.cents < 0) return 'Debe';
   if (row.toTheEnd) return 'Hasta el final';
   if (row.covers > 0) return `Para ${row.covers} ${noun}${row.covers === 1 ? '' : 's'}`;

@@ -474,6 +474,19 @@ describe('con un saldo por persona', () => {
     );
   });
 
+  it('pausa a quien no va a jugar y lo devuelve', async () => {
+    api.fetchLeaguePrizes.mockResolvedValue(saved);
+    setup(true);
+    fireEvent.click(await screen.findByRole('button', { name: /Luis/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pausar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Vuelve a jugar' }));
+    expect(await screen.findByRole('button', { name: 'Pausar' })).toBeInTheDocument();
+    expect(api.saveLeaguePrizes.mock.calls.map(([, sent]) => sent.excluded['Jornada 2'])).toEqual([
+      ['u2'],
+      [],
+    ]);
+  });
+
   it('un miembro ve los saldos sin poder apuntar', async () => {
     api.fetchLeaguePrizes.mockResolvedValue(saved);
     setup(false);

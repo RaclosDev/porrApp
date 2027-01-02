@@ -235,7 +235,7 @@ export interface PrizeInput {
 }
 
 /** Quién no pone dinero en el pago que empieza en `key`: la última lista guardada hasta él. */
-function excludedAt(config: PrizesConfig, rounds: MatchdayPoints[], key: string): Set<string> {
+export function excludedAt(config: PrizesConfig, rounds: MatchdayPoints[], key: string): Set<string> {
   const lists = config.excluded ?? {};
   if (!key) return new Set(lists['']);
   const until = rounds.findIndex((round) => round.label === key);

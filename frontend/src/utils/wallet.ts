@@ -6,6 +6,7 @@ import type { MatchdayPoints, ParticipantScore } from '../types/api';
 import type { CashMove, PrizesConfig, Wallet } from '../services/endpoints/prizes';
 import { openingCents, periodCents, walletCents, wonIn } from './walletCents';
 import {
+  excludedAt,
   keptPeriods,
   prizePeriods,
   splitEven,
@@ -21,6 +22,8 @@ export interface WalletRow {
   covers: number;
   /** Cubre todas las que quedan con premio. */
   toTheEnd: boolean;
+  /** No juega los botes desde la próxima jornada, aunque siga en la liga. */
+  paused: boolean;
   /** Ya no está en la liga. */
   gone: boolean;
 }
@@ -29,14 +32,43 @@ export interface WalletRow {
 export const roundsAhead = (periods: PrizePeriod[]) =>
   periods.filter((period) => period.fromWallet && period.status === 'upcoming').length;
 
+/** La primera jornada del saldo sin empezar: desde ella se pausa a alguien o vuelve a jugar. */
+export const nextRound = (periods: PrizePeriod[]) =>
+  periods.find((period) => period.fromWallet && period.status === 'upcoming');
+
+/**
+ * Pausa a alguien, o lo devuelve, en todas las jornadas sin empezar. Las empezadas no cambian, tampoco una que se
+ * haya adelantado: esa cuota ya ha salido de su saldo. Null si no queda ninguna o si no jugaría nadie.
+ */
+export function setPaused(input: PrizeInput, key: string, paused: boolean): PrizesConfig | null {
+  const { config, rounds } = input;
+  const periods = prizePeriods(input);
+  const next = nextRound(periods);
+  if (!next) return null;
+  const excluded = { ...config.excluded };
+  for (const period of periods.slice(periods.indexOf(next))) {
+    const out = excludedAt(config, rounds, period.key);
+    if (period.status === 'upcoming') {
+      if (paused) out.add(key);
+      else out.delete(key);
+      if (period.eligible.every((player) => out.has(player.key))) return null;
+    }
+    excluded[period.key] = [...out];
+  }
+  return { ...config, excluded };
+}
+
 /** El saldo de cada uno; quien debe, delante, y luego de menos a más. Quien se fue sale si queda algo por saldar. */
 export function walletRows(
   config: PrizesConfig & { wallet: Wallet },
   periods: PrizePeriod[],
   players: PrizePlayer[],
   moves: CashMove[],
+  rounds: MatchdayPoints[],
 ): WalletRow[] {
   const ahead = roundsAhead(periods);
+  const next = nextRound(periods);
+  const out = next ? excludedAt(config, rounds, next.key) : new Set<string>();
   // Si se fue y ha vuelto, sale una vez y como está ahora: va delante.
   const everyone = new Map<string, PrizePlayer>();
   for (const player of players) if (!everyone.has(player.key)) everyone.set(player.key, player);
@@ -45,7 +77,14 @@ export function walletRows(
       const cents = walletCents(config.wallet, player.key, periods, moves);
       const covers = Math.min(ahead, Math.max(0, Math.floor(cents / config.feeCents)));
       const gone = Boolean(player.points);
-      return { player, cents, covers, toTheEnd: ahead > 0 && covers === ahead, gone };
+      return {
+        player,
+        cents,
+        covers,
+        toTheEnd: ahead > 0 && covers === ahead,
+        paused: !gone && out.has(player.key),
+        gone,
+      };
     })
     .filter((row) => !row.gone || row.cents !== 0)
     .sort((a, b) => a.cents - b.cents || a.player.name.localeCompare(b.player.name, 'es'));

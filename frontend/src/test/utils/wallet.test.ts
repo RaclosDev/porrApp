@@ -8,7 +8,7 @@ import {
   withPaidKept,
   type PrizeInput,
 } from '../../utils/prizes';
-import { startWallet, walletLines, walletRows } from '../../utils/wallet';
+import { setPaused, startWallet, walletLines, walletRows } from '../../utils/wallet';
 
 const DAY = 86_400_000;
 const START = Date.parse('2027-01-02T14:00:00Z');
@@ -75,6 +75,7 @@ const balances = (conf: ReturnType<typeof config>, input: Omit<PrizeInput, 'conf
       prizePeriods({ config: conf, ...input }),
       input.players,
       input.moves ?? [],
+      input.rounds,
     ).map((item) => [item.player.name, item.cents]),
   );
 
@@ -116,6 +117,7 @@ describe('saldo por jornadas', () => {
       prizePeriods({ config: conf, ...input }),
       input.players,
       input.moves!,
+      rounds,
     );
     expect(list.map((item) => [item.player.name, item.covers, item.toTheEnd])).toEqual([
       ['Carla', 0, false],
@@ -145,6 +147,40 @@ describe('saldo por jornadas', () => {
       ['fee', -100],
       ['cash', 400],
     ]);
+  });
+});
+
+describe('pausar a alguien', () => {
+  // La 4 se ha adelantado y ya ha empezado; la 2 y la 3 están por jugar.
+  const rounds = [
+    round(1, { 1: 9 }),
+    round(2, null, true),
+    round(3, null),
+    { ...round(4, null), date: at(2) },
+    round(5, null),
+  ];
+  const input = { ...season(rounds, [], START + 4 * DAY), config: config() };
+  const playing = (conf: PrizesConfig, now = input.now) =>
+    prizePeriods({ ...input, config: conf, now }).map((period) =>
+      period.players.some((player) => player.key === 'u2'),
+    );
+
+  it('sale de las jornadas sin empezar, no de las empezadas', () => {
+    const paused = setPaused(input, 'u2', true)!;
+    expect(playing(paused)).toEqual([true, false, false, true, false]);
+    expect(balances(paused as typeof input.config, input)).toEqual(balances(input.config, input));
+  });
+
+  it('vuelve desde la próxima y lo que se saltó sigue sin contar', () => {
+    const paused = setPaused(input, 'u2', true)!;
+    const now = START + 7.5 * DAY;
+    const back = setPaused({ ...input, config: paused, now }, 'u2', false)!;
+    expect(playing(back, now)).toEqual([true, false, true, true, true]);
+  });
+
+  it('no deja un bote sin nadie', () => {
+    const all = setPaused({ ...input, config: setPaused(input, 'u1', true)! }, 'u2', true)!;
+    expect(setPaused({ ...input, config: all }, 'u3', true)).toBeNull();
   });
 });
 
