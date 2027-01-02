@@ -205,6 +205,26 @@ describe('pasar al saldo una liga que pagaba de varias en varias', () => {
     expect(balances(conf, after)).toEqual({ Ana: 1000, Blas: 250, Carla: -250 });
   });
 
+  it('los movimientos cuentan la historia desde la primera jornada y suman el saldo', () => {
+    const rounds = [round(1, { 1: 9 }), round(2, { 1: 9, 2: 9 }), round(3, null, true)];
+    for (const carryPrizes of [true, false]) {
+      const { conf: changed, after } = change(rounds, START + 20 * DAY);
+      const conf = { ...changed, wallet: { ...changed.wallet, carryPrizes } };
+      const periods = prizePeriods({ config: conf, ...after });
+      const lines = walletLines(conf.wallet, 'u1', periods, rounds, []);
+      expect(lines.map(({ kind, labels, cents }) => [kind, labels.join(), cents])).toEqual([
+        ['fee', 'Jornada 3', -250],
+        ...(carryPrizes ? [] : [['payout', 'Jornada 1,Jornada 2', -750]]),
+        ['prize', 'Jornada 2', 250],
+        ['fee', 'Jornada 2', -250],
+        ['prize', 'Jornada 1', 500],
+        ['fee', 'Jornada 1', -250],
+        ['paid', 'Jornada 1,Jornada 2', 500],
+      ]);
+      expect(lines.reduce((sum, line) => sum + line.cents, 0)).toBe(balances(conf, after).Ana);
+    }
+  });
+
   it('una jornada adelantada no se da por pagada: se descuenta del saldo', () => {
     const rounds = [
       round(1, { 1: 9 }),

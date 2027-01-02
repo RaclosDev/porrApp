@@ -27,8 +27,6 @@ interface Props {
   noun: string;
   /** El pago que quedaría en curso con esos ajustes. */
   preview: (config: PrizesConfig) => PrizePeriod;
-  /** Con esos ajustes, primera jornada que sale del saldo, si es que ahora empieza; si no, null. */
-  walletStart: (config: PrizesConfig) => string | null;
   saving: boolean;
   /** Ya hay pagos anteriores al actual, que se quedan con lo que valía entonces. */
   hasPaid: boolean;
@@ -44,7 +42,6 @@ export default function PrizesForm({
   rounds,
   noun,
   preview,
-  walletStart,
   saving,
   hasPaid,
   onSave,
@@ -161,7 +158,7 @@ export default function PrizesForm({
 
   // Sin ajustes válidos no hay cuentas que hacer.
   const period = next && preview(next);
-  const firstRound = next?.wallet ? walletStart(next) : null;
+  const startsWallet = Boolean(next?.wallet && config && !config.wallet);
   const pot = period?.potCents ?? 0;
   // Los céntimos sueltos van a las primeras jornadas: la última tiene lo que cobran todas como poco.
   const perRound = period?.rounds.at(-1)?.cents ?? 0;
@@ -390,12 +387,12 @@ export default function PrizesForm({
         </p>
       )}
 
-      {firstRound ? (
+      {hasPaid && (
         <p className="field-hint">
-          El saldo empieza en {displayRoundLabel(firstRound)}. Lo anterior no cambia.
+          {startsWallet
+            ? 'Las jornadas ya jugadas también salen en los saldos, con la cuota de entonces.'
+            : 'Los pagos anteriores no cambian.'}
         </p>
-      ) : (
-        hasPaid && <p className="field-hint">Los pagos anteriores no cambian.</p>
       )}
 
       <div className="prizes-actions">

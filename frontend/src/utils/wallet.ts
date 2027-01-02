@@ -4,10 +4,11 @@
  */
 import type { MatchdayPoints, ParticipantScore } from '../types/api';
 import type { CashMove, PrizesConfig, Wallet } from '../services/endpoints/prizes';
-import { openingCents, periodCents, walletCents } from './walletCents';
+import { openingCents, periodCents, walletCents, wonIn } from './walletCents';
 import {
   keptPeriods,
   prizePeriods,
+  splitEven,
   type PrizeInput,
   type PrizePeriod,
   type PrizePlayer,
@@ -52,12 +53,69 @@ export function walletRows(
 
 export interface WalletLine {
   id: string;
-  kind: 'cash' | 'fee' | 'prize' | 'opening';
+  /** `paid` y `payout`: lo que puso y cobró en un pago de antes de llevar saldos. */
+  kind: 'cash' | 'fee' | 'prize' | 'opening' | 'paid' | 'payout';
   cents: number;
   /** Jornadas del pago, en la cuota y el premio. */
   labels: string[];
   /** El apunte, si es dinero que ha entrado o salido. */
   move?: CashMove;
+}
+
+/**
+ * Un pago de antes de llevar saldos, jornada a jornada: lo que puso, lo que costó cada una y lo que ganó. Suma
+ * lo mismo que `periodCents`: lo que no pasa al saldo sale también como cobrado.
+ */
+function earlierLines(
+  wallet: Wallet,
+  key: string,
+  period: PrizePeriod,
+  startOf: (label: string) => number,
+  endOf: (label: string) => number,
+): (WalletLine & { time: number })[] {
+  const { labels, feeCents } = period;
+  if (period.status === 'upcoming' || !labels.length) return [];
+  if (!period.players.some((player) => player.key === key)) return [];
+  const id = (kind: string, label = period.key) => `${kind}-${label}`;
+  const fees = splitEven(feeCents, labels.length);
+  const lines: (WalletLine & { time: number })[] = labels.map((label, index) => ({
+    id: id('fee', label),
+    kind: 'fee',
+    cents: -fees[index],
+    labels: [label],
+    time: startOf(label),
+  }));
+  // A la misma hora que la primera jornada: detrás de ella, porque salen de lo último a lo primero.
+  lines.push({
+    id: id('paid'),
+    kind: 'paid',
+    cents: feeCents,
+    labels,
+    time: startOf(labels[0]),
+  });
+  const { prize } = periodCents(wallet, key, period);
+  const won = wonIn(period, key);
+  if (!wallet.prizesToWallet || !won) return lines;
+  if (won !== prize)
+    lines.push({
+      id: id('payout'),
+      kind: 'payout',
+      cents: prize - won,
+      labels,
+      time: Math.max(...labels.map(endOf)),
+    });
+  for (const award of [...period.rounds, ...(period.final ? [period.final] : [])]) {
+    const cents = award.winners.find((winner) => winner.player.key === key)?.cents;
+    if (award.status !== 'done' || !cents) continue;
+    lines.push({
+      id: id('prize', award.label || `final-${period.key}`),
+      kind: 'prize',
+      cents,
+      labels: award.label ? [award.label] : labels,
+      time: award.label ? endOf(award.label) : Math.max(...labels.map(endOf)),
+    });
+  }
+  return lines;
 }
 
 /** Todo lo que ha movido el saldo de una persona, de lo último a lo primero. */
@@ -76,6 +134,10 @@ export function walletLines(
   const opening = openingCents(wallet, key);
   if (opening) lines.push({ id: 'opening', kind: 'opening', cents: opening, labels: [], time: 0 });
   for (const period of periods) {
+    if (!period.fromWallet) {
+      lines.push(...earlierLines(wallet, key, period, startOf, endOf));
+      continue;
+    }
     const { fee, prize } = periodCents(wallet, key, period);
     const { labels } = period;
     if (fee)

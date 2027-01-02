@@ -230,11 +230,6 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
             wallet: null,
           })
         }
-        walletStart={(mine) =>
-          form.saved && !form.saved.wallet
-            ? (applyForm(form.saved, mine).wallet?.from ?? null)
-            : null
-        }
         saving={save.isPending || remove.isPending}
         hasPaid={Boolean(
           config &&
