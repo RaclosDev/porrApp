@@ -1,22 +1,27 @@
 package app.porrapp.service.league;
 
+import app.porrapp.dto.CashMoveRequest;
 import app.porrapp.dto.LeaguePrizesConfig;
 import app.porrapp.dto.LeaguePrizesResponse;
 import app.porrapp.dto.MatchdayPointsDTO;
 import app.porrapp.dto.ParticipantScoreDTO;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.League;
+import app.porrapp.model.LeagueCashMove;
 import app.porrapp.model.LeaguePrizeLeaver;
 import app.porrapp.model.LeaguePrizes;
 import app.porrapp.model.Membership;
 import app.porrapp.repository.EditionRepository;
+import app.porrapp.repository.LeagueCashMoveRepository;
 import app.porrapp.repository.LeaguePrizeLeaverRepository;
 import app.porrapp.repository.LeaguePrizesRepository;
 import app.porrapp.repository.LeagueRepository;
 import app.porrapp.repository.MembershipRepository;
+import app.porrapp.repository.PredictionRepository;
 import app.porrapp.service.prediction.LeaderboardService;
 import app.porrapp.service.prediction.MatchdayBreakdownService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
@@ -28,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 
 /** Calculadora de premios de una porra: la ven sus miembros y la configura quien la administra. */
 @Service
@@ -37,6 +43,8 @@ public class LeaguePrizesService {
     private final LeagueRepository leagueRepository;
     private final LeaguePrizesRepository prizesRepository;
     private final LeaguePrizeLeaverRepository leaverRepository;
+    private final LeagueCashMoveRepository cashMoveRepository;
+    private final PredictionRepository predictionRepository;
     private final MembershipRepository membershipRepository;
     private final EditionRepository editionRepository;
     private final LeagueService leagueService;
@@ -49,13 +57,19 @@ public class LeaguePrizesService {
     public LeaguePrizesResponse get(Long leagueId, String email) {
         leagueService.assertCanView(leagueId, email);
         return prizesRepository.findById(leagueId)
-                .map(prizes -> new LeaguePrizesResponse(configOf(prizes), versionOf(prizes), leaversOf(leagueId)))
-                .orElseGet(() -> new LeaguePrizesResponse(null, 0, List.of()));
+                .map(prizes -> new LeaguePrizesResponse(configOf(prizes), versionOf(prizes), leaversOf(leagueId),
+                        movesOf(leagueId)))
+                .orElseGet(() -> new LeaguePrizesResponse(null, 0, List.of(), movesOf(leagueId)));
     }
 
-    /** @param version la que tenían los premios al abrirlos; null si no se sabe, y entonces no se comprueba */
+    /**
+     * @param version la que tenían los premios al abrirlos; null si no se sabe, y entonces no se comprueba
+     * @param wallet  si la web sabe de saldos: una de antes, que no los manda, no puede quitárselos a la liga
+     */
     @Transactional
-    public LeaguePrizesResponse save(Long leagueId, LeaguePrizesConfig config, Long version, String email) {
+    @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
+    public LeaguePrizesResponse save(Long leagueId, LeaguePrizesConfig config, Long version, boolean wallet,
+                                     String email) {
         League league = LeagueAdmins.require(leagueRepository, leagueId, email,
                 "Solo quien administra la liga puede cambiar los premios.");
         if (league.isPublicLeague()) {
@@ -67,13 +81,80 @@ public class LeaguePrizesService {
         if (version != null && version != versionOf(saved)) {
             throw BusinessException.conflict("Otra persona ha cambiado los premios. Revisa y guarda de nuevo.");
         }
+        if (!wallet && league.isRoundPayments()) {
+            throw BusinessException.conflict("Actualiza PorrApp para cambiar los premios de esta liga.");
+        }
         // La web de antes no manda lo que valía en los pagos terminados: se conserva lo que hay.
         LeaguePrizesConfig next = config.previous() == null && saved != null
                 ? config.withPrevious(configOf(saved).previous())
                 : config;
         LeaguePrizes prizes = prizesRepository.save(
                 new LeaguePrizes(leagueId, objectMapper.writeValueAsString(next), nextUpdate(saved)));
-        return new LeaguePrizesResponse(next, versionOf(prizes), leaversOf(leagueId));
+        setRoundPayments(league, next.wallet() != null);
+        return new LeaguePrizesResponse(next, versionOf(prizes), leaversOf(leagueId), movesOf(leagueId));
+    }
+
+    /** Con saldo la liga tiene cuota, pero nadie está «sin pagar»: lo que debe cada uno lo dice su saldo. */
+    private void setRoundPayments(League league, boolean roundPayments) {
+        if (league.isRoundPayments() == roundPayments) return;
+        league.setRoundPayments(roundPayments);
+        if (roundPayments) league.setEntryFee(true);
+        leagueRepository.save(league);
+    }
+
+    /** Premios de una liga recién creada que se paga por jornadas. */
+    @Transactional
+    public void startByRound(League league, int feeCents) {
+        prizesRepository.save(new LeaguePrizes(league.getId(),
+                objectMapper.writeValueAsString(LeaguePrizesConfig.byRound(feeCents)), nextUpdate(null)));
+        setRoundPayments(league, true);
+    }
+
+    /** Apunta dinero en el saldo de una persona; repetir el envío no lo duplica. */
+    @Transactional
+    public LeaguePrizesResponse addMove(Long leagueId, CashMoveRequest move, String email) {
+        requireWallet(leagueId, email);
+        // Dos envíos iguales a la vez van uno detrás de otro: el segundo ya ve el apunte.
+        leagueRepository.findWithLockById(leagueId);
+        if (!cashMoveRepository.existsByLeagueIdAndRequestId(leagueId, move.requestId())) {
+            if (move.cents() == 0) throw BusinessException.badRequest("Indica la cantidad");
+            if (!plays(leagueId, move.key())) throw BusinessException.notFound("Esa persona no está en la liga");
+            cashMoveRepository.save(LeagueCashMove.builder().leagueId(leagueId).playerKey(move.key())
+                    .amountCents(move.cents()).requestId(move.requestId()).createdAt(Instant.now()).build());
+        }
+        return get(leagueId, email);
+    }
+
+    /** Quita un apunte; repetirlo no falla. */
+    @Transactional
+    public LeaguePrizesResponse removeMove(Long leagueId, Long moveId, String email) {
+        requireWallet(leagueId, email);
+        cashMoveRepository.deleteByIdAndLeagueId(moveId, leagueId);
+        return get(leagueId, email);
+    }
+
+    private void requireWallet(Long leagueId, String email) {
+        League league = LeagueAdmins.require(leagueRepository, leagueId, email,
+                "Solo quien administra la liga puede apuntar los cobros.");
+        if (!league.isRoundPayments()) throw BusinessException.badRequest("Esta liga no se paga por jornadas");
+    }
+
+    /** Si esa clave es de alguien que está en la liga, que se fue de ella o que tiene una predicción sin cuenta. */
+    private boolean plays(Long leagueId, String key) {
+        Long id = Long.valueOf(key.substring(1));
+        boolean here = key.startsWith("u")
+                ? membershipRepository.existsById(new Membership.MembershipId(id, leagueId))
+                : predictionRepository.findById(id).filter(prediction -> prediction.getEdition() != null
+                        && leagueId.equals(prediction.getEdition().getLeague().getId())).isPresent();
+        return here || cashMoveRepository.existsByLeagueIdAndPlayerKey(leagueId, key)
+                || leaversOf(leagueId).stream().anyMatch(leaver -> leaver.key().equals(key));
+    }
+
+    private List<LeaguePrizesResponse.CashMove> movesOf(Long leagueId) {
+        return cashMoveRepository.findByLeagueIdOrderById(leagueId).stream()
+                .map(move -> new LeaguePrizesResponse.CashMove(move.getId(), move.getPlayerKey(),
+                        move.getAmountCents(), move.getCreatedAt()))
+                .toList();
     }
 
     /**
@@ -86,8 +167,12 @@ public class LeaguePrizesService {
     public void copyTerms(Long fromLeagueId, Long toLeagueId, boolean byRounds) {
         prizesRepository.findById(fromLeagueId).map(this::configOf).ifPresent(old -> {
             LeaguePrizesConfig terms = new LeaguePrizesConfig(old.feeCents(), byRounds ? old.roundsPerPayment() : null,
-                    null, null, byRounds ? old.roundPercent() : 0, old.shares(), null, null);
+                    null, null, byRounds ? old.roundPercent() : 0, old.shares(), null, null, byRounds && old.wallet() != null
+                    ? new LeaguePrizesConfig.Wallet(null, old.wallet().prizesToWallet(), old.wallet().mustHaveFunds(),
+                            false, null)
+                    : null);
             prizesRepository.save(new LeaguePrizes(toLeagueId, objectMapper.writeValueAsString(terms), nextUpdate(null)));
+            leagueRepository.findById(toLeagueId).ifPresent(league -> setRoundPayments(league, terms.wallet() != null));
         });
     }
 
@@ -127,7 +212,8 @@ public class LeaguePrizesService {
         boolean finished = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .filter(edition -> leagueClosure.isFinished(edition, Instant.now())).isPresent();
         if (finished) points.put("", row.getTotal());
-        if (points.isEmpty()) return;
+        // Con dinero en su saldo se apunta siempre: hay que devolvérselo.
+        if (points.isEmpty() && !cashMoveRepository.existsByLeagueIdAndPlayerKey(leagueId, "u" + userId)) return;
         leaverRepository.save(LeaguePrizeLeaver.builder()
                 .leagueId(leagueId)
                 .playerKey("u" + userId)
@@ -164,15 +250,31 @@ public class LeaguePrizesService {
             leaver.setName("Cuenta borrada");
             leaverRepository.save(leaver);
         }
+        for (LeagueCashMove move : cashMoveRepository.findByPlayerKeyOrderById(key)) {
+            String newKey = newKeys.get(move.getLeagueId());
+            if (newKey == null) {
+                cashMoveRepository.delete(move);
+            } else {
+                move.setPlayerKey(newKey);
+                cashMoveRepository.save(move);
+            }
+        }
         for (LeaguePrizes prizes : prizesRepository.findByConfigJsonContaining('"' + key + '"')) {
             LeaguePrizesConfig config = configOf(prizes);
             String newKey = newKeys.get(prizes.getLeagueId());
             Map<String, List<String>> excluded = new LinkedHashMap<>();
-            config.excluded().forEach((round, keys) -> excluded.put(round,
-                    keys.stream().map(other -> other.equals(key) ? newKey : other).filter(Objects::nonNull).toList()));
+            UnaryOperator<List<String>> forget = keys ->
+                    keys.stream().map(other -> other.equals(key) ? newKey : other).filter(Objects::nonNull).toList();
+            config.excluded().forEach((round, keys) -> excluded.put(round, forget.apply(keys)));
+            LeaguePrizesConfig.Wallet wallet = config.wallet();
+            if (wallet != null && wallet.opening() != null) {
+                wallet = new LeaguePrizesConfig.Wallet(wallet.from(), wallet.prizesToWallet(), wallet.mustHaveFunds(),
+                        wallet.carryPrizes(), new LeaguePrizesConfig.Opening(wallet.opening().cents(),
+                                forget.apply(wallet.opening().keys())));
+            }
             prizes.setConfigJson(objectMapper.writeValueAsString(new LeaguePrizesConfig(config.feeCents(),
                     config.roundsPerPayment(), config.fromRound(), config.toRound(), config.roundPercent(),
-                    config.shares(), excluded, config.previous())));
+                    config.shares(), excluded, config.previous(), wallet)));
             prizes.setUpdatedAt(nextUpdate(prizes));
             prizesRepository.save(prizes);
         }
@@ -180,9 +282,11 @@ public class LeaguePrizesService {
 
     /** Quita la calculadora de la liga; repetirlo no falla. */
     @Transactional
+    @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
     public void remove(Long leagueId, String email) {
-        LeagueAdmins.require(leagueRepository, leagueId, email,
+        League league = LeagueAdmins.require(leagueRepository, leagueId, email,
                 "Solo quien administra la liga puede cambiar los premios.");
         prizesRepository.deleteById(leagueId);
+        setRoundPayments(league, false);
     }
 }

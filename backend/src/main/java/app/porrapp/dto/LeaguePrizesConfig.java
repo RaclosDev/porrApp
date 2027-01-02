@@ -25,6 +25,8 @@ import java.util.Map;
  *                         del pago desde el que deja de hacerlo; vale hasta el siguiente pago que tenga su lista
  * @param previous         lo que valía en los pagos ya terminados cuando se cambió, del más antiguo al más nuevo;
  *                         null en lo guardado antes de tenerlo y en lo que manda una web antigua
+ * @param wallet           cada persona lleva un saldo y cada jornada se le descuenta la cuota; null si se marca quién
+ *                         ha pagado
  */
 public record LeaguePrizesConfig(
         @NotNull(message = "Indica la cuota")
@@ -45,7 +47,15 @@ public record LeaguePrizesConfig(
         @Size(max = 400, message = "Demasiados pagos")
         Map<@Size(max = 120) String, @NotNull @Size(max = 2000) List<@NotNull @Pattern(regexp = "[up]\\d{1,18}") String>> excluded,
         @Size(max = 100, message = "Demasiados cambios")
-        List<@NotNull @Valid PaidTerms> previous) {
+        List<@NotNull @Valid PaidTerms> previous,
+        @Valid Wallet wallet) {
+
+    /** Sin saldo: se marca quién ha pagado. */
+    public LeaguePrizesConfig(Integer feeCents, Integer roundsPerPayment, String fromRound, String toRound,
+                              Integer roundPercent, List<Integer> shares, Map<String, List<String>> excluded,
+                              List<PaidTerms> previous) {
+        this(feeCents, roundsPerPayment, fromRound, toRound, roundPercent, shares, excluded, previous, null);
+    }
 
     public LeaguePrizesConfig {
         excluded = excluded == null ? Map.of() : excluded;
@@ -72,10 +82,46 @@ public record LeaguePrizesConfig(
         }
     }
 
+    /**
+     * Saldo de cada persona. Sus cobros y pagos son los {@link app.porrapp.model.LeagueCashMove}.
+     *
+     * @param from           primera jornada que se descuenta del saldo; null, desde el principio
+     * @param prizesToWallet si lo que se gana se suma al saldo; si no, se paga aparte
+     * @param mustHaveFunds  si quien no tiene para la jornada no entra en su bote; si no, juega y lo debe
+     * @param carryPrizes    si lo ganado antes de {@code from} pasa al saldo
+     * @param opening        lo que ya había puesto cada uno en el pago que estaba en curso al empezar con el saldo
+     */
+    public record Wallet(
+            @Size(max = 120, message = "Jornada no válida") String from,
+            boolean prizesToWallet,
+            boolean mustHaveFunds,
+            boolean carryPrizes,
+            @Valid Opening opening) {
+    }
+
+    /** Saldo con el que empiezan unas personas, por su clave de {@link #excluded()}. */
+    public record Opening(
+            @NotNull @Min(1) @Max(1_000_000) Integer cents,
+            @NotNull @Size(max = 2000) List<@NotNull @Pattern(regexp = "[up]\\d{1,18}") String> keys) {
+    }
+
     @JsonIgnore
     @AssertTrue(message = "El reparto tiene que sumar 100 %")
     public boolean isSharesComplete() {
         return addUpTo100(shares);
+    }
+
+    /** Con saldo, la cuota y el premio son siempre los de una jornada. */
+    @JsonIgnore
+    @AssertTrue(message = "Con saldo se paga cada jornada")
+    public boolean isWalletByRound() {
+        return wallet == null || Integer.valueOf(1).equals(roundsPerPayment) && Integer.valueOf(100).equals(roundPercent);
+    }
+
+    /** Cuota por jornada con saldo, y el premio entero para el primero. */
+    public static LeaguePrizesConfig byRound(int feeCents) {
+        return new LeaguePrizesConfig(feeCents, 1, null, null, 100, List.of(100), null, null,
+                new Wallet(null, true, false, false, null));
     }
 
     private static boolean addUpTo100(List<Integer> shares) {
@@ -83,6 +129,7 @@ public record LeaguePrizesConfig(
     }
 
     public LeaguePrizesConfig withPrevious(List<PaidTerms> terms) {
-        return new LeaguePrizesConfig(feeCents, roundsPerPayment, fromRound, toRound, roundPercent, shares, excluded, terms);
+        return new LeaguePrizesConfig(feeCents, roundsPerPayment, fromRound, toRound, roundPercent, shares, excluded, terms,
+                wallet);
     }
 }

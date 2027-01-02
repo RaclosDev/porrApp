@@ -228,7 +228,7 @@ class LeagueRepeatIntegrationTest {
         LeaguePrizesConfig prizes = new LeaguePrizesConfig(500, 5, "Jornada 3", "Jornada 30", 40, List.of(70, 30),
                 Map.of("Jornada 3", List.of("u" + ana.getId())),
                 List.of(new LeaguePrizesConfig.PaidTerms(null, "Jornada 7", 300, 5, 100, List.of(100))));
-        prizesService.save(old.getId(), prizes, null, admin.getGoogleEmail());
+        prizesService.save(old.getId(), prizes, null, false, admin.getGoogleEmail());
         newSeason();
 
         League repeated = leagueRepeatService.repeat(old.getId(), admin.getGoogleEmail());
@@ -246,7 +246,7 @@ class LeagueRepeatIntegrationTest {
         League old = leagueSetupService.create(new NewLeague("Superviviente", admin.getGoogleEmail(), played.getId(),
                 PoolFormat.SURVIVOR, false, null, null), LeagueSetup.NONE);
         prizesService.save(old.getId(), new LeaguePrizesConfig(500, 5, null, null, 40, List.of(100), null, null),
-                null, admin.getGoogleEmail());
+                null, false, admin.getGoogleEmail());
         newSeason();
 
         League repeated = leagueRepeatService.repeat(old.getId(), admin.getGoogleEmail());

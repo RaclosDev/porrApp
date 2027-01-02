@@ -1,6 +1,6 @@
 import { Suspense, useState, type ReactNode } from 'react';
 import { lazyPage } from '../../services/chunkReload';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ScrollText, Settings, Trophy, UserPlus } from 'lucide-react';
 import { useActiveLeague, useSession } from '../../context/leagueData';
 import ActiveLeagueDropdown from '../ActiveLeagueDropdown';
@@ -30,7 +30,22 @@ export default function LeagueHero({ fallbackName, children, invite, inviteCode 
   const navigate = useNavigate();
   const [showRules, setShowRules] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
-  const [showPrizes, setShowPrizes] = useState(false);
+  // Administrar lleva aquí con `?premios=1` para apuntar los cobros.
+  const [params, setParams] = useSearchParams();
+  const [prizesOpen, setPrizesOpen] = useState(false);
+  const showPrizes = prizesOpen || params.has('premios');
+  const closePrizes = () => {
+    setPrizesOpen(false);
+    if (!params.has('premios')) return;
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete('premios');
+        return next;
+      },
+      { replace: true },
+    );
+  };
   const league = userGroups?.find((group) => String(group.id) === String(activeGroupId));
   const administers = Boolean(
     league &&
@@ -66,7 +81,7 @@ export default function LeagueHero({ fallbackName, children, invite, inviteCode 
                 type="button"
                 className="home-hero-rules"
                 aria-haspopup="dialog"
-                onClick={() => setShowPrizes(true)}
+                onClick={() => setPrizesOpen(true)}
               >
                 <Trophy size={15} strokeWidth={2.25} aria-hidden="true" />
                 <span className="home-hero-action-label">Premios</span>
@@ -104,13 +119,9 @@ export default function LeagueHero({ fallbackName, children, invite, inviteCode 
           onClose={() => setShowRules(false)}
         />
       )}
-      {showPrizes && league && (
+      {showPrizes && hasPrizes && league && (
         <Suspense fallback={null}>
-          <PrizesDialog
-            league={league}
-            administers={administers}
-            onClose={() => setShowPrizes(false)}
-          />
+          <PrizesDialog league={league} administers={administers} onClose={closePrizes} />
         </Suspense>
       )}
       {showInvite && code && (

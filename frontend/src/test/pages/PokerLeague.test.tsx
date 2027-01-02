@@ -1664,7 +1664,7 @@ it('al cerrar el torneo ofrece una propina para el crupier con las formas de apo
   fireEvent.click(await screen.findByRole('button', { name: 'Cerrar y guardar' }));
 
   const dialog = await screen.findByRole('dialog', { name: '¿Propina para el crupier?' });
-  expect(await within(dialog).findByText('Os han sobrado del bote')).toBeVisible();
+  await waitFor(() => expect(within(dialog).getByText('Os han sobrado del bote')).toBeVisible());
   expect(within(dialog).getByText(money(1000))).toBeVisible();
   expect(within(dialog).getByRole('link', { name: /Revolut/ })).toHaveAttribute(
     'href',

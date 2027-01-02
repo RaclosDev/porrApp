@@ -56,6 +56,11 @@ public class League {
     @Column(name = "entry_fee", nullable = false)
     private boolean entryFee = false;
 
+    /** La cuota se paga por jornadas, de un saldo: ver {@link app.porrapp.dto.LeaguePrizesConfig.Wallet}. */
+    @Builder.Default
+    @Column(name = "round_payments", nullable = false)
+    private boolean roundPayments = false;
+
     /** Importe de la cuota y cómo pagarla, en texto libre; null si no se ha indicado. */
     @Column(name = "entry_fee_note", length = 80)
     private String entryFeeNote;

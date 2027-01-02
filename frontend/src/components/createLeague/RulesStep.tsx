@@ -5,7 +5,14 @@ import { LOCK_UNIT_ITEMS, seasonLockText, type LockUnit } from '../groups/custom
 import Field from '../Field';
 import SelectMenu from '../SelectMenu';
 import { undoToast } from '../../utils/undoToast';
-import { isFightNights, pichichiApplies, scoringEditable } from './draft/leagueDraft';
+import { roundNounOf } from './draft/fee';
+import {
+  isFightNights,
+  paysByRound,
+  pichichiApplies,
+  playsRounds,
+  scoringEditable,
+} from './draft/leagueDraft';
 import { lockModesFor } from './draft/lock';
 import { draftScoring } from './draft/scoring';
 import { errorId, FIELD_IDS } from './draft/validation';
@@ -168,9 +175,69 @@ function ScoringSection({ draft, update, errors, ctx }: StepProps) {
   );
 }
 
+/** Cómo se paga: nada, una vez o, en una liga por jornadas, cada jornada de un saldo. */
+function FeeSection({ draft, update, errors, ctx }: StepProps) {
+  const noun = roundNounOf(draft, ctx);
+  const byRound = paysByRound(draft);
+  return (
+    <>
+      <fieldset className="create-league-fieldset">
+        <legend className="sr-only">Cómo se paga la cuota</legend>
+        <div className="create-league-options">
+          <OptionCard
+            name="cl-fee"
+            value="none"
+            checked={!draft.entryFee}
+            onChange={() => update({ entryFee: false })}
+            title="Sin cuota"
+          />
+          <OptionCard
+            name="cl-fee"
+            value="once"
+            checked={draft.entryFee && !byRound}
+            onChange={() => update({ entryFee: true, feeByRound: false })}
+            title="Pago único"
+            description="Marcas quién ha pagado."
+          />
+          {playsRounds(draft) && (
+            <OptionCard
+              name="cl-fee"
+              value="round"
+              checked={byRound}
+              onChange={() => update({ entryFee: true, feeByRound: true })}
+              title={`Por ${noun}s`}
+              description={`Cada uno tiene un saldo: apuntas lo que te da y cada ${noun} le descuenta la cuota.`}
+            />
+          )}
+        </div>
+      </fieldset>
+      {byRound && (
+        <Field
+          id={FIELD_IDS.roundFee}
+          label={`Cuota por ${noun}, en euros`}
+          hint="El bote de cada una es para quien la gana. Se cambia en Premios."
+          error={errors.roundFee}
+        >
+          {(control) => (
+            <input
+              {...control}
+              className="glass-input create-league-amount"
+              inputMode="decimal"
+              autoComplete="off"
+              maxLength={8}
+              value={draft.roundFee}
+              onChange={(event) => update({ roundFee: event.target.value })}
+            />
+          )}
+        </Field>
+      )}
+      {draft.entryFee && <p className="create-league-hint">El dinero se mueve fuera de PorrApp.</p>}
+    </>
+  );
+}
+
 /** Paso 3: cierre, puntuación, cuota y visibilidad. Todo se puede cambiar después en Administrar. */
 export default function RulesStep(props: StepProps) {
-  const { draft, update } = props;
   return (
     <>
       <StepSection id="cl-lock" title="Cierre de predicciones">
@@ -179,20 +246,8 @@ export default function RulesStep(props: StepProps) {
       <StepSection id="cl-scoring" title="Puntuación">
         <ScoringSection {...props} />
       </StepSection>
-      <StepSection id="cl-fee" title="Cuota de inscripción">
-        <label className="create-league-check">
-          <input
-            type="checkbox"
-            checked={draft.entryFee}
-            onChange={(event) => update({ entryFee: event.target.checked })}
-          />
-          <span>
-            La liga tiene cuota
-            <span className="create-league-hint">
-              Se paga fuera de PorrApp; tú marcas quién ha pagado.
-            </span>
-          </span>
-        </label>
+      <StepSection id="cl-fee" title="Cuota">
+        <FeeSection {...props} />
       </StepSection>
     </>
   );

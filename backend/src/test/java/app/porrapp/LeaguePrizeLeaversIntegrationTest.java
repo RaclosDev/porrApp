@@ -240,7 +240,7 @@ class LeaguePrizeLeaversIntegrationTest {
 
     private LeaguePrizesResponse savePrizes(Map<String, List<String>> excluded) {
         return prizes.save(league.getId(), new LeaguePrizesConfig(500, 1, null, null, 100, List.of(100), excluded, null),
-                null, admin.getGoogleEmail());
+                null, false, admin.getGoogleEmail());
     }
 
     private void status(Long matchId, MatchStatusNormalized status) {

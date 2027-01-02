@@ -136,8 +136,8 @@ public class LeagueMembershipService {
             boolean isAdmin = "ADMIN".equalsIgnoreCase(m.getRole())
                     || (group.getAdminUser() != null && group.getAdminUser().getId().equals(u.getId()));
 
-            // Nunca se envía el email de nadie; una liga pública o sin cuota no muestra pagos.
-            String paymentStatus = isPublic || !group.isEntryFee() ? null
+            // Nunca se envía el email de nadie; una liga pública, sin cuota o con saldo no muestra pagos.
+            String paymentStatus = !PaymentRule.charges(group) ? null
                     : m.getPaymentStatus() != null ? m.getPaymentStatus() : "PENDING";
 
             list.add(LeagueMemberDTO.builder()

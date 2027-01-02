@@ -51,6 +51,11 @@ public class LeagueCreateDTO {
     /** Si la liga tiene cuota de inscripción. */
     private Boolean entryFee;
 
+    /** Cuota por jornada, en céntimos, si se paga por jornadas: cada uno lleva su saldo. */
+    @jakarta.validation.constraints.Min(value = 1, message = "La cuota tiene que ser mayor que 0")
+    @jakarta.validation.constraints.Max(value = 1_000_000, message = "La cuota es demasiado alta")
+    private Integer roundFeeCents;
+
     /** Puntuación con los mismos campos que {@code PUT /api/groups/{id}/scoring}. */
     private JsonNode scoring;
 
@@ -76,6 +81,6 @@ public class LeagueCreateDTO {
     public LeagueSetup toSetup() {
         return new LeagueSetup(rules, entryFee,
                 scoring == null || scoring.isNull() ? null : ScoringRuleSet.fromRequest(scoring),
-                lockMode, lockOffsetMinutes, lockDate, matchSelection);
+                lockMode, lockOffsetMinutes, lockDate, matchSelection, roundFeeCents);
     }
 }

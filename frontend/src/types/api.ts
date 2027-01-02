@@ -445,6 +445,8 @@ export interface Group {
   publicLeague?: boolean;
   /** Liga con cuota de inscripción: el ranking marca a quien no ha pagado. */
   entryFee?: boolean;
+  /** La cuota se paga por jornadas, del saldo que cada uno lleva en los premios: nadie está «sin pagar». */
+  roundPayments?: boolean;
   /** Importe de la cuota y cómo pagarla, en texto libre. */
   entryFeeNote?: string | null;
   /** Cuándo se cierran las predicciones (PER_MATCH, PER_DAY, PER_ROUND…). */

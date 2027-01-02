@@ -164,7 +164,7 @@ export default function PrizesView({ config, season, noun, saving, onEdit, onSav
             className="prizes-step"
             onClick={() => step(-1)}
             disabled={index === 0}
-            aria-label="Pago anterior"
+            aria-label={config.wallet ? `Anterior ${noun}` : 'Pago anterior'}
           >
             <ChevronLeft size={18} aria-hidden="true" />
           </button>
@@ -178,7 +178,7 @@ export default function PrizesView({ config, season, noun, saving, onEdit, onSav
             className="prizes-step"
             onClick={() => step(1)}
             disabled={index === periods.length - 1}
-            aria-label="Pago siguiente"
+            aria-label={config.wallet ? `Siguiente ${noun}` : 'Pago siguiente'}
           >
             <ChevronRight size={18} aria-hidden="true" />
           </button>
@@ -214,7 +214,7 @@ export default function PrizesView({ config, season, noun, saving, onEdit, onSav
         )}
       </div>
 
-      {started.length > 1 && (
+      {started.length > 1 && !config.wallet && (
         <Tabs
           fill
           size="sm"
@@ -227,7 +227,8 @@ export default function PrizesView({ config, season, noun, saving, onEdit, onSav
           ]}
         />
       )}
-      {hasWinners && (
+      {/* Con saldo cada pago es una jornada: su premio ya dice quién gana. */}
+      {hasWinners && !config.wallet && (
         <section aria-label="Quién va ganando">
           <Balances periods={shownPeriods} all={all} />
         </section>

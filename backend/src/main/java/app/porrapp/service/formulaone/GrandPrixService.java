@@ -30,7 +30,9 @@ import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.sports.EspnFormulaOneClient;
 import app.porrapp.util.AppTime;
 import app.porrapp.util.TextSanitizer;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.Setter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,7 +72,9 @@ public class GrandPrixService {
     private final LeagueService leagueService;
     private final ScoreInvalidationService scoreInvalidationService;
     private final RaceClassificationService classificationService;
-    private final Clock clock = Clock.systemUTC();
+    /** Solo las pruebas lo cambian. */
+    @Setter(AccessLevel.PACKAGE)
+    private Clock clock = Clock.systemUTC();
 
     /** Grandes Premios de la temporada en curso con la predicción del usuario. */
     @Transactional(readOnly = true)

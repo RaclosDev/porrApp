@@ -2,7 +2,9 @@ package app.porrapp.service.league;
 
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.League;
+import app.porrapp.model.PoolFormat;
 import app.porrapp.model.PredictionLockMode;
+import app.porrapp.model.SeasonPhase;
 import app.porrapp.service.prediction.CustomCompetitionService;
 import app.porrapp.service.prediction.MatchSelectionService;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ public class LeagueSetupService {
     private final LeagueScoringService leagueScoringService;
     private final CustomCompetitionService customCompetitionService;
     private final MatchSelectionService matchSelectionService;
+    private final LeaguePrizesService leaguePrizesService;
 
     @Transactional
     // Lo que vacían los métodos de dentro es antes de confirmar: otra lectura guardaría la lista sin la liga.
@@ -59,6 +62,17 @@ public class LeagueSetupService {
         if (setup.matchSelection() != null) {
             matchSelectionService.update(id, email, setup.matchSelection());
         }
+        if (setup.roundFeeCents() != null) {
+            if (!playsRounds(request)) {
+                throw BusinessException.badRequest("Solo una liga por jornadas se puede pagar por jornadas");
+            }
+            leaguePrizesService.startByRound(league, setup.roundFeeCents());
+        }
         return league;
+    }
+
+    private static boolean playsRounds(NewLeague request) {
+        return request.poolFormat() == PoolFormat.MATCH_DAY || request.poolFormat() == PoolFormat.SEASON
+                && request.seasonPhases() != null && request.seasonPhases().contains(SeasonPhase.MATCHDAYS);
     }
 }

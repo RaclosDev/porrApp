@@ -23,11 +23,13 @@ import {
   prizeRounds,
   withPaidKept,
 } from '../../../utils/prizes';
+import { startWallet } from '../../../utils/wallet';
 import LoadError from '../../LoadError';
 import PaperLoading from '../../PaperLoading';
 import SheetDialog from '../../SheetDialog';
 import PrizesForm from './PrizesForm';
 import PrizesView from './PrizesView';
+import WalletPrizes from './WalletPrizes';
 import { roundNoun } from './prizeText';
 import { PrizesClash, savePrizes, type PrizesChange } from './savePrizes';
 import '../../../styles/prizes.css';
@@ -49,11 +51,13 @@ interface OpenForm {
 /** Calculadora de premios de una porra: quién va ganando el bote y, para quien administra, sus ajustes. */
 export default function PrizesDialog({ league, administers, onClose }: Props) {
   const queryClient = useQueryClient();
-  const { isAuthenticated } = useSession();
+  const { isAuthenticated, userId } = useSession();
   const { leagueKind } = useActiveLeague();
   const { leaderboardData, loadingLeaderboard, leaderboardError, retryLeaderboard } =
     useLeagueRanking();
   const [form, setForm] = useState<OpenForm | null>(null);
+  /** En una liga con saldo, la persona abierta. */
+  const [person, setPerson] = useState<string | null>(null);
   const queryKey = queryKeys.leaguePrizes(league.id);
   const { data, error, refetch } = useQuery({
     queryKey,
@@ -81,9 +85,18 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
     () => prizePlayers(leaderboardData, members, data?.leavers),
     [leaderboardData, members, data?.leavers],
   );
+  const everyone = useMemo(
+    () =>
+      prizePlayers(
+        leaderboardData.map((row) => ({ ...row, pending: false })),
+        members,
+        data?.leavers,
+      ),
+    [leaderboardData, members, data?.leavers],
+  );
   const season = useMemo(
-    () => ({ rounds, players, ended, calendar }),
-    [rounds, players, ended, calendar],
+    () => ({ rounds, players, ended, calendar, moves: data?.moves }),
+    [rounds, players, ended, calendar, data?.moves],
   );
   const noun = roundNoun(rounds, leagueKind === 'fightCard');
 
@@ -113,6 +126,12 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
     onError: (failure) => toast.error(errorMessage(failure, 'No se pudieron quitar los premios')),
   });
 
+  /** Lo que se guarda con los ajustes `next` sobre lo que hay: los pagos anteriores no cambian. */
+  const applyForm = (saved: PrizesConfig | null, next: PrizesConfig) => {
+    const before = saved && { config: saved, ...season };
+    return startWallet(before, before ? withPaidKept(before, next) : next, leaderboardData);
+  };
+
   const saveForm = (mine: PrizesConfig, saved: PrizesConfig | null) =>
     save.mutate((theirs) => {
       const { config: next, clash } = mergePrizes(saved, mine, theirs);
@@ -120,8 +139,20 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
         setForm({ saved: theirs, draft: next });
         throw new PrizesClash();
       }
-      return theirs ? withPaidKept({ config: theirs, ...season }, next) : next;
+      return applyForm(theirs, next);
     });
+
+  const askSaveForm = async (mine: PrizesConfig, saved: PrizesConfig | null) => {
+    if (saved?.wallet && !mine.wallet) {
+      const confirmed = await confirmAction({
+        title: '¿Dejar de llevar saldos?',
+        message: 'Los saldos dejan de verse. Lo apuntado se guarda por si vuelves.',
+        confirmLabel: 'Dejar los saldos',
+      });
+      if (!confirmed) return;
+    }
+    saveForm(mine, saved);
+  };
 
   const askRemove = async () => {
     const confirmed = await confirmAction({
@@ -192,7 +223,18 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
         changed={form.draft !== form.saved}
         rounds={rounds}
         noun={noun}
-        preview={(mine) => previewPeriod(season, form.saved, mine)}
+        preview={(mine) =>
+          // Con saldo el bote es de todos, también de quien no había pagado: aún no se sabe quién lo tendrá.
+          previewPeriod(mine.wallet ? { ...season, players: everyone } : season, form.saved, {
+            ...mine,
+            wallet: null,
+          })
+        }
+        walletStart={(mine) =>
+          form.saved && !form.saved.wallet
+            ? (applyForm(form.saved, mine).wallet?.from ?? null)
+            : null
+        }
         saving={save.isPending || remove.isPending}
         hasPaid={Boolean(
           config &&
@@ -200,9 +242,24 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
             .flat()
             .some(Boolean),
         )}
-        onSave={(next) => saveForm(next, form.saved)}
+        onSave={(next) => void askSaveForm(next, form.saved)}
         onCancel={config ? () => setForm(null) : undefined}
         onRemove={config ? () => void askRemove() : undefined}
+      />
+    );
+  } else if (config?.wallet) {
+    body = (
+      <WalletPrizes
+        leagueId={league.id}
+        config={{ ...config, wallet: config.wallet }}
+        season={season}
+        noun={noun}
+        saving={save.isPending}
+        ownKey={`u${userId}`}
+        person={person}
+        onPerson={setPerson}
+        onEdit={administers ? () => setForm({ saved: config, draft: config }) : undefined}
+        onSave={administers ? save.mutateAsync : undefined}
       />
     );
   } else if (config) {
@@ -231,7 +288,7 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
       className={config || form ? 'h-[85dvh]' : undefined}
     >
       {/* Otra clave al cambiar de pantalla: cada una empieza arriba, no donde se quedó la anterior. */}
-      <div key={form ? 'form' : 'view'} className="sheet-dialog-body prizes">
+      <div key={form ? 'form' : (person ?? 'view')} className="sheet-dialog-body prizes">
         {body}
       </div>
     </SheetDialog>

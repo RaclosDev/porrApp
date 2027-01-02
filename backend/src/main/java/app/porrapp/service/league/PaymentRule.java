@@ -14,9 +14,9 @@ public final class PaymentRule {
     private PaymentRule() {
     }
 
-    /** Si la liga cobra cuota de entrada. */
+    /** Si la liga cobra cuota de entrada. Pagando por jornadas no hay pendientes: cada uno tiene su saldo. */
     public static boolean charges(League league) {
-        return league != null && league.isEntryFee() && !league.isPublicLeague();
+        return league != null && league.isEntryFee() && !league.isPublicLeague() && !league.isRoundPayments();
     }
 
     /**

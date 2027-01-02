@@ -550,7 +550,7 @@ class ReopeningIntegrationTest {
         String gone = "u" + member.getId();
         String longer = gone + "7";
         prizes.save(league.getId(), new LeaguePrizesConfig(500, 5, null, null, 0, List.of(100),
-                Map.of("Jornada 1", List.of(gone, longer), "Jornada 6", List.of(gone)), null), null, admin.getGoogleEmail());
+                Map.of("Jornada 1", List.of(gone, longer), "Jornada 6", List.of(gone)), null), null, false, admin.getGoogleEmail());
 
         prizes.forgetUser(member.getId());
 
@@ -564,16 +564,16 @@ class ReopeningIntegrationTest {
         League league = customLeague(PoolFormat.MATCH_DAY);
         String email = admin.getGoogleEmail();
         long opened = prizes.get(league.getId(), email).version();
-        long first = prizes.save(league.getId(), prizesOf(500), opened, email).version();
+        long first = prizes.save(league.getId(), prizesOf(500), opened, false, email).version();
         assertThat(prizes.get(league.getId(), email).version()).isEqualTo(first);
 
         // Dos que los ponen a la vez, y uno que guarda sobre lo que ya ha cambiado otro.
-        assertThatThrownBy(() -> prizes.save(league.getId(), prizesOf(700), opened, email)).satisfies(this::isConflict);
-        long second = prizes.save(league.getId(), prizesOf(1000), first, email).version();
-        assertThatThrownBy(() -> prizes.save(league.getId(), prizesOf(700), first, email)).satisfies(this::isConflict);
+        assertThatThrownBy(() -> prizes.save(league.getId(), prizesOf(700), opened, false, email)).satisfies(this::isConflict);
+        long second = prizes.save(league.getId(), prizesOf(1000), first, false, email).version();
+        assertThatThrownBy(() -> prizes.save(league.getId(), prizesOf(700), first, false, email)).satisfies(this::isConflict);
         assertThat(prizes.get(league.getId(), email).config().feeCents()).isEqualTo(1000);
 
-        assertThat(prizes.save(league.getId(), prizesOf(800), null, email).version()).isGreaterThan(second);
+        assertThat(prizes.save(league.getId(), prizesOf(800), null, false, email).version()).isGreaterThan(second);
         assertThat(prizes.get(league.getId(), email).config().feeCents()).isEqualTo(800);
     }
 
@@ -585,9 +585,9 @@ class ReopeningIntegrationTest {
         var paid = List.of(new LeaguePrizesConfig.PaidTerms(null, "Jornada 5", 500, 5, 100, List.of(70, 30)),
                 new LeaguePrizesConfig.PaidTerms("Jornada 9", "Jornada 9", 500, 1, 100, List.of(100)));
         prizes.save(league.getId(), new LeaguePrizesConfig(1000, 3, null, null, 0, List.of(100),
-                Map.of("Jornada 1", List.of("u" + member.getId())), paid), 0L, email);
+                Map.of("Jornada 1", List.of("u" + member.getId())), paid), 0L, false, email);
 
-        prizes.save(league.getId(), prizesOf(800), null, email);
+        prizes.save(league.getId(), prizesOf(800), null, false, email);
         prizes.forgetUser(member.getId());
 
         assertThat(prizes.get(league.getId(), email).config().previous()).isEqualTo(paid);

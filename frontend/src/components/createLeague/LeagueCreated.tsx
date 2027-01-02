@@ -68,7 +68,7 @@ export default function LeagueCreated({
             to={`/mis-ligas?administrar=${group.id}`}
             className="create-league-link self-center"
           >
-            Poner el importe de la cuota
+            {group.roundPayments ? 'Poner cómo se paga la cuota' : 'Poner el importe de la cuota'}
           </Link>
         )}
         <Link to="/mis-ligas" className="create-league-link self-center">

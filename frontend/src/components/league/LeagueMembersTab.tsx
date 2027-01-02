@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import type { GroupMember, PaymentStatus } from '../../types/api';
 import type { PaymentFilter } from './useLeagueMembersAdmin';
 import type { UseMutationResult } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import {
   Clock3,
   Crown,
@@ -78,6 +79,8 @@ interface LeagueMembersTabProps {
   visibleMembers: GroupMember[];
   /** Cuota de inscripción; undefined si la liga no la admite (pública). */
   entryFee?: boolean;
+  /** Dónde se llevan los saldos, si la cuota se paga por jornadas; entonces no se marca quién ha pagado. */
+  walletPath?: string;
   entryFeeSaving?: boolean;
   onToggleEntryFee?: (value: boolean) => void;
   entryFeeNote?: string;
@@ -125,6 +128,7 @@ export default function LeagueMembersTab({
   setSearch,
   visibleMembers,
   entryFee,
+  walletPath,
   entryFeeSaving = false,
   onToggleEntryFee,
   entryFeeNote = '',
@@ -207,34 +211,47 @@ export default function LeagueMembersTab({
     >
       {isAdmin && entryFee !== undefined && onToggleEntryFee && (
         <section className="league-admin-card">
-          <label className="league-admin-fee-toggle">
-            <span>
-              <strong>Cuota de inscripción</strong>
-              <small>
-                {entryFee
-                  ? 'El ranking marca a quien no ha pagado.'
-                  : 'Marca en el ranking a quien no ha pagado.'}
-              </small>
-            </span>
-            <input
-              ref={feeSwitch}
-              type="checkbox"
-              role="switch"
-              checked={entryFee}
-              disabled={entryFeeSaving}
-              onChange={(event) => {
-                const wanted = event.target.checked;
-                if (!wanted) return onToggleEntryFee(false);
-                void confirmAction({
-                  title: '¿Activar la cuota?',
-                  message:
-                    'Quien no tengas marcado como pagado saldrá pendiente de pago y sin puesto en el ranking. Después podrás indicar el importe y cómo pagarlo.',
-                  confirmLabel: 'Activar la cuota',
-                  tone: 'neutral',
-                }).then((confirmed) => confirmed && onToggleEntryFee(true));
-              }}
-            />
-          </label>
+          {walletPath ? (
+            <div className="league-admin-fee-toggle is-wallet">
+              <span>
+                <strong>Cuota por jornadas</strong>
+                <small>Cada uno tiene su saldo.</small>
+              </span>
+              <Link to={walletPath} className="league-admin-btn">
+                <Wallet size={14} aria-hidden="true" />
+                Saldos
+              </Link>
+            </div>
+          ) : (
+            <label className="league-admin-fee-toggle">
+              <span>
+                <strong>Cuota de inscripción</strong>
+                <small>
+                  {entryFee
+                    ? 'El ranking marca a quien no ha pagado.'
+                    : 'Marca en el ranking a quien no ha pagado.'}
+                </small>
+              </span>
+              <input
+                ref={feeSwitch}
+                type="checkbox"
+                role="switch"
+                checked={entryFee}
+                disabled={entryFeeSaving}
+                onChange={(event) => {
+                  const wanted = event.target.checked;
+                  if (!wanted) return onToggleEntryFee(false);
+                  void confirmAction({
+                    title: '¿Activar la cuota?',
+                    message:
+                      'Quien no tengas marcado como pagado saldrá pendiente de pago y sin puesto en el ranking. Después podrás indicar el importe y cómo pagarlo.',
+                    confirmLabel: 'Activar la cuota',
+                    tone: 'neutral',
+                  }).then((confirmed) => confirmed && onToggleEntryFee(true));
+                }}
+              />
+            </label>
+          )}
           {entryFee && onSaveEntryFeeNote && (
             <form
               ref={feeForm}
@@ -252,7 +269,11 @@ export default function LeagueMembersTab({
               <Field
                 id="league-fee-note"
                 label="Importe y cómo pagar"
-                hint="Lo ven todos en las reglas, y quien debe también en Inicio."
+                hint={
+                  walletPath
+                    ? 'Lo ven todos en las reglas.'
+                    : 'Lo ven todos en las reglas, y quien debe también en Inicio.'
+                }
               >
                 {(control) => (
                   <div>
@@ -261,7 +282,7 @@ export default function LeagueMembersTab({
                       className="glass-input"
                       value={feeNote}
                       maxLength={80}
-                      placeholder="5 € por Bizum a Olga"
+                      placeholder={walletPath ? 'Por Bizum a Olga' : '5 € por Bizum a Olga'}
                       onChange={(event) => setFeeNoteDraft(event.target.value)}
                     />
                     <button

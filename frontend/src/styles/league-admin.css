@@ -170,6 +170,10 @@
     cursor: pointer;
   }
 
+  .league-admin-fee-toggle.is-wallet {
+    cursor: default;
+  }
+
   .league-admin-fee-toggle span {
     display: flex;
     flex-direction: column;

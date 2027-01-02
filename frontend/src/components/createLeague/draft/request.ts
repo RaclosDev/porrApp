@@ -1,12 +1,14 @@
 import type { CreateGroupRequest } from '../../../services/api';
 import { localToIso } from '../../../utils/deviceTime';
 import { CARD_SEGMENTS } from '../../../utils/fights';
+import { parseEuros } from '../../../utils/prizes';
 import { defaultScoringRules, sameRules } from '../../../utils/scoringRules';
 import { toRequest } from '../../matchSelection/matchSelection';
 import type { DraftContext } from './competitions';
 import {
   cardSelectionApplies,
   matchSelectionApplies,
+  paysByRound,
   pichichiApplies,
   scoringEditable,
   selectedCompetition,
@@ -77,6 +79,7 @@ export function buildCreateRequest(draft: LeagueDraft, ctx: DraftContext): Creat
   const rules = draft.rules.trim();
   if (rules) request.rules = rules;
   if (draft.entryFee) request.entryFee = true;
+  if (paysByRound(draft)) request.roundFeeCents = parseEuros(draft.roundFee) ?? undefined;
   const matchSelection = matchSelectionRequest(draft, ctx);
   if (matchSelection) request.matchSelection = matchSelection;
   if (draft.poolFormat === 'SEASON') {

@@ -49,6 +49,7 @@ export default function GroupMembersModal({
   onRemoveImage,
   lockSection,
   entryFee,
+  roundPayments,
   onEntryFeeChanged,
   entryFeeNote,
   onEntryFeeNoteChanged,
@@ -74,6 +75,8 @@ export default function GroupMembersModal({
   lockSection?: ReactNode;
   /** Cuota de inscripción; undefined en ligas públicas, que no la admiten. */
   entryFee?: boolean;
+  /** La cuota se paga por jornadas: los cobros se llevan en los saldos de Premios. */
+  roundPayments?: boolean;
   onEntryFeeChanged?: (entryFee: boolean) => void;
   entryFeeNote?: string;
   onEntryFeeNoteChanged?: (entryFeeNote: string) => void;
@@ -393,6 +396,7 @@ export default function GroupMembersModal({
                   poker={leagueKind === 'POKER'}
                   setActionError={setActionError}
                   entryFee={predicts ? entryFee : undefined}
+                  walletPath={roundPayments ? `/?group=${groupId}&premios=1` : undefined}
                   entryFeeSaving={entryFeeMutation.isPending}
                   onToggleEntryFee={(value) => entryFeeMutation.mutate(value)}
                   entryFeeNote={entryFeeNote}
